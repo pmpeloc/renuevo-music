@@ -139,13 +139,15 @@ export const ROLE_LABELS: Record<MemberRole, string> = {
   coro:                 'Coro',
 };
 
+// Pares oscuros del spec (fondo / texto). teal y coral se mapean a blue y pink
+// para no introducir verde ni naranja; las claves se conservan por los perfiles guardados.
 export const AVATAR_COLORS: Record<AvatarColor, { bg: string; text: string }> = {
-  purple: { bg: 'bg-purple-100', text: 'text-purple-900' },
-  teal:   { bg: 'bg-teal-100',   text: 'text-teal-800'   },
-  coral:  { bg: 'bg-orange-100', text: 'text-orange-800' },
-  blue:   { bg: 'bg-blue-100',   text: 'text-blue-800'   },
-  pink:   { bg: 'bg-pink-100',   text: 'text-pink-800'   },
-  amber:  { bg: 'bg-amber-100',  text: 'text-amber-800'  },
+  purple: { bg: '#2B2550', text: '#C9BEFF' },
+  teal:   { bg: '#1E3340', text: '#9FD8F0' },
+  coral:  { bg: '#3A2330', text: '#FFB8D2' },
+  blue:   { bg: '#1E3340', text: '#9FD8F0' },
+  pink:   { bg: '#3A2330', text: '#FFB8D2' },
+  amber:  { bg: '#3A3020', text: '#F3D08A' },
 };
 
 export const AVATAR_COLOR_LIST: AvatarColor[] = ['purple', 'teal', 'coral', 'blue', 'pink', 'amber'];

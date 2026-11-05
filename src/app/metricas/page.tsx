@@ -4,7 +4,7 @@ import { useEffect, useState, useMemo } from 'react';
 import { supabase } from '@/lib/supabase';
 import { Song, Service, ServiceMember, ServiceSong } from '@/types';
 import AppShell from '@/components/AppShell';
-import Avatar from '@/components/Avatar';
+import Avatar from '@/components/ui/Avatar';
 import { useLoading } from '@/context/LoadingContext';
 import {
   BarChart3,

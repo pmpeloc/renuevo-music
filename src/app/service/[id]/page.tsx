@@ -15,7 +15,7 @@ import {
   ROLE_LABELS,
 } from '@/types';
 import { formatDate } from '@/lib/utils';
-import Avatar from '@/components/Avatar';
+import Avatar from '@/components/ui/Avatar';
 import AddSongModal from '@/components/AddSongModal';
 import AppShell from '@/components/AppShell';
 import {

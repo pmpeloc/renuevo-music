@@ -1,7 +1,7 @@
 'use client';
 import { useRouter, usePathname } from 'next/navigation';
 import { useActiveProfile } from '@/hooks/useActiveProfile';
-import Avatar from './Avatar';
+import Avatar from './ui/Avatar';
 import BrandLockup from './brand/BrandLockup';
 import { Home, Music2, BarChart3, User } from 'lucide-react';
 

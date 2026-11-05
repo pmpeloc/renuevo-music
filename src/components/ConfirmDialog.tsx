@@ -1,6 +1,8 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useId, useState } from 'react';
+import Sheet from '@/components/ui/Sheet';
+import Button from '@/components/ui/Button';
 
 type ConfirmDialogProps = {
   title: string;
@@ -12,6 +14,8 @@ type ConfirmDialogProps = {
   pending: boolean;
   onCancel: () => void;
   onConfirm: () => void;
+  /** Si se indica, hay que tipear esta palabra antes de poder confirmar. */
+  confirmWord?: string;
 };
 
 export default function ConfirmDialog({
@@ -24,60 +28,60 @@ export default function ConfirmDialog({
   pending,
   onCancel,
   onConfirm,
+  confirmWord,
 }: ConfirmDialogProps) {
-  useEffect(() => {
-    function close(event: KeyboardEvent) {
-      if (event.key === 'Escape' && !pending) onCancel();
-    }
-
-    document.addEventListener('keydown', close);
-    return () => document.removeEventListener('keydown', close);
-  }, [onCancel, pending]);
+  const descriptionId = useId();
+  const wordInputId = useId();
+  const [typedWord, setTypedWord] = useState('');
+  const wordMatches = !confirmWord || typedWord.trim() === confirmWord;
 
   return (
-    <div
-      className='fixed inset-0 z-50 flex flex-col justify-end lg:items-center lg:justify-center'
-      style={{ background: 'rgba(0,0,0,0.5)' }}
-      onClick={(event) => {
-        if (event.target === event.currentTarget && !pending) onCancel();
-      }}>
-      <div
-        role='dialog'
-        aria-modal='true'
-        aria-labelledby='confirm-dialog-title'
-        aria-describedby='confirm-dialog-description'
-        className='w-full rounded-t-3xl bg-white p-5 lg:max-w-sm lg:rounded-3xl'>
-        <h3 id='confirm-dialog-title' className='font-semibold text-gray-900'>
-          {title}
-        </h3>
-        <p
-          id='confirm-dialog-description'
-          className='mt-2 text-sm text-gray-600'>
-          {description}
-        </p>
-        {error && (
-          <p role='alert' className='mt-3 text-sm text-red-600'>
-            {error}
-          </p>
-        )}
-        <div className='mt-5 flex gap-3'>
-          <button
-            type='button'
-            autoFocus
-            disabled={pending}
-            onClick={onCancel}
-            className='flex-1 rounded-xl border border-gray-200 px-4 py-3 text-sm font-semibold text-gray-700 disabled:opacity-50'>
+    <Sheet
+      open
+      title={title}
+      describedBy={descriptionId}
+      onClose={() => {
+        if (!pending) onCancel();
+      }}
+      footer={
+        <div className='flex gap-3'>
+          <Button variant='secondary' className='flex-1' disabled={pending} onClick={onCancel}>
             {cancelLabel}
-          </button>
-          <button
-            type='button'
-            disabled={pending}
-            onClick={onConfirm}
-            className='flex-1 rounded-xl bg-red-600 px-4 py-3 text-sm font-semibold text-white disabled:opacity-50'>
+          </Button>
+          <Button
+            variant='danger'
+            className='flex-1'
+            disabled={pending || !wordMatches}
+            onClick={onConfirm}>
             {pending ? pendingLabel : confirmLabel}
-          </button>
+          </Button>
         </div>
-      </div>
-    </div>
+      }>
+      <p id={descriptionId} className='text-[15px] leading-relaxed text-muted'>
+        {description}
+      </p>
+      {confirmWord && (
+        <div className='mt-4 flex flex-col gap-2'>
+          <label htmlFor={wordInputId} className='text-sm font-semibold text-text'>
+            Escribí «{confirmWord}» para confirmar
+          </label>
+          <input
+            id={wordInputId}
+            value={typedWord}
+            onChange={(event) => setTypedWord(event.target.value)}
+            disabled={pending}
+            autoComplete='off'
+            autoCapitalize='off'
+            spellCheck={false}
+            className='input-ring h-12 w-full rounded-xl border border-field-border bg-bg px-3.5 text-sm text-text'
+          />
+        </div>
+      )}
+      {error && (
+        <p role='alert' className='mt-3 text-sm text-danger'>
+          {error}
+        </p>
+      )}
+    </Sheet>
   );
 }

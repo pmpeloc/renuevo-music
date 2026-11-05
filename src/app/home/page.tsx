@@ -22,7 +22,7 @@ import {
   addDays,
   toLocalDateKey,
 } from '@/lib/utils';
-import Avatar from '@/components/Avatar';
+import Avatar from '@/components/ui/Avatar';
 import AppShell from '@/components/AppShell';
 import { CalendarDays, ChevronRight, Music2, Users } from 'lucide-react';
 import { useLoading } from '@/context/LoadingContext';

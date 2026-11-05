@@ -8,7 +8,7 @@ import {
   setActiveProfileId,
   getActiveProfileId,
 } from '@/lib/utils';
-import Avatar from '@/components/Avatar';
+import Avatar from '@/components/ui/Avatar';
 import BrandLockup from '@/components/brand/BrandLockup';
 import ServiceWorkerRegister from '@/components/ServiceWorkerRegister';
 import { Plus, X } from 'lucide-react';

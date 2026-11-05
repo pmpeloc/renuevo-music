@@ -81,8 +81,14 @@ function AvatarPreview({
   const colors = AVATAR_COLORS[profile.color];
   return (
     <div
-      className={`rounded-full flex items-center justify-center font-bold ${colors.bg} ${colors.text}`}
-      style={{ width: size, height: size, fontSize: size * 0.35 }}>
+      className='rounded-full flex items-center justify-center font-bold'
+      style={{
+        width: size,
+        height: size,
+        fontSize: size * 0.35,
+        backgroundColor: colors.bg,
+        color: colors.text,
+      }}>
       {getInitials(profile.name)}
     </div>
   );
@@ -483,14 +489,15 @@ export default function PerfilPage() {
                     <button
                       key={color}
                       onClick={() => saveColor(color)}
-                      className={`w-10 h-10 rounded-full flex items-center justify-center transition-transform ${bg} ${isSelected ? 'scale-110' : ''}`}
+                      className={`w-10 h-10 rounded-full flex items-center justify-center transition-transform ${isSelected ? 'scale-110' : ''}`}
                       style={
                         isSelected
                           ? {
+                              backgroundColor: bg,
                               outline: '2px solid var(--purple-600)',
                               outlineOffset: '2px',
                             }
-                          : undefined
+                          : { backgroundColor: bg }
                       }
                       title={color}>
                       {isSelected && (
