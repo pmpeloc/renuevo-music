@@ -18,6 +18,10 @@ type SheetProps = {
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
+// Pila de sheets abiertos: solo el de arriba responde a Escape y atrapa el Tab,
+// así un ConfirmDialog abierto sobre otro sheet no cierra los dos.
+const openSheets: object[] = [];
+
 const noopSubscribe = () => () => {};
 
 // El portal necesita document: en el servidor y durante la hidratación no se monta.
@@ -54,7 +58,11 @@ export default function Sheet({ open, onClose, title, children, footer, describe
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
 
+    const token = {};
+    openSheets.push(token);
+
     function handleKeyDown(event: KeyboardEvent) {
+      if (openSheets[openSheets.length - 1] !== token) return;
       if (event.key === 'Escape') {
         onCloseRef.current();
         return;
@@ -78,6 +86,7 @@ export default function Sheet({ open, onClose, title, children, footer, describe
     document.addEventListener('keydown', handleKeyDown);
     return () => {
       document.removeEventListener('keydown', handleKeyDown);
+      openSheets.splice(openSheets.indexOf(token), 1);
       document.body.style.overflow = previousOverflow;
       previousFocus?.focus?.();
     };

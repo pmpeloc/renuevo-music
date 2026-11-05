@@ -30,6 +30,15 @@ test('Sheet is an accessible modal with Escape, backdrop, focus and reduced moti
   assert.match(sheet, /lg:max-w-\[520px\]/);
 });
 
+test('only the topmost open Sheet handles Escape and the focus trap', () => {
+  const sheet = read(`${UI}/Sheet.tsx`);
+
+  assert.match(sheet, /const openSheets: object\[\] = \[\]/);
+  assert.match(sheet, /openSheets\.push\(token\)/);
+  assert.match(sheet, /openSheets\.splice\(openSheets\.indexOf\(token\), 1\)/);
+  assert.match(sheet, /if \(openSheets\[openSheets\.length - 1\] !== token\) return;\s*\n\s*if \(event\.key === 'Escape'\)/);
+});
+
 test('IconButton requires a label and exposes it as aria-label', () => {
   const button = read(`${UI}/IconButton.tsx`);
 
