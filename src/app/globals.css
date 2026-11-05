@@ -1,35 +1,84 @@
 @import "tailwindcss";
 
+/* Tailwind v4 deja el cursor por defecto en los botones: se vuelve a la manito en todo lo que se puede tocar. */
+@layer base {
+  button:not(:disabled),
+  [role="button"],
+  select,
+  summary,
+  label:has(> input[type="checkbox"], > input[type="radio"]) {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: not-allowed;
+  }
+}
+
 :root {
   color-scheme: dark;
-  --app-bg: #060d18;
-  --sidebar: #07101d;
-  --surface: #101f33;
-  --surface-2: #172a40;
-  --surface-soft: #0c1a2b;
-  --border: #29445f;
-  --text-primary: #f4f7fa;
-  --text-secondary: #aab8c7;
-  --text-muted: #72849a;
-  --accent: #5b7cfa;
-  --accent-strong: #4568e8;
-  --accent-secondary: #42c8b7;
-  --danger: #f36f77;
-  --warning: #e7b65d;
+  /* Paleta A «Grafito» */
+  --bg: #0D1117;
+  --surface: #151B24;
+  --surface-2: #11161E;
+  --border: #222B37;
+  --border-strong: #3A4554;
+  --field-border: #2C3644;
+  --text: #F2F4F7;
+  --muted: #9AA4B2;
+  --wordmark: #AEB7C4;
+  --brand: #4C7DFF;
+  --button: #2F5FE0;
+  --accent-text: #7FA2FF;
+  --accent-soft: #A9C0FF;
+  --tint: #16224A;
+  --tint-border: #2A3E78;
+  --warning: #E7B65D;
+  --danger: #F36F77;
 
-  /* Alias para conservar los componentes existentes sin duplicar tema. */
-  --purple-50: #172a40;
-  --purple-100: #29445f;
-  --purple-200: #72849a;
-  --purple-300: #aab8c7;
-  --purple-400: #7690ff;
-  --purple-600: #5b7cfa;
-  --purple-800: #f4f7fa;
-  --purple-900: #07101d;
-  --orange-600: #42c8b7;
-  --orange-50: #13343a;
-  --gray-mid: #72849a;
-  --gray-light: #172a40;
+  /* Alias legados: apuntan a los tokens nuevos hasta migrar cada pantalla. */
+  --app-bg: var(--bg);
+  --sidebar: var(--surface-2);
+  --surface-soft: var(--surface-2);
+  --text-primary: var(--text);
+  --text-secondary: var(--muted);
+  --text-muted: var(--muted);
+  --accent: var(--brand);
+  --accent-strong: var(--button);
+  --accent-secondary: var(--accent-text);
+  --purple-50: var(--surface-2);
+  --purple-100: var(--border);
+  --purple-200: var(--muted);
+  --purple-300: var(--muted);
+  --purple-400: var(--accent-text);
+  --purple-600: var(--brand);
+  --purple-800: var(--text);
+  --purple-900: var(--surface-2);
+  --orange-600: var(--accent-text);
+  --orange-50: var(--tint);
+  --gray-mid: var(--muted);
+  --gray-light: var(--surface-2);
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-field-border: var(--field-border);
+  --color-text: var(--text);
+  --color-muted: var(--muted);
+  --color-wordmark: var(--wordmark);
+  --color-brand: var(--brand);
+  --color-button: var(--button);
+  --color-accent-text: var(--accent-text);
+  --color-accent-soft: var(--accent-soft);
+  --color-tint: var(--tint);
+  --color-tint-border: var(--tint-border);
+  --color-warning: var(--warning);
+  --color-danger: var(--danger);
+  --font-sans: var(--font-inter);
+  --font-display: var(--font-sora);
 }
 
 * {
@@ -38,7 +87,7 @@
 }
 
 html {
-  font-size: 17px;
+  font-size: 16px;
 }
 
 html, body {
@@ -47,10 +96,26 @@ html, body {
 }
 
 body {
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  background: var(--app-bg);
-  color: var(--text-primary);
+  font-family: var(--font-inter), system-ui, sans-serif;
+  background: var(--bg);
+  color: var(--text);
 }
+
+::selection { background: var(--tint); }
+
+:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  * { scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
+}
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-button { display: none; }
+::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 8px; }
+::-webkit-scrollbar-thumb:hover { background: var(--brand); }
 
 button, input, select, textarea {
   font: inherit;
@@ -82,7 +147,7 @@ input::placeholder, textarea::placeholder {
 .input-ring:focus {
   outline: none;
   border-color: var(--accent) !important;
-  box-shadow: 0 0 0 3px rgba(91, 124, 250, 0.24);
+  box-shadow: 0 0 0 3px rgba(76, 125, 255, 0.24);
 }
 
 .app-shell { background: var(--app-bg); }
@@ -94,11 +159,11 @@ input::placeholder, textarea::placeholder {
 .app-sidebar__logo { border-bottom: 1px solid var(--border); }
 .app-nav-item { color: var(--text-secondary); min-height: 48px; }
 .app-nav-item:hover { background: var(--surface-2); color: var(--text-primary); }
-.app-nav-item--active { background: linear-gradient(135deg, var(--accent), var(--accent-strong)); color: white; }
+.app-nav-item--active { background: var(--button); color: white; }
 .app-profile { border-top: 1px solid var(--border); color: var(--text-secondary); }
 .bottom-nav { background: var(--sidebar); border-top: 1px solid var(--border); }
 .bottom-nav__item { color: var(--text-muted); min-height: 58px; }
-.bottom-nav__item--active { color: #8ea5ff; background: rgba(91, 124, 250, 0.12); }
+.bottom-nav__item--active { color: var(--accent-text); background: var(--tint); }
 
 .home-page { background: var(--app-bg); }
 .home-header { padding: 24px 20px 14px; }
@@ -106,7 +171,7 @@ input::placeholder, textarea::placeholder {
 .home-header__month { color: var(--text-secondary); font-size: 1rem; margin-top: 6px; text-transform: capitalize; }
 .date-strip { margin-top: 18px; display: flex; gap: 6px; padding: 10px; overflow-x: auto; border: 1px solid var(--border); border-radius: 16px; background: var(--surface-soft); }
 .date-strip__day { width: 54px; min-width: 54px; min-height: 68px; border-radius: 12px; color: var(--text-secondary); display: flex; flex-direction: column; align-items: center; justify-content: center; }
-.date-strip__day--selected { color: white; background: rgba(91, 124, 250, 0.14); border: 1px solid var(--accent); }
+.date-strip__day--selected { color: white; background: var(--tint); border: 1px solid var(--accent); }
 .date-strip__name { font-size: .75rem; text-transform: capitalize; }
 .date-strip__number { font-size: 1.15rem; font-weight: 700; margin-top: 2px; }
 .date-strip__dot { width: 6px; height: 6px; border-radius: 999px; margin-top: 5px; background: var(--accent); }
@@ -116,7 +181,7 @@ input::placeholder, textarea::placeholder {
 .service-list { display: grid; gap: 18px; }
 .service-card { width: 100%; display: grid; grid-template-columns: minmax(170px, .8fr) minmax(220px, 1fr) minmax(300px, 1.45fr) minmax(120px, .55fr); align-items: stretch; overflow: hidden; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); color: var(--text-primary); text-align: left; box-shadow: 0 14px 34px rgba(0,0,0,.18); transition: border-color .18s ease, transform .18s ease; }
 .service-card:hover { border-color: var(--accent); transform: translateY(-1px); }
-.service-card__identity { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 12px; min-height: 190px; padding: 22px; text-align: center; background: linear-gradient(145deg, #17396a, #112d54); border-right: 1px solid var(--border); }
+.service-card__identity { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 12px; min-height: 190px; padding: 22px; text-align: center; background: var(--tint); border-right: 1px solid var(--border); }
 .service-card__identity svg { width: 42px; height: 42px; }
 .service-card__title { font-size: 1.1rem; font-weight: 700; line-height: 1.25; }
 .service-card__meta, .service-card__team, .service-card__songs { padding: 24px 20px; }
@@ -129,7 +194,7 @@ input::placeholder, textarea::placeholder {
 .service-card__role { min-width: 96px; color: var(--text-secondary); }
 .service-card__coro { display: flex; align-items: center; gap: 9px; }
 .service-card__songs { display: flex; align-items: center; justify-content: center; gap: 12px; }
-.service-card__songs-icon { width: 44px; height: 44px; border-radius: 999px; display: grid; place-items: center; color: #06131d; background: var(--accent-secondary); }
+.service-card__songs-icon { width: 44px; height: 44px; border-radius: 999px; display: grid; place-items: center; color: var(--bg); background: var(--accent-secondary); }
 .service-card__songs-count { font-size: 2rem; font-weight: 700; line-height: 1; }
 .service-card__songs-label { color: var(--text-secondary); font-size: .85rem; }
 

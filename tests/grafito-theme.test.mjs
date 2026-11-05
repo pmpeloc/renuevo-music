@@ -2,14 +2,29 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
-test('Nocturno Azul defines the shared dark theme', () => {
+test('Grafito defines the shared dark theme tokens', () => {
   const css = readFileSync('src/app/globals.css', 'utf8');
 
-  assert.match(css, /--app-bg:\s*#060d18/i);
-  assert.match(css, /--surface:\s*#101f33/i);
-  assert.match(css, /--accent:\s*#5b7cfa/i);
-  assert.match(css, /--accent-secondary:\s*#42c8b7/i);
+  assert.match(css, /--bg:\s*#0D1117/i);
+  assert.match(css, /--surface:\s*#151B24/i);
+  assert.match(css, /--button:\s*#2F5FE0/i);
+  assert.match(css, /--accent-text:\s*#7FA2FF/i);
+  assert.match(css, /--brand:\s*#4C7DFF/i);
+  assert.match(css, /@theme inline/);
+  assert.match(css, /--font-display/);
   assert.match(css, /color-scheme:\s*dark/i);
+  assert.doesNotMatch(css, /#42c8b7/i);
+});
+
+test('layout loads Sora and Inter and allows zoom', () => {
+  const layout = readFileSync('src/app/layout.tsx', 'utf8');
+
+  assert.match(layout, /themeColor:\s*'#0D1117'/);
+  assert.match(layout, /next\/font\/google/);
+  assert.match(layout, /Sora/);
+  assert.match(layout, /Inter/);
+  assert.doesNotMatch(layout, /userScalable/);
+  assert.doesNotMatch(layout, /maximumScale/);
 });
 
 test('hover variants keep dark-theme contrast (no light background on hover)', () => {

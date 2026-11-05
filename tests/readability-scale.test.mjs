@@ -5,7 +5,7 @@ import test from 'node:test';
 
 test('uses the approved balanced reading scale', () => {
   const css = readFileSync('src/app/globals.css', 'utf8');
-  assert.match(css, /html\s*\{[^}]*font-size:\s*17px/s);
+  assert.match(css, /html\s*\{[^}]*font-size:\s*16px/s);
 });
 
 test('removes oversized empty states in primary views', () => {
