@@ -9,7 +9,7 @@ import {
   getActiveProfileId,
 } from '@/lib/utils';
 import Avatar from '@/components/Avatar';
-import BrandLogo from '@/components/BrandLogo';
+import BrandLockup from '@/components/brand/BrandLockup';
 import ServiceWorkerRegister from '@/components/ServiceWorkerRegister';
 import { Plus, X } from 'lucide-react';
 
@@ -93,8 +93,8 @@ export default function ProfileSelectionPage() {
         style={{ background: 'var(--purple-900)' }}>
         {/* ── HEADER ── */}
         <div className='pt-16 pb-10 px-6 text-center'>
-          <h1>
-            <BrandLogo className='justify-center' size={88} priority />
+          <h1 className='flex justify-center'>
+            <BrandLockup size={64} large />
           </h1>
           <p className='text-sm' style={{ color: 'var(--purple-200)' }}>
             Seleccioná tu perfil para continuar

@@ -2,7 +2,7 @@
 import { useRouter, usePathname } from 'next/navigation';
 import { useActiveProfile } from '@/hooks/useActiveProfile';
 import Avatar from './Avatar';
-import BrandLogo from './BrandLogo';
+import BrandLockup from './brand/BrandLockup';
 import { Home, Music2, BarChart3, User } from 'lucide-react';
 
 interface AppShellProps {
@@ -47,7 +47,7 @@ export default function AppShell({ children }: AppShellProps) {
         className='app-sidebar hidden lg:flex flex-col w-60 xl:w-64 shrink-0'>
         {/* Logo */}
         <div className='app-sidebar__logo px-5 py-6'>
-          <BrandLogo size={52} priority />
+          <BrandLockup size={40} />
         </div>
 
         {/* Nav items */}
@@ -89,7 +89,7 @@ export default function AppShell({ children }: AppShellProps) {
       {/* ── CONTENIDO + BOTTOM NAV (mobile) ── */}
       <div className='flex-1 flex flex-col min-w-0 overflow-hidden'>
         <header className='mobile-brand lg:hidden'>
-          <BrandLogo size={36} />
+          <BrandLockup size={36} />
         </header>
 
         {/* Content area */}
