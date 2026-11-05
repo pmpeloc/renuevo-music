@@ -1,4 +1,5 @@
-import type { ServiceType } from '@/types';
+import type { ServiceType } from '../types/index.ts';
+import { SERVICE_LABELS } from '../types/index.ts';
 
 // ============================================================
 // CONSTANTES DE FECHA EN ESPAÑOL
@@ -20,6 +21,33 @@ export function getMondayOfWeek(date: Date): Date {
   const diff = day === 0 ? -6 : 1 - day;
   d.setDate(d.getDate() + diff);
   return d;
+}
+
+// Clave YYYY-MM-DD con la fecha local (nunca UTC)
+export function toLocalDateKey(date: Date): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+// 7 días de la semana de `anchor`, de lunes a domingo
+export function getWeekDays(anchor: Date): Date[] {
+  const monday = getMondayOfWeek(anchor);
+  return Array.from({ length: 7 }, (_, i) => addDays(monday, i));
+}
+
+// Días desde `from` hasta `dateKey` (YYYY-MM-DD); 0 = hoy
+export function daysUntil(from: Date, dateKey: string): number {
+  const [y, m, d] = dateKey.split('-').map(Number);
+  const start = Date.UTC(from.getFullYear(), from.getMonth(), from.getDate());
+  return Math.round((Date.UTC(y, m - 1, d) - start) / 86400000);
+}
+
+export function serviceDisplayName(type: ServiceType): string {
+  if (type === 'jueves') return 'Jueves · Reunión general';
+  if (type === 'domingo_general') return 'Domingo · Reunión general';
+  return SERVICE_LABELS[type];
 }
 
 // Ej: "miércoles 6 de mayo"

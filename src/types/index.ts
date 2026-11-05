@@ -150,4 +150,3 @@ export const AVATAR_COLORS: Record<AvatarColor, { bg: string; text: string }> = 
 
 export const AVATAR_COLOR_LIST: AvatarColor[] = ['purple', 'teal', 'coral', 'blue', 'pink', 'amber'];
 
-export const SERVICE_WEEKDAYS = [3, 5, 6];

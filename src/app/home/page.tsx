@@ -20,6 +20,7 @@ import {
   formatDate,
   getMondayOfWeek,
   addDays,
+  toLocalDateKey,
 } from '@/lib/utils';
 import Avatar from '@/components/Avatar';
 import AppShell from '@/components/AppShell';
@@ -56,10 +57,10 @@ export default function HomePage() {
     const monday = getMondayOfWeek(date);
     const monday2 = addDays(monday, 7);
     await supabase.rpc('generate_weekly_services', {
-      week_start: monday.toISOString().split('T')[0],
+      week_start: toLocalDateKey(monday),
     });
     await supabase.rpc('generate_weekly_services', {
-      week_start: monday2.toISOString().split('T')[0],
+      week_start: toLocalDateKey(monday2),
     });
   }, []);
 
@@ -67,7 +68,7 @@ export default function HomePage() {
     async (date: Date) => {
       await withLoader(async () => {
         setLoadingServices(true);
-        const dateStr = date.toISOString().split('T')[0];
+        const dateStr = toLocalDateKey(date);
 
         const { data: services } = await supabase
           .from('services')
