@@ -15,6 +15,8 @@ interface AddSongModalProps {
   onClose: () => void;
   onSaved: (ss: ServiceSong) => void;
   editingSong?: ServiceSong | null;
+  /** Solo al editar: pide quitar la canción del listado (la página confirma). */
+  onRemove?: () => void;
 }
 
 export default function AddSongModal({
@@ -23,6 +25,7 @@ export default function AddSongModal({
   onClose,
   onSaved,
   editingSong,
+  onRemove,
 }: AddSongModalProps) {
   // Búsqueda en catálogo (local, sin acentos)
   const [searchQuery, setSearchQuery] = useState('');
@@ -690,6 +693,15 @@ export default function AddSongModal({
                     ? 'Guardar cambios'
                     : 'Agregar a la lista'}
             </button>
+            {editingSong && onRemove && (
+              <button
+                type='button'
+                onClick={onRemove}
+                disabled={saving}
+                className='w-full min-h-11 rounded-2xl text-base font-semibold text-danger disabled:opacity-40 mb-4'>
+                Quitar de la lista
+              </button>
+            )}
           </div>
         </div>
       </div>
