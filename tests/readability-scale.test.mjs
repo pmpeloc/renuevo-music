@@ -19,13 +19,13 @@ test('removes oversized empty states in primary views', () => {
   }
 });
 
-test('keeps form fields on the compact reading scale', () => {
+test('keeps form fields at 16px so iOS does not zoom', () => {
   for (const file of readdirSync('src', { recursive: true }).filter((file) => file.endsWith('.tsx'))) {
     const formFields = readFileSync(join('src', file), 'utf8').match(/<(?:input|select)\b[\s\S]*?(?:\/>|(?<!\=)>)/g) ?? [];
     for (const field of formFields) {
       if (/\bhidden\b/.test(field)) continue;
-      assert.match(field, /\btext-sm\b/, file);
-      assert.doesNotMatch(field, /\btext-(?:xs|base|lg)\b/, file);
+      assert.match(field, /\btext-base\b/, file);
+      assert.doesNotMatch(field, /\btext-(?:xs|sm|lg)\b/, file);
     }
   }
 });

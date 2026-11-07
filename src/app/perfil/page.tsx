@@ -394,7 +394,7 @@ export default function PerfilPage() {
                     if (e.key === 'Enter') saveName();
                     if (e.key === 'Escape') setEditingName(false);
                   }}
-                  className='flex-1 min-h-8 text-center text-white font-semibold text-sm bg-transparent border-b outline-none pb-0.5'
+                  className='flex-1 min-h-8 text-center text-white font-semibold text-base bg-transparent border-b outline-none pb-0.5'
                   style={{ borderColor: 'var(--purple-400)' }}
                   autoFocus
                 />
@@ -821,7 +821,7 @@ export default function PerfilPage() {
               value={deleteInput}
               onChange={(e) => setDeleteInput(e.target.value)}
               placeholder='eliminar'
-              className='w-full px-4 py-2.5 rounded-xl border text-sm mb-4 input-ring'
+              className='w-full px-4 py-2.5 rounded-xl border text-base mb-4 input-ring'
               style={{ borderColor: '#E5E7EB' }}
             />
             <button

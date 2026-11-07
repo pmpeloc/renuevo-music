@@ -347,7 +347,7 @@ export default function AddSongModal({
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder='Buscar canción...'
-                    className='w-full pl-9 pr-4 py-3 rounded-xl border border-gray-200 text-sm focus:outline-none input-ring'
+                    className='w-full pl-9 pr-4 py-3 rounded-xl border border-gray-200 text-base focus:outline-none input-ring'
                   />
                   {searching && (
                     <div className='absolute right-3 top-1/2 -translate-y-1/2'>
@@ -432,7 +432,7 @@ export default function AddSongModal({
                           value={editTitle}
                           onChange={(e) => setEditTitle(e.target.value)}
                           placeholder='Título de la canción'
-                          className='w-full px-2 py-1 rounded-lg border border-gray-200 text-sm font-semibold focus:outline-none input-ring'
+                          className='w-full px-2 py-1 rounded-lg border border-gray-200 text-base font-semibold focus:outline-none input-ring'
                           style={{ color: 'var(--purple-800)' }}
                         />
                         <input
@@ -440,7 +440,7 @@ export default function AddSongModal({
                           value={editArtist}
                           onChange={(e) => setEditArtist(e.target.value)}
                           placeholder='Artista (opcional)'
-                          className='w-full px-2 py-1 rounded-lg border border-gray-200 text-sm focus:outline-none input-ring'
+                          className='w-full px-2 py-1 rounded-lg border border-gray-200 text-base focus:outline-none input-ring'
                           style={{ color: 'var(--purple-600)' }}
                         />
                       </div>
@@ -505,7 +505,7 @@ export default function AddSongModal({
                       value={youtubeUrl}
                       onChange={(e) => setYoutubeUrl(e.target.value)}
                       placeholder='https://youtube.com/watch?v=...'
-                      className='flex-1 px-4 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none input-ring'
+                      className='flex-1 px-4 py-2.5 rounded-xl border border-gray-200 text-base focus:outline-none input-ring'
                     />
                     <button
                       type='button'
@@ -548,7 +548,7 @@ export default function AddSongModal({
                     value={newTitle}
                     onChange={(e) => setNewTitle(e.target.value)}
                     placeholder='Nombre de la canción'
-                    className='w-full px-4 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none input-ring'
+                    className='w-full px-4 py-2.5 rounded-xl border border-gray-200 text-base focus:outline-none input-ring'
                   />
                 </div>
                 <div>
@@ -560,7 +560,7 @@ export default function AddSongModal({
                     value={newArtist}
                     onChange={(e) => setNewArtist(e.target.value)}
                     placeholder='Ej: Elevation Worship'
-                    className='w-full px-4 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none input-ring'
+                    className='w-full px-4 py-2.5 rounded-xl border border-gray-200 text-base focus:outline-none input-ring'
                   />
                 </div>
                 <div>
@@ -582,7 +582,7 @@ export default function AddSongModal({
                       value={newYoutube}
                       onChange={(e) => setNewYoutube(e.target.value)}
                       placeholder='https://youtube.com/watch?v=...'
-                      className='flex-1 px-4 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none input-ring'
+                      className='flex-1 px-4 py-2.5 rounded-xl border border-gray-200 text-base focus:outline-none input-ring'
                     />
                     <button
                       type='button'
@@ -670,7 +670,7 @@ export default function AddSongModal({
                     onChange={(e) => setNotes(e.target.value)}
                     disabled={preferencesBlocked}
                     placeholder='Ej: tempo lento, a cappella al inicio...'
-                    className='w-full px-4 py-3 rounded-xl border border-gray-200 text-sm focus:outline-none input-ring'
+                    className='w-full px-4 py-3 rounded-xl border border-gray-200 text-base focus:outline-none input-ring'
                   />
                 </div>
               </div>

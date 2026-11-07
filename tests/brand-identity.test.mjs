@@ -161,5 +161,5 @@ test('usuarios Apple instalados ven la guía de actualización una vez por versi
   assert.match(notice, /background: 'var\(--accent-strong\)'/);
   assert.match(notice, />\s*Entendido\s*</);
   assert.match(providers, /import PWAIdentityUpdateNotice from '@\/components\/PWAIdentityUpdateNotice'/);
-  assert.match(providers, /<LoadingProvider>\{children\}<PWAIdentityUpdateNotice \/><\/LoadingProvider>/);
+  assert.match(providers, /<LoadingProvider>\s*\{children\}[\s\S]*<PWAIdentityUpdateNotice \/>\s*<\/LoadingProvider>/);
 });

@@ -785,7 +785,7 @@ export default function ServiceDetailPage() {
               onChange={(e) => setConfirmWord(e.target.value.toLowerCase())}
               placeholder='reemplazar'
               autoFocus
-              className='w-full px-4 py-3 rounded-xl border text-sm text-center font-semibold input-ring mb-4'
+              className='w-full px-4 py-3 rounded-xl border text-base text-center font-semibold input-ring mb-4'
               style={{
                 borderColor:
                   confirmWord === 'reemplazar'

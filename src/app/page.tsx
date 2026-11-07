@@ -1,265 +1,234 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
-import { Profile, AVATAR_COLOR_LIST, AvatarColor } from '@/types';
-import {
-  getInitials,
-  setActiveProfileId,
-  getActiveProfileId,
-} from '@/lib/utils';
+import { Profile, AVATAR_COLORS, AvatarColor } from '@/types';
+import { getInitials, setActiveProfileId, getActiveProfileId } from '@/lib/utils';
 import Avatar from '@/components/ui/Avatar';
+import Button from '@/components/ui/Button';
+import Sheet from '@/components/ui/Sheet';
+import Skeleton from '@/components/ui/Skeleton';
+import EmptyState from '@/components/ui/EmptyState';
 import BrandLockup from '@/components/brand/BrandLockup';
-import ServiceWorkerRegister from '@/components/ServiceWorkerRegister';
-import { Plus, X } from 'lucide-react';
+import { Plus, RotateCw, User } from 'lucide-react';
+
+// Solo cuatro colores visualmente distintos (teal ≡ azul y coral ≡ rosa).
+const COLOR_OPTIONS: { value: AvatarColor; label: string }[] = [
+  { value: 'purple', label: 'Violeta' },
+  { value: 'blue', label: 'Azul' },
+  { value: 'pink', label: 'Rosa' },
+  { value: 'amber', label: 'Ámbar' },
+];
 
 export default function ProfileSelectionPage() {
   const router = useRouter();
   const [profiles, setProfiles] = useState<Profile[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [showCreate, setShowCreate] = useState(false);
   const [newName, setNewName] = useState('');
-  const [newColor, setNewColor] = useState<AvatarColor>('teal');
+  const [newColor, setNewColor] = useState<AvatarColor>('purple');
   const [creating, setCreating] = useState(false);
+  const [createError, setCreateError] = useState(false);
 
   useEffect(() => {
     const id = getActiveProfileId();
     if (id) router.replace('/home');
   }, [router]);
 
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/immutability
-    loadProfiles();
-  }, []);
-
-  async function loadProfiles() {
+  const loadProfiles = useCallback(async () => {
     setLoading(true);
-    const { data } = await supabase
+    setLoadError(false);
+    const { data, error } = await supabase
       .from('profiles')
       .select('*')
       .order('created_at', { ascending: true });
-    setProfiles(data ?? []);
+    if (error) setLoadError(true);
+    else setProfiles(data ?? []);
     setLoading(false);
-  }
+  }, []);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    loadProfiles();
+  }, [loadProfiles]);
 
   function selectProfile(profile: Profile) {
     setActiveProfileId(profile.id);
     router.push('/home');
   }
 
-  async function createProfile() {
-    if (!newName.trim()) return;
-    setCreating(true);
-    const initials = getInitials(newName.trim());
-    const { data, error } = await supabase
-      .from('profiles')
-      .insert({ name: newName.trim(), initials, color: newColor })
-      .select()
-      .single();
-    if (!error && data) {
-      setProfiles((prev) => [...prev, data]);
-      setShowCreate(false);
-      setNewName('');
-      setNewColor('teal');
-    }
-    setCreating(false);
+  function closeCreate() {
+    setShowCreate(false);
+    setCreateError(false);
   }
 
-  const previewProfile = newName.trim()
-    ? {
-        name: newName.trim(),
-        initials: getInitials(newName.trim()),
-        color: newColor,
-        photo_url: null,
-      }
-    : null;
+  async function createProfile() {
+    const name = newName.trim();
+    if (!name || creating) return;
+    setCreating(true);
+    setCreateError(false);
+    const { data, error } = await supabase
+      .from('profiles')
+      .insert({ name, initials: getInitials(name), color: newColor })
+      .select()
+      .single();
+    if (error || !data) {
+      setCreateError(true);
+      setCreating(false);
+      return;
+    }
+    // El perfil nuevo queda seleccionado y se entra directo.
+    setActiveProfileId(data.id);
+    router.push('/home');
+  }
 
-  const COLOR_HEX: Record<AvatarColor, string> = {
-    purple: '#534AB7',
-    teal: '#1D9E75',
-    coral: '#D85A30',
-    blue: '#378ADD',
-    pink: '#D4537E',
-    amber: '#BA7517',
-  };
+  const trimmedName = newName.trim();
+  const previewColors = AVATAR_COLORS[newColor];
 
   return (
-    <>
-      <ServiceWorkerRegister />
-
-      {/* ── FONDO CON GRADIENTE SUTIL ── */}
-      <div
-        className='min-h-full flex flex-col'
-        style={{ background: 'var(--purple-900)' }}>
-        {/* ── HEADER ── */}
-        <div className='pt-16 pb-10 px-6 text-center'>
-          <h1 className='flex justify-center'>
-            <BrandLockup size={64} large />
-          </h1>
-          <p className='text-sm' style={{ color: 'var(--purple-200)' }}>
-            Seleccioná tu perfil para continuar
-          </p>
-        </div>
-
-        {/* ── LISTA DE PERFILES ── */}
-        <div className='flex-1 bg-white rounded-t-3xl px-4 pt-6 pb-10 shadow-xl'>
-          {loading ? (
-            <div className='flex justify-center py-12'>
-              <div
-                className='w-6 h-6 border-2 rounded-full animate-spin'
-                style={{
-                  borderColor: 'var(--purple-100)',
-                  borderTopColor: 'var(--purple-600)',
-                }}
-              />
-            </div>
-          ) : (
-            <div className='space-y-2 fade-in max-w-md mx-auto'>
-              {profiles.map((profile) => (
-                <button
-                  key={profile.id}
-                  onClick={() => selectProfile(profile)}
-                  className='w-full flex items-center gap-4 p-4 rounded-2xl hover:bg-gray-50 active:bg-gray-100 transition-colors text-left'>
-                  <Avatar profile={profile} size='lg' />
-                  <div className='flex-1 min-w-0'>
-                    <p className='font-semibold text-gray-900 text-base'>
-                      {profile.name}
-                    </p>
-                    <p className='text-sm text-gray-400'>Toca para continuar</p>
-                  </div>
-                  <svg width='20' height='20' viewBox='0 0 20 20' fill='none'>
-                    <path
-                      d='M7 4l6 6-6 6'
-                      stroke='#d1d5db'
-                      strokeWidth='1.5'
-                      strokeLinecap='round'
-                      strokeLinejoin='round'
-                    />
-                  </svg>
-                </button>
-              ))}
-
-              {/* Botón crear nuevo perfil */}
-              <button
-                onClick={() => setShowCreate(true)}
-                className='w-full flex items-center gap-4 p-4 rounded-2xl border border-dashed transition-colors text-left mt-2'
-                style={{ borderColor: 'var(--purple-200)' }}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.background = 'var(--purple-50)';
-                  e.currentTarget.style.borderColor = 'var(--purple-600)';
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.background = '';
-                  e.currentTarget.style.borderColor = 'var(--purple-200)';
-                }}>
-                <div
-                  className='w-14 h-14 rounded-full flex items-center justify-center shrink-0'
-                  style={{ background: 'var(--purple-50)' }}>
-                  <Plus size={22} style={{ color: 'var(--purple-600)' }} />
-                </div>
-                <p
-                  className='font-medium'
-                  style={{ color: 'var(--purple-600)' }}>
-                  Crear nuevo perfil
-                </p>
-              </button>
-            </div>
-          )}
-        </div>
+    <main className='flex min-h-full flex-col items-center gap-10 bg-bg px-6 pt-16 pb-8 text-text lg:justify-center lg:pt-8'>
+      <div className='flex flex-col items-center gap-7'>
+        <BrandLockup size={56} large />
+        <h1 className='font-display text-[26px] font-bold'>¿Quién sos?</h1>
       </div>
 
-      {/* ── MODAL CREAR PERFIL ── */}
-      {showCreate && (
-        <div
-          className='fixed inset-0 z-50 flex flex-col justify-end'
-          style={{ background: 'rgba(0,0,0,0.55)' }}
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setShowCreate(false);
-          }}>
-          <div className='bg-white rounded-t-3xl p-6 slide-up'>
-            <div className='flex items-center justify-between mb-6'>
-              <h2 className='text-lg font-semibold'>Nuevo perfil</h2>
-              <button
-                onClick={() => setShowCreate(false)}
-                className='w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center'>
-                <X size={16} className='text-gray-500' />
-              </button>
+      {loading ? (
+        <div className='grid w-full max-w-md grid-cols-3 gap-x-3 gap-y-5' aria-busy='true'>
+          {Array.from({ length: 6 }).map((_, i) => (
+            <div key={i} className='flex flex-col items-center gap-2.5'>
+              <Skeleton className='size-[84px] rounded-full' />
+              <Skeleton className='h-4 w-16' />
             </div>
-
-            {/* Avatar preview */}
-            <div className='flex justify-center mb-6'>
-              {previewProfile ? (
-                <Avatar profile={previewProfile} size='lg' />
-              ) : (
-                <div
-                  className='w-14 h-14 rounded-full flex items-center justify-center'
-                  style={{ background: 'var(--purple-50)' }}>
-                  <svg width='24' height='24' viewBox='0 0 24 24' fill='none'>
-                    <circle
-                      cx='12'
-                      cy='8'
-                      r='4'
-                      stroke='#AFA9EC'
-                      strokeWidth='1.5'
-                    />
-                    <path
-                      d='M4 20c0-4 3.6-7 8-7s8 3 8 7'
-                      stroke='#AFA9EC'
-                      strokeWidth='1.5'
-                      strokeLinecap='round'
-                    />
-                  </svg>
-                </div>
-              )}
-            </div>
-
-            {/* Nombre */}
-            <div className='mb-4'>
-              <label className='text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2 block'>
-                Nombre y apellido
-              </label>
-              <input
-                type='text'
-                value={newName}
-                onChange={(e) => setNewName(e.target.value)}
-                placeholder='Ej: Juan García'
-                className='w-full px-4 py-3 rounded-xl border border-gray-200 text-sm input-ring'
-                autoFocus
-                onKeyDown={(e) => e.key === 'Enter' && createProfile()}
-              />
-            </div>
-
-            {/* Color */}
-            <div className='mb-6'>
-              <label className='text-xs font-semibold text-gray-500 uppercase tracking-wide mb-3 block'>
-                Color del avatar
-              </label>
-              <div className='flex gap-3'>
-                {AVATAR_COLOR_LIST.map((color) => (
-                  <button
-                    key={color}
-                    onClick={() => setNewColor(color)}
-                    className={`w-9 h-9 rounded-full transition-transform ${
-                      newColor === color
-                        ? 'scale-110 ring-2 ring-offset-2 ring-gray-400'
-                        : ''
-                    }`}
-                    style={{ background: COLOR_HEX[color] }}
-                  />
-                ))}
-              </div>
-            </div>
-
+          ))}
+        </div>
+      ) : loadError ? (
+        <EmptyState
+          title='No pudimos cargar los perfiles'
+          description='Revisá tu conexión y probá de nuevo.'
+          action={
+            <Button variant='secondary' icon={RotateCw} onClick={loadProfiles}>
+              Reintentar
+            </Button>
+          }
+        />
+      ) : (
+        <div className='grid w-full max-w-md grid-cols-3 gap-x-3 gap-y-5'>
+          {profiles.map((profile) => (
             <button
-              onClick={createProfile}
-              disabled={!newName.trim() || creating}
-              className='w-full py-4 rounded-2xl text-white font-semibold text-base transition-opacity disabled:opacity-40'
-              style={{ background: 'var(--purple-600)' }}>
-              {creating ? 'Creando...' : 'Crear perfil'}
+              key={profile.id}
+              type='button'
+              onClick={() => selectProfile(profile)}
+              className='flex flex-col items-center gap-2.5 rounded-xl text-[15px] text-text'>
+              <Avatar profile={profile} size='lg' />
+              <span className='w-full truncate text-center'>{profile.name}</span>
             </button>
-          </div>
+          ))}
+          <button
+            type='button'
+            onClick={() => setShowCreate(true)}
+            className='flex flex-col items-center gap-2.5 rounded-xl text-[15px] text-muted hover:text-text'>
+            <span className='flex size-[84px] items-center justify-center rounded-full border-2 border-dashed border-border-strong'>
+              <Plus size={22} aria-hidden='true' />
+            </span>
+            Nuevo perfil
+          </button>
         </div>
       )}
-    </>
+
+      <Sheet
+        open={showCreate}
+        onClose={closeCreate}
+        title='Nuevo perfil'
+        footer={
+          <Button
+            variant='primary'
+            size='lg'
+            type='submit'
+            form='new-profile-form'
+            className='w-full'
+            loading={creating}
+            disabled={!trimmedName}>
+            {creating ? 'Creando…' : 'Crear perfil'}
+          </Button>
+        }>
+        <form
+          id='new-profile-form'
+          onSubmit={(e) => {
+            e.preventDefault();
+            createProfile();
+          }}
+          className='flex flex-col gap-5'>
+          <div className='flex justify-center'>
+            {trimmedName ? (
+              <Avatar
+                profile={{
+                  name: trimmedName,
+                  initials: getInitials(trimmedName),
+                  color: newColor,
+                  photo_url: null,
+                }}
+                size='lg'
+              />
+            ) : (
+              <span
+                aria-hidden='true'
+                className='flex size-[84px] items-center justify-center rounded-full'
+                style={{ backgroundColor: previewColors.bg, color: previewColors.text }}>
+                <User size={22} />
+              </span>
+            )}
+          </div>
+
+          <div className='flex flex-col gap-2'>
+            <label htmlFor='new-profile-name' className='text-sm font-semibold text-text'>
+              Nombre y apellido
+            </label>
+            <input
+              id='new-profile-name'
+              type='text'
+              value={newName}
+              onChange={(e) => setNewName(e.target.value)}
+              placeholder='Ej: Juan García'
+              autoComplete='name'
+              className='input-ring h-12 w-full rounded-xl border border-field-border bg-bg px-3.5 text-base text-text'
+            />
+          </div>
+
+          <div className='flex flex-col gap-2'>
+            <span id='new-profile-color' className='text-sm font-semibold text-text'>
+              Color del avatar
+            </span>
+            <div role='radiogroup' aria-labelledby='new-profile-color' className='flex gap-2'>
+              {COLOR_OPTIONS.map(({ value, label }) => {
+                const colors = AVATAR_COLORS[value];
+                const selected = newColor === value;
+                return (
+                  <button
+                    key={value}
+                    type='button'
+                    role='radio'
+                    aria-checked={selected}
+                    aria-label={label}
+                    onClick={() => setNewColor(value)}
+                    className='flex size-11 items-center justify-center rounded-full'>
+                    <span
+                      className={`size-9 rounded-full border-2 ${selected ? 'ring-2 ring-accent-text ring-offset-2 ring-offset-surface' : ''}`}
+                      style={{ backgroundColor: colors.bg, borderColor: colors.text }}
+                    />
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {createError && (
+            <p role='alert' className='text-sm text-danger'>
+              No pudimos crear el perfil. Probá de nuevo.
+            </p>
+          )}
+        </form>
+      </Sheet>
+    </main>
   );
 }

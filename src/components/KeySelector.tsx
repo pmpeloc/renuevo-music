@@ -22,7 +22,7 @@ export default function KeySelector({ label, value, onChange, hint, disabled }: 
         value={value ?? ''}
         disabled={disabled}
         onChange={(e) => onChange((e.target.value as MusicalKey) || null)}
-        className="w-full px-4 py-3 rounded-xl border border-gray-200 text-sm bg-white focus:outline-none input-ring text-gray-900 disabled:opacity-50"
+        className="w-full px-4 py-3 rounded-xl border border-gray-200 text-base bg-white focus:outline-none input-ring text-gray-900 disabled:opacity-50"
       >
         <option value="">— Sin especificar —</option>
         <optgroup label="Tonos mayores">

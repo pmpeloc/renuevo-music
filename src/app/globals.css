@@ -154,16 +154,6 @@ input::placeholder, textarea::placeholder {
 .brand-lockup { display: inline-flex; align-items: center; gap: 12px; }
 .brand-lockup__mark { flex: 0 0 auto; aspect-ratio: 1; }
 .brand-lockup__name { color: var(--text-primary); display: flex; flex-direction: column; font-size: 1rem; font-weight: 650; line-height: .96; letter-spacing: -.02em; }
-.mobile-brand { min-height: 64px; padding: 10px 20px; background: var(--sidebar); border-bottom: 1px solid var(--border); }
-.app-sidebar { background: var(--sidebar); border-right: 1px solid var(--border); }
-.app-sidebar__logo { border-bottom: 1px solid var(--border); }
-.app-nav-item { color: var(--text-secondary); min-height: 48px; }
-.app-nav-item:hover { background: var(--surface-2); color: var(--text-primary); }
-.app-nav-item--active { background: var(--button); color: white; }
-.app-profile { border-top: 1px solid var(--border); color: var(--text-secondary); }
-.bottom-nav { background: var(--sidebar); border-top: 1px solid var(--border); }
-.bottom-nav__item { color: var(--text-muted); min-height: 58px; }
-.bottom-nav__item--active { color: var(--accent-text); background: var(--tint); }
 
 .home-page { background: var(--app-bg); }
 .home-header { padding: 24px 20px 14px; }

@@ -73,7 +73,7 @@ export default function ConfirmDialog({
             autoComplete='off'
             autoCapitalize='off'
             spellCheck={false}
-            className='input-ring h-12 w-full rounded-xl border border-field-border bg-bg px-3.5 text-sm text-text'
+            className='input-ring h-12 w-full rounded-xl border border-field-border bg-bg px-3.5 text-base text-text'
           />
         </div>
       )}

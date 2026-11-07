@@ -133,7 +133,7 @@ function EditSongModal({
                 setTitle(e.target.value);
                 setError('');
               }}
-              className='w-full px-3 py-2.5 rounded-xl border text-sm input-ring'
+              className='w-full px-3 py-2.5 rounded-xl border text-base input-ring'
               style={{ borderColor: '#E5E7EB' }}
               placeholder='Nombre de la canción'
             />
@@ -145,7 +145,7 @@ function EditSongModal({
             <input
               value={artist}
               onChange={(e) => setArtist(e.target.value)}
-              className='w-full px-3 py-2.5 rounded-xl border text-sm input-ring'
+              className='w-full px-3 py-2.5 rounded-xl border text-base input-ring'
               style={{ borderColor: '#E5E7EB' }}
               placeholder='Ej: Elevation Worship'
             />
@@ -157,7 +157,7 @@ function EditSongModal({
             <input
               value={ytUrl}
               onChange={(e) => setYtUrl(e.target.value)}
-              className='w-full px-3 py-2.5 rounded-xl border text-sm input-ring'
+              className='w-full px-3 py-2.5 rounded-xl border text-base input-ring'
               style={{ borderColor: '#E5E7EB' }}
               placeholder='https://youtube.com/...'
               type='url'
@@ -405,7 +405,7 @@ export default function CancionesPage() {
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder='Buscar por título o artista...'
-                className='w-full pl-9 pr-4 py-2.5 rounded-xl text-sm input-ring'
+                className='w-full pl-9 pr-4 py-2.5 rounded-xl text-base input-ring'
                 style={{
                   background: 'rgba(255,255,255,0.10)',
                   border: '1px solid rgba(255,255,255,0.15)',

@@ -94,7 +94,7 @@ export default function YouTubeSearchModal({
                 onChange={(e) => setQuery(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && doSearch(query)}
                 placeholder='Buscar video...'
-                className='w-full pl-9 pr-3 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none input-ring'
+                className='w-full pl-9 pr-3 py-2.5 rounded-xl border border-gray-200 text-base focus:outline-none input-ring'
               />
             </div>
             <button
