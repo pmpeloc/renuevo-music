@@ -25,7 +25,8 @@ import IconButton from '@/components/ui/IconButton';
 import EmptyState from '@/components/ui/EmptyState';
 import Skeleton from '@/components/ui/Skeleton';
 import TeamPanel from '@/components/service/TeamPanel';
-import EditTeamSheet, { type TeamDraft } from '@/components/service/EditTeamSheet';
+import EditTeamSheet from '@/components/service/EditTeamSheet';
+import { computeTeamChanges, type TeamDraft } from '@/lib/teamChanges';
 import DirectorSongList from '@/components/service/DirectorSongList';
 import CopyListDialog from '@/components/service/CopyListDialog';
 import { Copy, RotateCw, Share2, UserCog } from 'lucide-react';
@@ -107,8 +108,10 @@ export default function ServiceDetailPage() {
     setLoading(false);
   }, [id]);
 
+  // Corre al montar y cuando cambia el id (otro servicio): vuelve a mostrar el skeleton.
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
+    setLoading(true);
     loadData();
   }, [loadData]);
 
@@ -194,18 +197,8 @@ export default function ServiceDetailPage() {
   }
 
   // ── Guardar equipo (diferencia entre el borrador y lo asignado) ──
-  async function saveTeam(draft: TeamDraft): Promise<boolean> {
-    const wanted: { profile_id: string; role: MemberRole }[] = [
-      ...(draft.alabanzas ? [{ profile_id: draft.alabanzas, role: 'director_alabanzas' as const }] : []),
-      ...(draft.adoraciones ? [{ profile_id: draft.adoraciones, role: 'director_adoraciones' as const }] : []),
-      ...draft.coro.map((profileId) => ({ profile_id: profileId, role: 'coro' as const })),
-    ];
-    const toRemove = members.filter(
-      (m) => !wanted.some((w) => w.profile_id === m.profile_id && w.role === m.role),
-    );
-    const toAdd = wanted.filter(
-      (w) => !members.some((m) => m.profile_id === w.profile_id && m.role === w.role),
-    );
+  async function saveTeam(draft: TeamDraft, initial: TeamDraft): Promise<boolean> {
+    const { toRemove, toAdd } = computeTeamChanges(members, initial, draft);
 
     if (toRemove.length > 0) {
       const { error } = await supabase
@@ -330,11 +323,13 @@ export default function ServiceDetailPage() {
       members,
       songs,
       url: `${window.location.origin}/service/${id}`,
+      firstProfileId: profile?.id,
     });
     window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank');
   }
 
-  if (profileLoading || loading) {
+  // Sin perfil todavía: useActiveProfile lo está cargando o redirige a «/».
+  if (profileLoading || loading || !profile) {
     return (
       <AppShell>
         <div className='h-full overflow-y-auto'>
@@ -354,7 +349,7 @@ export default function ServiceDetailPage() {
     );
   }
 
-  if (!service || !profile) {
+  if (!service) {
     return (
       <AppShell>
         <div className='flex h-full items-center justify-center px-4'>

@@ -55,8 +55,22 @@ test('EditTeamSheet marca varios coristas sin cerrarse', () => {
 });
 
 test('EditTeamSheet excluye de un rol de director a quien ya tiene el otro', () => {
-  assert.match(editTeam, /profiles\.filter\(\(p\) => p\.id !== adoraciones\)/);
-  assert.match(editTeam, /profiles\.filter\(\(p\) => p\.id !== alabanzas\)/);
+  // Se excluye si está elegido para el otro rol, salvo que ya tenga este (no desaparece de ambos).
+  assert.match(editTeam, /\(p\) => p\.id !== adoraciones \|\| holdsRole\(p\.id, 'director_alabanzas'\)/);
+  assert.match(editTeam, /\(p\) => p\.id !== alabanzas \|\| holdsRole\(p\.id, 'director_adoraciones'\)/);
+});
+
+test('guardar equipo calcula altas y bajas con el estado inicial del sheet', () => {
+  assert.match(page, /computeTeamChanges\(members, initial, draft\)/);
+  assert.match(editTeam, /onSave\(\{ alabanzas, adoraciones, coro \}, initial\)/);
+});
+
+test('sin perfil activo todavía se ve el skeleton, no «no existe»', () => {
+  assert.match(page, /if \(profileLoading \|\| loading \|\| !profile\)/);
+});
+
+test('cambiar de servicio vuelve a mostrar el skeleton', () => {
+  assert.match(page, /setLoading\(true\);\s*loadData\(\);\s*\}, \[loadData\]\);/);
 });
 
 test('SongRow trunca título y artista y tiene dos layouts', () => {

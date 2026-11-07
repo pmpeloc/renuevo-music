@@ -59,10 +59,25 @@ const input = {
   url: 'https://x/service/1',
 };
 
-test('el encabezado usa el nombre del servicio con su día y la fecha', () => {
+test('el encabezado mantiene el formato de siempre: servicio y fecha', () => {
   const text = buildWhatsAppText(input);
-  assert.ok(text.startsWith('*Domingo · Reunión general — '), text);
-  assert.ok(text.startsWith('*Domingo · Reunión general — Domingo 8 de noviembre*\n'), text);
+  assert.ok(text.startsWith('*Reunión general — Domingo 8 de noviembre*\n'), text);
+});
+
+test('firstProfileId pone primero la sección de quien comparte, sin reordenar el resto', () => {
+  const lines = buildWhatsAppText({ ...input, firstProfileId: 'p2' }).split('\n');
+  const anaIdx = lines.indexOf('*Canciones — Ana:*');
+  const pabloIdx = lines.indexOf('*Canciones — Pablo:*');
+  assert.ok(anaIdx !== -1 && pabloIdx !== -1 && anaIdx < pabloIdx);
+  assert.ok(lines.includes('1. Santo — *D*'));
+  assert.ok(lines.includes('2. Tu fidelidad — *G* _(comienza en E)_'));
+  // Las líneas de roles no cambian de orden.
+  assert.ok(lines.indexOf('*Alabanzas:* Pablo Peloc') < lines.indexOf('*Adoraciones:* Ana Díaz'));
+});
+
+test('sin firstProfileId conserva el orden de los directores', () => {
+  const lines = buildWhatsAppText(input).split('\n');
+  assert.ok(lines.indexOf('*Canciones — Pablo:*') < lines.indexOf('*Canciones — Ana:*'));
 });
 
 test('lista directores y coro', () => {

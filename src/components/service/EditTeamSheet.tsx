@@ -5,36 +5,34 @@ import type { Profile, ServiceMember } from '@/types';
 import Sheet from '@/components/ui/Sheet';
 import Button from '@/components/ui/Button';
 import Chip from '@/components/ui/Chip';
-
-export type TeamDraft = {
-  alabanzas: string | null;
-  adoraciones: string | null;
-  coro: string[];
-};
+import { draftFromMembers, type TeamDraft } from '@/lib/teamChanges';
 
 type EditTeamSheetProps = {
   members: ServiceMember[];
   profiles: Profile[];
   onClose: () => void;
-  /** Devuelve false si no se pudo guardar; el sheet queda abierto con el error. */
-  onSave: (draft: TeamDraft) => Promise<boolean>;
+  /** Recibe el borrador y el estado con el que se abrió el sheet. Devuelve false si no se pudo guardar. */
+  onSave: (draft: TeamDraft, initial: TeamDraft) => Promise<boolean>;
 };
 
-const firstOf = (members: ServiceMember[], role: ServiceMember['role']) =>
-  members.find((m) => m.role === role)?.profile_id ?? null;
-
 export default function EditTeamSheet({ members, profiles, onClose, onSave }: EditTeamSheetProps) {
-  const [alabanzas, setAlabanzas] = useState(() => firstOf(members, 'director_alabanzas'));
-  const [adoraciones, setAdoraciones] = useState(() => firstOf(members, 'director_adoraciones'));
-  const [coro, setCoro] = useState<string[]>(() =>
-    members.filter((m) => m.role === 'coro').map((m) => m.profile_id),
-  );
+  const [initial] = useState(() => draftFromMembers(members));
+  const [alabanzas, setAlabanzas] = useState(initial.alabanzas);
+  const [adoraciones, setAdoraciones] = useState(initial.adoraciones);
+  const [coro, setCoro] = useState<string[]>(initial.coro);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(false);
 
-  // Una persona no puede dirigir alabanzas y adoraciones a la vez.
-  const alabanzasOptions = profiles.filter((p) => p.id !== adoraciones);
-  const adoracionesOptions = profiles.filter((p) => p.id !== alabanzas);
+  // Una persona no puede dirigir alabanzas y adoraciones a la vez: se la saca de las
+  // opciones de un rol si está elegida para el otro, salvo que ya tenga este rol.
+  const holdsRole = (profileId: string, role: ServiceMember['role']) =>
+    members.some((m) => m.role === role && m.profile_id === profileId);
+  const alabanzasOptions = profiles.filter(
+    (p) => p.id !== adoraciones || holdsRole(p.id, 'director_alabanzas'),
+  );
+  const adoracionesOptions = profiles.filter(
+    (p) => p.id !== alabanzas || holdsRole(p.id, 'director_adoraciones'),
+  );
 
   function toggleCoro(profileId: string) {
     setCoro((prev) => (prev.includes(profileId) ? prev.filter((id) => id !== profileId) : [...prev, profileId]));
@@ -43,7 +41,7 @@ export default function EditTeamSheet({ members, profiles, onClose, onSave }: Ed
   async function handleSave() {
     setSaving(true);
     setError(false);
-    const ok = await onSave({ alabanzas, adoraciones, coro });
+    const ok = await onSave({ alabanzas, adoraciones, coro }, initial);
     setSaving(false);
     if (ok) onClose();
     else setError(true);

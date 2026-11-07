@@ -1,29 +1,33 @@
 import type { Service, ServiceMember, ServiceSong } from '../types/index.ts';
-import { ROLE_LABELS } from '../types/index.ts';
-import { formatDate, serviceDisplayName } from './utils.ts';
+import { ROLE_LABELS, SERVICE_LABELS } from '../types/index.ts';
+import { formatDate } from './utils.ts';
 
 type ShareInput = {
   service: Service;
   members: ServiceMember[];
   songs: ServiceSong[];
   url: string;
+  /** Perfil cuya sección va primero (quien comparte); el resto mantiene su orden. */
+  firstProfileId?: string;
 };
 
 // Texto del listado para pegar en WhatsApp (negritas con *, cursivas con _).
-export function buildWhatsAppText({ service, members, songs, url }: ShareInput): string {
+export function buildWhatsAppText({ service, members, songs, url, firstProfileId }: ShareInput): string {
   const directors = members.filter(
     (m) => m.role === 'director_alabanzas' || m.role === 'director_adoraciones',
   );
   const coro = members.filter((m) => m.role === 'coro');
-  const sections = directors.map((member) => ({
-    member,
-    songs: songs.filter((s) => s.profile_id === member.profile_id),
-  }));
+  const sections = [...directors]
+    .sort((a, b) => Number(b.profile_id === firstProfileId) - Number(a.profile_id === firstProfileId))
+    .map((member) => ({
+      member,
+      songs: songs.filter((s) => s.profile_id === member.profile_id),
+    }));
 
   const lines: string[] = [];
   const dateFormatted = formatDate(new Date(service.date + 'T12:00:00'));
   const titulo = dateFormatted.charAt(0).toUpperCase() + dateFormatted.slice(1);
-  lines.push(`*${serviceDisplayName(service.type)} — ${titulo}*`);
+  lines.push(`*${SERVICE_LABELS[service.type]} — ${titulo}*`);
   lines.push('');
   directors.forEach((m) => {
     lines.push(`*${ROLE_LABELS[m.role]}:* ${m.profile?.name ?? ''}`);
