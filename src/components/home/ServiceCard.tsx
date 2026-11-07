@@ -1,7 +1,6 @@
 import Link from 'next/link';
 import { Music2 } from 'lucide-react';
-import { ROLE_LABELS, type Service, type ServiceMember } from '@/types';
-import { serviceDisplayName } from '@/lib/utils';
+import { ROLE_LABELS, SERVICE_LABELS, type Service, type ServiceMember } from '@/types';
 import { getServiceStatus, isDirectorRole, type ServiceStatus } from '@/lib/serviceStatus';
 import Avatar from '@/components/ui/Avatar';
 
@@ -28,7 +27,8 @@ export default function ServiceCard({ service, members, songCount }: ServiceCard
       className='flex min-w-0 flex-col gap-3 rounded-[18px] border border-border bg-surface p-4 transition-colors hover:border-border-strong'>
       <div className='flex min-w-0 flex-col gap-1'>
         <h4 className='truncate font-display text-base font-semibold text-text'>
-          {serviceDisplayName(service.type)}
+          {/* El día ya está en el encabezado de la columna o de la lista: solo el nombre. */}
+          {SERVICE_LABELS[service.type]}
         </h4>
         <span className={`text-[13px] font-semibold ${status.className}`}>{status.label}</span>
       </div>
@@ -49,16 +49,13 @@ export default function ServiceCard({ service, members, songCount }: ServiceCard
         </ul>
       )}
 
-      <div className='flex min-w-0 items-center justify-between gap-2 text-[13px] text-muted'>
-        <span className='inline-flex min-w-0 items-center gap-1.5'>
+      {/* Los números nunca se truncan: en columnas angostas la línea pasa a dos renglones. */}
+      <div className='flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[13px] text-muted'>
+        <span className='inline-flex items-center gap-1.5 whitespace-nowrap'>
           <Music2 size={18} aria-hidden='true' className='shrink-0' />
-          <span className='truncate'>
-            {songCount} {songCount === 1 ? 'canción' : 'canciones'}
-          </span>
+          {songCount} {songCount === 1 ? 'canción' : 'canciones'}
         </span>
-        {coro.length > 0 && (
-          <span className='shrink-0'>{coro.length} en coro</span>
-        )}
+        {coro.length > 0 && <span className='whitespace-nowrap'>{coro.length} en coro</span>}
       </div>
     </Link>
   );

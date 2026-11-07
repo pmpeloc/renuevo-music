@@ -57,3 +57,29 @@ test('los componentes de Inicio no usan hex sueltos', () => {
     assert.doesNotMatch(src, /#[0-9A-Fa-f]{6}/);
   }
 });
+
+test('ServiceCard no trunca números: la línea de canciones y coro hace wrap', () => {
+  assert.match(serviceCard, /flex-wrap/);
+  assert.doesNotMatch(serviceCard, /<span className='truncate'>\s*\{songCount\}/);
+});
+
+test('las tarjetas de la semana no repiten el día: usan SERVICE_LABELS', () => {
+  assert.match(serviceCard, /SERVICE_LABELS\[service\.type\]/);
+  assert.doesNotMatch(serviceCard, /serviceDisplayName/);
+  assert.match(nextCard, /serviceDisplayName/);
+});
+
+test('el conteo de canciones propias se oculta si su consulta falla', () => {
+  assert.match(nextCard, /mySongCount: number \| null/);
+  assert.match(nextCard, /mySongCount !== null/);
+  assert.match(page, /countError \? null : count/);
+});
+
+test('el próximo servicio pertenece al perfil activo', () => {
+  assert.match(page, /nextState\?\.profileId === profileId/);
+});
+
+test('el punto de la tira sale de los datos cargados', () => {
+  assert.match(page, /new Set\(weekServices\.map/);
+  assert.match(weekStrip, /serviceDays \? serviceDays\.has\(toLocalDateKey\(day\)\) : hasServices\(day\)/);
+});

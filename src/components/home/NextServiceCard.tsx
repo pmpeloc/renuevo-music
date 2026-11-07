@@ -6,8 +6,8 @@ import { isDirectorRole } from '@/lib/serviceStatus';
 
 type NextServiceCardProps = {
   next: { service: Service; role: MemberRole } | null;
-  /** Canciones que el perfil ya cargó en ese servicio (solo cuenta si dirige). */
-  mySongCount: number;
+  /** Canciones que el perfil ya cargó en ese servicio (solo cuenta si dirige); null si no se pudo contar. */
+  mySongCount: number | null;
   today: Date;
 };
 
@@ -47,7 +47,7 @@ export default function NextServiceCard({ next, mySongCount, today }: NextServic
         <p className='text-[15px] text-accent-soft first-letter:uppercase'>
           {date} · {directs ? `Dirigís ${ROLE_LABELS[role]}` : 'Estás en el coro'}
         </p>
-        {directs && (
+        {directs && mySongCount !== null && (
           <p className='text-sm text-muted'>
             {mySongCount === 0
               ? 'Todavía no cargaste tus canciones'

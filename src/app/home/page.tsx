@@ -26,9 +26,11 @@ type WeekRow = Service & {
 };
 
 type WeekState = { from: string; services: ServiceCardData[] | null };
-type NextState =
-  | { next: { service: Service; role: MemberRole } | null; mySongCount: number }
-  | 'error';
+// Guarda de qué perfil es: si cambia el perfil, el estado viejo no se muestra.
+type NextState = { profileId: string } & (
+  | { next: { service: Service; role: MemberRole } | null; mySongCount: number | null }
+  | { error: true }
+);
 
 function startOfToday(): Date {
   const now = new Date();
@@ -90,21 +92,21 @@ export default function HomePage() {
         .eq('profile_id', profileId)
         .gte('service.date', todayKey);
       if (error) {
-        if (!cancelled) setNextState('error');
+        if (!cancelled) setNextState({ profileId, error: true });
         return;
       }
       const rows = data as (ServiceMember & { service: Service })[];
       const next = pickNextService(rows.map((r) => r.service), rows, profileId, todayKey);
-      let mySongCount = 0;
+      let mySongCount: number | null = 0;
       if (next && isDirectorRole(next.role)) {
-        const { count } = await supabase
+        const { count, error: countError } = await supabase
           .from('service_songs')
           .select('id', { count: 'exact', head: true })
           .eq('service_id', next.service.id)
           .eq('profile_id', profileId);
-        mySongCount = count ?? 0;
+        mySongCount = countError ? null : count ?? 0;
       }
-      if (!cancelled) setNextState({ next, mySongCount });
+      if (!cancelled) setNextState({ profileId, next, mySongCount });
     })();
     return () => {
       cancelled = true;
@@ -138,6 +140,8 @@ export default function HomePage() {
   const weekError = !weekLoading && week?.services === null;
   const selectedKey = toLocalDateKey(selected);
   const dayServices = weekServices.filter((s) => s.service.date === selectedKey);
+  const serviceDays = weekLoading ? null : new Set(weekServices.map((s) => s.service.date));
+  const next = nextState?.profileId === profileId ? nextState : null;
 
   return (
     <AppShell>
@@ -155,9 +159,9 @@ export default function HomePage() {
 
           <PageHeader title={`Hola, ${profile.name.split(' ')[0]}`} />
 
-          {nextState === null ? (
+          {next === null ? (
             <Skeleton className='h-28 rounded-[20px]' />
-          ) : nextState === 'error' ? (
+          ) : 'error' in next ? (
             <div className='flex items-center justify-between gap-3 rounded-[20px] border border-border bg-surface p-4'>
               <p className='text-[15px] text-muted'>No pudimos cargar tu próximo servicio.</p>
               <Button variant='ghost' icon={RotateCw} onClick={retry}>
@@ -165,7 +169,7 @@ export default function HomePage() {
               </Button>
             </div>
           ) : (
-            <NextServiceCard next={nextState.next} mySongCount={nextState.mySongCount} today={today} />
+            <NextServiceCard next={next.next} mySongCount={next.mySongCount} today={today} />
           )}
 
           <section aria-labelledby='semana-titulo' className='flex flex-col gap-3'>
@@ -203,7 +207,13 @@ export default function HomePage() {
             ) : (
               <>
                 <div className='flex flex-col gap-4 lg:hidden'>
-                  <WeekStrip days={days} selected={selected} today={today} onSelect={setSelected} />
+                  <WeekStrip
+                    days={days}
+                    selected={selected}
+                    today={today}
+                    onSelect={setSelected}
+                    serviceDays={serviceDays}
+                  />
                   <h3 className='text-[15px] font-semibold text-muted first-letter:uppercase'>
                     {formatDate(selected)}
                   </h3>
