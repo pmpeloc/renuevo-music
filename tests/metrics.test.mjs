@@ -44,7 +44,19 @@ test('los servicios futuros no cuentan y el de hoy sí', () => {
   assert.deepEqual(m.topSongs, [{ songId: 's1', title: 'Tu fidelidad', count: 1 }]);
   assert.deepEqual(m.topKeys, [{ key: 'G', count: 1 }]);
   assert.deepEqual(m.team, [{ profileId: 'p1', directed: 1, choir: 0 }]);
-  assert.deepEqual(m.weekly, [{ weekStart: '2026-11-02', count: 1, complete: true }]);
+  const empty = { count: 0, completeCount: 0 };
+  // Las semanas sin servicios ocupan su lugar.
+  assert.deepEqual(m.weekly, [
+    { weekStart: '2026-10-05', ...empty },
+    { weekStart: '2026-10-12', ...empty },
+    { weekStart: '2026-10-19', ...empty },
+    { weekStart: '2026-10-26', ...empty },
+    { weekStart: '2026-11-02', count: 1, completeCount: 1 },
+  ]);
+  assert.deepEqual(m.monthly, [
+    { month: '2026-10', ...empty },
+    { month: '2026-11', count: 1, completeCount: 1 },
+  ]);
 });
 
 test('un servicio sin director o sin canciones no tiene la lista completa', () => {
@@ -62,9 +74,9 @@ test('un servicio sin director o sin canciones no tiene la lista completa', () =
     { profileId: 'p2', directed: 0, choir: 2 },
     { profileId: 'p1', directed: 1, choir: 0 },
   ]);
-  assert.deepEqual(m.weekly, [
-    { weekStart: '2026-10-26', count: 1, complete: true },
-    { weekStart: '2026-11-02', count: 2, complete: false },
+  assert.deepEqual(m.weekly.slice(-2), [
+    { weekStart: '2026-10-26', count: 1, completeCount: 1 },
+    { weekStart: '2026-11-02', count: 2, completeCount: 0 },
   ]);
 });
 
@@ -117,7 +129,56 @@ test('sin servicios pasados todo da 0 y las listas quedan vacías', () => {
     team: [],
     topKeys: [],
     weekly: [],
+    monthly: [],
   });
+});
+
+test('un servicio justo en el inicio del período cuenta y el del día anterior no', () => {
+  const m = computeMetrics({
+    services: [service('inicio', '2026-10-07'), service('antes', '2026-10-06')],
+    members: [],
+    songs: [],
+    catalog: [],
+    todayKey: TODAY,
+    period: 'mes',
+  });
+  assert.equal(m.servicesDone, 1);
+});
+
+test('topSongs desempata por título y saltea canciones que ya no están en el catálogo', () => {
+  const m = computeMetrics({
+    services: [service('a', '2026-11-01')],
+    members: [],
+    songs: [sung('a', 'z'), sung('a', 'b'), sung('a', 'borrada')],
+    catalog: [song('z', 'Zeta'), song('b', 'Beta')],
+    todayKey: TODAY,
+    period: 'mes',
+  });
+  assert.deepEqual(m.topSongs.map((s) => s.title), ['Beta', 'Zeta']);
+  assert.ok(m.dormant.every((s) => s.title));
+});
+
+test('en el año los servicios se agrupan por mes, con los meses vacíos', () => {
+  const m = computeMetrics({
+    services: [
+      service('a', '2025-11-07'),
+      service('b', '2026-03-01'),
+      service('c', '2026-03-29'),
+      service('d', '2026-11-07'),
+    ],
+    members: [member('b', 'p1', 'director_alabanzas')],
+    songs: [sung('b', 's1')],
+    catalog: [song('s1', 'Tu fidelidad')],
+    todayKey: TODAY,
+    period: 'anio',
+  });
+  assert.equal(m.monthly.length, 13);
+  assert.equal(m.monthly[0].month, '2025-11');
+  assert.equal(m.monthly[12].month, '2026-11');
+  assert.deepEqual(m.monthly[0], { month: '2025-11', count: 1, completeCount: 0 });
+  assert.deepEqual(m.monthly[4], { month: '2026-03', count: 2, completeCount: 1 });
+  assert.deepEqual(m.monthly[5], { month: '2026-04', count: 0, completeCount: 0 });
+  assert.equal(m.monthly.reduce((n, x) => n + x.count, 0), 4);
 });
 
 test('la página de Métricas usa el período, enlaza a Canciones y enseña qué hacer sin servicios', () => {
@@ -132,7 +193,7 @@ test('la página de Métricas usa el período, enlaza a Canciones y enseña qué
   assert.match(page, /\/canciones\?q=\$\{encodeURIComponent\(/);
   assert.match(page, /lg:grid-cols-3/);
   assert.match(page, /<Skeleton/);
-  for (const title of ['Las más cantadas', 'Equipo', 'Para retomar', 'Tonos más usados', 'Servicios por semana']) {
+  for (const title of ['Las más cantadas', 'Equipo', 'Para retomar', 'Tonos más usados', 'Servicios por semana', 'Servicios por mes']) {
     assert.match(page, new RegExp(title));
   }
   assert.doesNotMatch(page, /#[0-9A-Fa-f]{6}/);

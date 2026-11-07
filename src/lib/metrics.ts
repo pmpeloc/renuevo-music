@@ -1,6 +1,6 @@
 import type { Service, ServiceMember, ServiceSong, Song } from '../types/index.ts';
 import { getServiceStatus, isDirectorRole } from './serviceStatus.ts';
-import { getMondayOfWeek, toLocalDateKey } from './utils.ts';
+import { addDays, getMondayOfWeek, toLocalDateKey } from './utils.ts';
 
 export type MetricsPeriod = 'mes' | '3m' | 'anio';
 
@@ -48,7 +48,10 @@ export type Metrics = {
   dormant: { songId: string; title: string; daysAgo: number | null }[];
   team: { profileId: string; directed: number; choir: number }[];
   topKeys: { key: string; count: number }[];
-  weekly: { weekStart: string; count: number; complete: boolean }[];
+  /** Una entrada por semana del período (lunes), también las que no tuvieron servicios. */
+  weekly: { weekStart: string; count: number; completeCount: number }[];
+  /** Una entrada por mes del período (YYYY-MM), para el período de un año. */
+  monthly: { month: string; count: number; completeCount: number }[];
 };
 
 const byCountThen = <T extends { count: number }>(label: (item: T) => string) =>
@@ -80,7 +83,8 @@ export function computeMetrics({ services, members, songs, catalog, todayKey, pe
   }
 
   const topSongs = [...songCounts]
-    .map(([songId, count]) => ({ songId, title: titles.get(songId) ?? '', count }))
+    .filter(([songId]) => titles.has(songId))
+    .map(([songId, count]) => ({ songId, title: titles.get(songId)!, count }))
     .sort(byCountThen((s) => s.title))
     .slice(0, TOP_SONGS);
 
@@ -117,15 +121,31 @@ export function computeMetrics({ services, members, songs, catalog, todayKey, pe
     (a, b) => b.directed + b.choir - (a.directed + a.choir) || b.directed - a.directed,
   );
 
-  const weeks = new Map<string, { weekStart: string; count: number; complete: boolean }>();
-  for (const s of done) {
-    const weekStart = toLocalDateKey(getMondayOfWeek(parseKey(s.date)));
-    const week = weeks.get(weekStart) ?? { weekStart, count: 0, complete: true };
-    week.count++;
-    week.complete &&= complete.has(s.id);
-    weeks.set(weekStart, week);
+  // Sin servicios hechos no hay gráfico; si los hay, cada semana o mes del
+  // período tiene su lugar aunque esté vacío (no se comprimen los huecos).
+  const weekOf = (key: string) => toLocalDateKey(getMondayOfWeek(parseKey(key)));
+  const weekKeys: string[] = [];
+  const monthKeys: string[] = [];
+  if (done.length > 0) {
+    for (let d = getMondayOfWeek(parseKey(start)); toLocalDateKey(d) <= todayKey; d = addDays(d, 7)) {
+      weekKeys.push(toLocalDateKey(d));
+    }
+    const first = parseKey(start);
+    for (let d = new Date(first.getFullYear(), first.getMonth(), 1, 12); toLocalDateKey(d) <= todayKey; d.setMonth(d.getMonth() + 1)) {
+      monthKeys.push(toLocalDateKey(d).slice(0, 7));
+    }
   }
-  const weekly = [...weeks.values()].sort((a, b) => a.weekStart.localeCompare(b.weekStart));
+  const tally = (keys: string[], bucket: (date: string) => string) => {
+    const rows = new Map(keys.map((k) => [k, { count: 0, completeCount: 0 }]));
+    for (const s of done) {
+      const row = rows.get(bucket(s.date))!;
+      row.count++;
+      if (complete.has(s.id)) row.completeCount++;
+    }
+    return [...rows];
+  };
+  const weekly = tally(weekKeys, weekOf).map(([weekStart, row]) => ({ weekStart, ...row }));
+  const monthly = tally(monthKeys, (date) => date.slice(0, 7)).map(([month, row]) => ({ month, ...row }));
 
   return {
     servicesDone: done.length,
@@ -136,5 +156,6 @@ export function computeMetrics({ services, members, songs, catalog, todayKey, pe
     team,
     topKeys,
     weekly,
+    monthly,
   };
 }

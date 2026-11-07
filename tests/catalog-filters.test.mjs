@@ -25,6 +25,20 @@ const SONGS = [
 
 const ids = (list) => list.map((s) => s.id);
 
+test('con búsqueda, primero las que coinciden con más palabras; el orden elegido desempata', () => {
+  const list = [
+    song('a', 'Milagroso (Abres Camino)'),
+    song('b', 'Nuestra Prioridad', { artist: 'MiSion' }),
+    song('c', 'Abre Mis Ojos'),
+    song('d', 'Abre mis ojos, oh Cristo'),
+  ];
+  const query = 'Abre Mis Ojos';
+  const found = filterCatalog(list, 'todas', query);
+  assert.deepEqual(ids(sortCatalog(found, 'az', query)), ['c', 'd', 'a', 'b']);
+  assert.deepEqual(ids(sortCatalog(found, 'za', query)), ['d', 'c', 'b', 'a']);
+  assert.equal(ids(sortCatalog(found, 'az', ''))[0], 'c');
+});
+
 test('«Sin video» devuelve las canciones sin youtube_url', () => {
   assert.deepEqual(ids(filterCatalog(SONGS, 'sin_video', '')), ['3', '4']);
 });

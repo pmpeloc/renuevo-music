@@ -138,7 +138,7 @@ export function getYoutubeThumbnail(videoId: string): string {
 // ============================================================
 
 // Minúsculas y sin acentos: "Tú" → "tu"
-function normalizeSearchText(text: string): string {
+export function normalizeSearchText(text: string): string {
   return text
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')
@@ -146,8 +146,7 @@ function normalizeSearchText(text: string): string {
 }
 
 // Matchea si algún token de la consulta aparece en el texto.
-// ponytail: any-token match sin ranking; ordenar por cantidad de tokens
-// coincidentes si los resultados se vuelven ruidosos.
+// El orden por relevancia (más tokens coincidentes primero) está en sortCatalog.
 export function matchesSearch(text: string, query: string): boolean {
   const haystack = normalizeSearchText(text);
   const tokens = normalizeSearchText(query).split(/\s+/).filter(Boolean);

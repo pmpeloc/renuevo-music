@@ -5,7 +5,7 @@ import { RotateCw } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import type { Profile, Service, ServiceMember, ServiceSong, Song } from '@/types';
 import { computeMetrics, type MetricsPeriod } from '@/lib/metrics';
-import { toLocalDateKey } from '@/lib/utils';
+import { MONTH_NAMES, toLocalDateKey } from '@/lib/utils';
 import AppShell from '@/components/AppShell';
 import Avatar from '@/components/ui/Avatar';
 import Button from '@/components/ui/Button';
@@ -35,6 +35,13 @@ const KEYS_SHOWN = 8;
 const songHref = (title: string) => `/canciones?q=${encodeURIComponent(title)}`;
 const times = (n: number) => `${n} ${n === 1 ? 'vez' : 'veces'}`;
 const pct = (value: number, max: number) => `${max > 0 ? Math.round((value / max) * 100) : 0}%`;
+
+// «5 oct» para una semana (YYYY-MM-DD), «nov 2025» para un mes (YYYY-MM).
+function bucketLabel(key: string): string {
+  const [y, m, d] = key.split('-').map(Number);
+  const month = MONTH_NAMES[m - 1].slice(0, 3);
+  return d ? `${d} ${month}` : `${month} ${y}`;
+}
 
 function Card({ id, title, subtitle, className = '', children }: {
   id: string;
@@ -137,8 +144,17 @@ export default function MetricasPage() {
   const keys = metrics?.topKeys.slice(0, KEYS_SHOWN) ?? [];
   const keyMax = keys[0]?.count ?? 0;
   const team = (metrics?.team ?? []).filter((row) => profiles.has(row.profileId));
-  const weekMax = Math.max(0, ...(metrics?.weekly.map((w) => w.count) ?? []));
-  const completeWeeks = metrics?.weekly.filter((w) => w.complete).length ?? 0;
+  // En un año, 52 semanas quedan en barras de 2 px en mobile: se agrupa por mes.
+  const byMonth = period === 'anio';
+  const buckets = metrics
+    ? byMonth
+      ? metrics.monthly.map((m) => ({ key: m.month, count: m.count, completeCount: m.completeCount }))
+      : metrics.weekly.map((w) => ({ key: w.weekStart, count: w.count, completeCount: w.completeCount }))
+    : [];
+  const bucketMax = Math.max(0, ...buckets.map((b) => b.count));
+  const bucketUnit = byMonth
+    ? `${buckets.length} ${buckets.length === 1 ? 'mes' : 'meses'}`
+    : `${buckets.length} ${buckets.length === 1 ? 'semana' : 'semanas'}`;
 
   return (
     <AppShell>
@@ -309,18 +325,29 @@ export default function MetricasPage() {
                   )}
                 </Card>
 
-                <Card id='metricas-semanas' title='Servicios por semana'>
-                  <div
-                    role='img'
-                    aria-label={`${completeWeeks} de ${metrics.weekly.length} semanas con la lista completa`}
-                    className='flex h-[120px] items-end gap-1 pt-2'>
-                    {metrics.weekly.map((w) => (
-                      <div
-                        key={w.weekStart}
-                        className={`min-w-0 flex-1 rounded-t-md rounded-b-sm ${w.complete ? 'bg-brand' : 'bg-border-strong'}`}
-                        style={{ height: pct(w.count, weekMax) }}
-                      />
-                    ))}
+                <Card id='metricas-semanas' title={byMonth ? 'Servicios por mes' : 'Servicios por semana'}>
+                  <div className='flex flex-col gap-1.5'>
+                    {/* Barra apilada: azul = servicios con la lista completa, gris = el resto. */}
+                    <div
+                      role='img'
+                      aria-label={`${metrics.servicesComplete} de ${metrics.servicesDone} servicios con la lista completa en ${bucketUnit}`}
+                      className='flex h-[120px] items-end gap-1 border-b border-border pt-2'>
+                      {buckets.map((b) => (
+                        <div
+                          key={b.key}
+                          className='flex min-w-0 flex-1 flex-col overflow-hidden rounded-t-md'
+                          style={{ height: pct(b.count, bucketMax) }}>
+                          <div className='basis-0 bg-border-strong' style={{ flexGrow: b.count - b.completeCount }} />
+                          <div className='basis-0 bg-brand' style={{ flexGrow: b.completeCount }} />
+                        </div>
+                      ))}
+                    </div>
+                    {buckets.length > 0 && (
+                      <div aria-hidden='true' className='flex justify-between gap-3 text-[12px] text-muted'>
+                        <span>{bucketLabel(buckets[0].key)}</span>
+                        <span>{bucketLabel(buckets[buckets.length - 1].key)}</span>
+                      </div>
+                    )}
                   </div>
                   <div className='flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-muted'>
                     <span className='inline-flex items-center gap-1.5'>

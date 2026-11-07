@@ -117,7 +117,7 @@ function CancionesScreen() {
 
   const catalog = useMemo(() => (songs ? withStats(songs, usages) : []), [songs, usages]);
   const visible = useMemo(
-    () => sortCatalog(filterCatalog(catalog, filter, search), order),
+    () => sortCatalog(filterCatalog(catalog, filter, search), order, search),
     [catalog, filter, search, order],
   );
 
