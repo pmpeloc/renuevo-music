@@ -1,593 +1,341 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 'use client';
-import { useEffect, useState, useMemo } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import Link from 'next/link';
+import { RotateCw } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
-import { Song, Service, ServiceMember, ServiceSong } from '@/types';
+import type { Profile, Service, ServiceMember, ServiceSong, Song } from '@/types';
+import { computeMetrics, type MetricsPeriod } from '@/lib/metrics';
+import { toLocalDateKey } from '@/lib/utils';
 import AppShell from '@/components/AppShell';
 import Avatar from '@/components/ui/Avatar';
-import { useLoading } from '@/context/LoadingContext';
-import {
-  BarChart3,
-  TrendingUp,
-  TrendingDown,
-  Users,
-  Music2,
-  Moon,
-  CheckCircle2,
-  Activity,
-  Hash,
-} from 'lucide-react';
+import Button from '@/components/ui/Button';
+import Chip from '@/components/ui/Chip';
+import EmptyState from '@/components/ui/EmptyState';
+import KeyChip from '@/components/ui/KeyChip';
+import PageHeader from '@/components/ui/PageHeader';
+import Skeleton from '@/components/ui/Skeleton';
 
-// ─── Types ──────────────────────────────────────────────────────────────────
+type ServiceRow = Service & { service_members: ServiceMember[]; service_songs: ServiceSong[] };
 
-interface ProfileMember {
+type MetricsData = {
+  services: ServiceRow[];
+  catalog: Pick<Song, 'id' | 'title'>[];
+  profiles: Profile[];
+};
+
+const PERIODS: { value: MetricsPeriod; label: string; summary: string }[] = [
+  { value: 'mes', label: 'Mes', summary: 'Último mes' },
+  { value: '3m', label: '3 meses', summary: 'Últimos 3 meses' },
+  { value: 'anio', label: 'Año', summary: 'Último año' },
+];
+
+const DORMANT_SHOWN = 8;
+const KEYS_SHOWN = 8;
+
+const songHref = (title: string) => `/canciones?q=${encodeURIComponent(title)}`;
+const times = (n: number) => `${n} ${n === 1 ? 'vez' : 'veces'}`;
+const pct = (value: number, max: number) => `${max > 0 ? Math.round((value / max) * 100) : 0}%`;
+
+function Card({ id, title, subtitle, className = '', children }: {
   id: string;
-  name: string;
-  color: string;
-  photo_url?: string | null;
-}
-
-interface TeamStat {
-  profile: ProfileMember;
-  directedCount: number;
-  coroCount: number;
-  totalCount: number;
-}
-
-interface KeyStat {
-  key: string;
-  count: number;
-}
-
-interface MonthlyStat {
-  label: string; // "May 25"
-  count: number;
-}
-
-// ─── Helpers ────────────────────────────────────────────────────────────────
-
-function daysAgo(dateStr: string) {
-  const d = new Date(dateStr + 'T12:00:00');
-  const now = new Date();
-  return Math.floor((now.getTime() - d.getTime()) / 86_400_000);
-}
-
-// ─── Section header ─────────────────────────────────────────────────────────
-
-function SectionHeader({
-  icon: Icon,
-  title,
-}: {
-  icon: React.ElementType;
   title: string;
+  subtitle?: string;
+  className?: string;
+  children: ReactNode;
 }) {
   return (
-    <div className='flex items-center gap-2 mb-3'>
-      <div
-        className='w-7 h-7 rounded-lg flex items-center justify-center'
-        style={{ background: 'var(--purple-50)' }}>
-        <Icon size={15} style={{ color: 'var(--purple-600)' }} />
+    <section
+      aria-labelledby={id}
+      className={`flex min-w-0 flex-col gap-3 rounded-[18px] border border-border bg-surface p-4 lg:px-5 ${className}`}>
+      <div className='flex flex-col gap-0.5'>
+        <h2 id={id} className='font-display text-[17px] font-semibold text-text'>
+          {title}
+        </h2>
+        {subtitle && <p className='text-sm text-muted'>{subtitle}</p>}
       </div>
-      <h2 className='font-semibold text-gray-800 text-lg'>{title}</h2>
-    </div>
+      {children}
+    </section>
   );
 }
 
-// ─── Bar component ──────────────────────────────────────────────────────────
-
-function Bar({
-  value,
-  max,
-  color = 'var(--purple-600)',
-}: {
-  value: number;
-  max: number;
-  color?: string;
-}) {
-  const pct = max > 0 ? Math.round((value / max) * 100) : 0;
+function Bar({ width, className = '' }: { width: string; className?: string }) {
   return (
-    <div
-      className='flex-1 h-2 rounded-full overflow-hidden'
-      style={{ background: 'var(--purple-50)' }}>
-      <div
-        className='h-full rounded-full transition-all'
-        style={{ width: `${pct}%`, background: color }}
-      />
+    <div className={`h-1.5 min-w-0 rounded-full bg-border ${className}`}>
+      <div className='h-1.5 rounded-full bg-brand' style={{ width }} />
     </div>
   );
 }
 
-// ─── Page ───────────────────────────────────────────────────────────────────
+function Stat({ value, label }: { value: number; label: string }) {
+  return (
+    <div className='flex min-w-0 flex-col gap-0.5 rounded-[14px] border border-border bg-surface px-3.5 py-3'>
+      <span className='font-display text-[22px] font-bold tabular-nums text-text'>{value}</span>
+      <span className='text-[13px] leading-snug text-muted'>{label}</span>
+    </div>
+  );
+}
 
 export default function MetricasPage() {
-  const { withLoader } = useLoading();
-  const [songs, setSongs] = useState<Song[]>([]);
-  const [services, setServices] = useState<Service[]>([]);
-  const [serviceSongs, setServiceSongs] = useState<
-    (ServiceSong & { service?: { date: string } })[]
-  >([]);
-  const [serviceMembers, setServiceMembers] = useState<
-    (ServiceMember & { profile?: ProfileMember; service?: { date: string } })[]
-  >([]);
-  const [loading, setLoading] = useState(true);
+  const [todayKey] = useState(() => toLocalDateKey(new Date()));
+  const [period, setPeriod] = useState<MetricsPeriod>('3m');
+  const [data, setData] = useState<MetricsData | null>(null);
+  const [loadError, setLoadError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
+  // Una consulta por tabla y todo el historial ya hecho: «Para retomar» mira
+  // más allá del período, y cambiar de período no vuelve a consultar.
   useEffect(() => {
-    withLoader(async () => {
-      setLoading(true);
-      const [songsRes, servicesRes, ssRes, smRes] = await Promise.all([
-        supabase.from('songs').select('*'),
+    let cancelled = false;
+    (async () => {
+      const [servicesRes, songsRes, profilesRes] = await Promise.all([
         supabase
           .from('services')
-          .select('*')
+          .select('*, service_members(*), service_songs(*)')
+          .lte('date', todayKey)
           .order('date', { ascending: false }),
-        supabase.from('service_songs').select('*, service:services(date)'),
-        supabase
-          .from('service_members')
-          .select('*, profile:profiles(*), service:services(date)'),
+        supabase.from('songs').select('id, title'),
+        supabase.from('profiles').select('*'),
       ]);
-      setSongs(songsRes.data ?? []);
-      setServices(servicesRes.data ?? []);
-      setServiceSongs(ssRes.data ?? []);
-      setServiceMembers(smRes.data ?? []);
-      setLoading(false);
-    });
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  // ── 1. Song rankings ──────────────────────────────────────────────────────
-
-  const songStats = useMemo(() => {
-    return songs.map((song) => {
-      const usages = serviceSongs.filter((ss) => ss.song_id === song.id);
-      const uses = usages.length;
-      const dates = usages
-        .map((ss) => ss.service?.date)
-        .filter(Boolean)
-        .sort()
-        .reverse();
-      const lastUsed = dates[0] ?? null;
-      return { song, uses, lastUsed };
-    });
-  }, [songs, serviceSongs]);
-
-  const topSongs = useMemo(
-    () => [...songStats].sort((a, b) => b.uses - a.uses).slice(0, 10),
-    [songStats],
-  );
-  const bottomSongs = useMemo(
-    () =>
-      [...songStats]
-        .filter((s) => s.uses > 0)
-        .sort((a, b) => a.uses - b.uses)
-        .slice(0, 5),
-    [songStats],
-  );
-  const maxUses = topSongs[0]?.uses ?? 1;
-
-  // ── 2. Dormant songs (>30 days or never used) ─────────────────────────────
-
-  const dormantSongs = useMemo(() => {
-    return songStats
-      .filter((s) => !s.lastUsed || daysAgo(s.lastUsed) > 30)
-      .sort((a, b) => {
-        // never used first, then by days ago
-        if (!a.lastUsed && !b.lastUsed)
-          return a.song.title.localeCompare(b.song.title);
-        if (!a.lastUsed) return -1;
-        if (!b.lastUsed) return 1;
-        return daysAgo(b.lastUsed!) - daysAgo(a.lastUsed!);
-      })
-      .slice(0, 8);
-  }, [songStats]);
-
-  // ── 3. Team stats ─────────────────────────────────────────────────────────
-
-  const teamStats = useMemo<TeamStat[]>(() => {
-    const map = new Map<string, TeamStat>();
-    serviceMembers.forEach((m) => {
-      if (!m.profile) return;
-      const existing = map.get(m.profile.id) ?? {
-        profile: m.profile,
-        directedCount: 0,
-        coroCount: 0,
-        totalCount: 0,
-      };
-      if (
-        m.role === 'director_alabanzas' ||
-        m.role === 'director_adoraciones'
-      ) {
-        existing.directedCount++;
-      } else if (m.role === 'coro') {
-        existing.coroCount++;
+      if (cancelled) return;
+      if (servicesRes.error || songsRes.error || profilesRes.error) {
+        setLoadError(true);
+        return;
       }
-      existing.totalCount = existing.directedCount + existing.coroCount;
-      map.set(m.profile.id, existing);
-    });
-    return [...map.values()].sort((a, b) => b.totalCount - a.totalCount);
-  }, [serviceMembers]);
-
-  const maxTeam = teamStats[0]?.totalCount ?? 1;
-
-  // ── 4. Key ranking ────────────────────────────────────────────────────────
-
-  const keyStats = useMemo<KeyStat[]>(() => {
-    const counts: Record<string, number> = {};
-    serviceSongs.forEach((ss) => {
-      if (ss.key) counts[ss.key] = (counts[ss.key] ?? 0) + 1;
-    });
-    return Object.entries(counts)
-      .map(([key, count]) => ({ key, count }))
-      .sort((a, b) => b.count - a.count)
-      .slice(0, 8);
-  }, [serviceSongs]);
-
-  const maxKey = keyStats[0]?.count ?? 1;
-
-  // ── 5. % complete services ────────────────────────────────────────────────
-
-  const completionStats = useMemo(() => {
-    const total = services.length;
-    if (total === 0) return { total: 0, complete: 0, pct: 0 };
-
-    const complete = services.filter((svc) => {
-      const hasDirector = serviceMembers.some(
-        (m) =>
-          m.service_id === svc.id &&
-          (m.role === 'director_alabanzas' ||
-            m.role === 'director_adoraciones'),
-      );
-      const hasSongs = serviceSongs.some((ss) => ss.service_id === svc.id);
-      return hasDirector && hasSongs;
-    }).length;
-
-    return { total, complete, pct: Math.round((complete / total) * 100) };
-  }, [services, serviceMembers, serviceSongs]);
-
-  // ── 6. Monthly activity (last 8 months) ───────────────────────────────────
-
-  const monthlyStats = useMemo<MonthlyStat[]>(() => {
-    const now = new Date();
-    const months: MonthlyStat[] = [];
-    for (let i = 7; i >= 0; i--) {
-      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-      const year = d.getFullYear();
-      const month = d.getMonth(); // 0-indexed
-      const count = services.filter((svc) => {
-        const sd = new Date(svc.date + 'T12:00:00');
-        return sd.getFullYear() === year && sd.getMonth() === month;
-      }).length;
-      months.push({
-        label: d.toLocaleDateString('es-AR', {
-          month: 'short',
-          year: '2-digit',
-        }),
-        count,
+      setData({
+        services: (servicesRes.data ?? []) as ServiceRow[],
+        catalog: songsRes.data ?? [],
+        profiles: profilesRes.data ?? [],
       });
-    }
-    return months;
-  }, [services]);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [todayKey, attempt]);
 
-  const maxMonthly = Math.max(...monthlyStats.map((m) => m.count), 1);
+  const metrics = useMemo(() => {
+    if (!data) return null;
+    return computeMetrics({
+      services: data.services,
+      members: data.services.flatMap((s) => s.service_members ?? []),
+      songs: data.services.flatMap((s) => s.service_songs ?? []),
+      catalog: data.catalog,
+      todayKey,
+      period,
+    });
+  }, [data, todayKey, period]);
 
-  // ─────────────────────────────────────────────────────────────────────────
+  const profiles = useMemo(() => new Map((data?.profiles ?? []).map((p) => [p.id, p])), [data]);
 
-  if (loading) {
-    return (
-      <AppShell>
-        <div
-          className='flex items-center justify-center h-full'
-          style={{ background: 'var(--app-bg)' }}>
-          <div
-            className='w-6 h-6 border-2 rounded-full animate-spin'
-            style={{
-              borderColor: 'var(--purple-100)',
-              borderTopColor: 'var(--purple-600)',
-            }}
-          />
-        </div>
-      </AppShell>
-    );
+  function retry() {
+    setLoadError(false);
+    setData(null);
+    setAttempt((n) => n + 1);
   }
+
+  const current = PERIODS.find((p) => p.value === period)!;
+  const topMax = metrics?.topSongs[0]?.count ?? 0;
+  const keys = metrics?.topKeys.slice(0, KEYS_SHOWN) ?? [];
+  const keyMax = keys[0]?.count ?? 0;
+  const team = (metrics?.team ?? []).filter((row) => profiles.has(row.profileId));
+  const weekMax = Math.max(0, ...(metrics?.weekly.map((w) => w.count) ?? []));
+  const completeWeeks = metrics?.weekly.filter((w) => w.complete).length ?? 0;
 
   return (
     <AppShell>
-      <div className='flex flex-col h-full'>
-        {/* ── HEADER ── */}
-        <div
-          style={{ background: 'var(--purple-900)' }}
-          className='px-5 pt-5 pb-5 lg:pt-5'>
-          <h1 className='text-xl font-bold text-white mb-0.5'>Métricas</h1>
-          <p className='text-sm' style={{ color: 'var(--purple-200)' }}>
-            {services.length} servicios · {songs.length} canciones
-          </p>
-        </div>
-
-        {/* ── CONTENT ── */}
-        <div
-          className='flex-1 overflow-y-auto px-4 py-5 lg:px-6 lg:py-6 space-y-6'
-          style={{ background: 'var(--app-bg)' }}>
-          {/* 0. Summary pills */}
-          <div className='grid grid-cols-3 gap-3'>
-            {[
-              { label: 'Servicios', value: services.length, icon: Activity },
-              {
-                label: 'Completos',
-                value: `${completionStats.pct}%`,
-                icon: CheckCircle2,
-              },
-              { label: 'Canciones', value: songs.length, icon: Music2 },
-            ].map(({ label, value, icon: Icon }) => (
-              <div
-                key={label}
-                className='bg-white rounded-2xl p-3 shadow-sm text-center'>
-                <Icon
-                  size={18}
-                  className='mx-auto mb-1'
-                  style={{ color: 'var(--purple-600)' }}
-                />
-                <p className='text-lg font-bold text-gray-900'>{value}</p>
-                <p className='text-xs text-gray-400'>{label}</p>
-              </div>
-            ))}
-          </div>
-
-          {/* 1. Top canciones más usadas */}
-          <div className='bg-white rounded-2xl shadow-sm p-4'>
-            <SectionHeader icon={TrendingUp} title='Canciones más usadas' />
-            {topSongs.length === 0 ? (
-              <p className='text-xs text-gray-400 italic'>Sin datos aún</p>
-            ) : (
-              <div className='space-y-2.5'>
-                {topSongs.map(({ song, uses }, idx) => (
-                  <div key={song.id} className='flex items-center gap-3'>
-                    <span
-                      className='text-xs font-bold w-5 text-right shrink-0'
-                      style={{
-                        color:
-                          idx < 3 ? 'var(--orange-600)' : 'var(--purple-200)',
-                      }}>
-                      {idx + 1}
-                    </span>
-                    <div className='flex-1 min-w-0'>
-                      <p className='text-xs font-semibold text-gray-800 truncate'>
-                        {song.title}
-                      </p>
-                      <div className='flex items-center gap-2 mt-1'>
-                        <Bar
-                          value={uses}
-                          max={maxUses}
-                          color={
-                            idx < 3 ? 'var(--orange-600)' : 'var(--purple-600)'
-                          }
-                        />
-                        <span className='text-xs text-gray-400 shrink-0 w-12 text-right'>
-                          {uses} {uses !== 1 ? 'veces' : 'vez'}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {/* 2. Canciones menos usadas */}
-          <div className='bg-white rounded-2xl shadow-sm p-4'>
-            <SectionHeader icon={TrendingDown} title='Canciones menos usadas' />
-            {bottomSongs.length === 0 ? (
-              <p className='text-xs text-gray-400 italic'>Sin datos aún</p>
-            ) : (
-              <div className='space-y-2.5'>
-                {bottomSongs.map(({ song, uses }) => (
-                  <div key={song.id} className='flex items-center gap-3'>
-                    <div className='flex-1 min-w-0'>
-                      <p className='text-xs font-semibold text-gray-800 truncate'>
-                        {song.title}
-                      </p>
-                      <div className='flex items-center gap-2 mt-1'>
-                        <Bar value={uses} max={maxUses} color='#94a3b8' />
-                        <span className='text-xs text-gray-400 shrink-0 w-12 text-right'>
-                          {uses} {uses !== 1 ? 'veces' : 'vez'}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {/* 3. Canciones dormidas */}
-          <div className='bg-white rounded-2xl shadow-sm p-4'>
-            <SectionHeader icon={Moon} title='Canciones dormidas' />
-            <p className='text-xs text-gray-400 mb-3'>
-              Sin usar en más de 30 días o nunca utilizadas
-            </p>
-            {dormantSongs.length === 0 ? (
-              <p className='text-xs text-gray-400 italic'>
-                ¡Todas las canciones están activas!
-              </p>
-            ) : (
-              <div className='space-y-2'>
-                {dormantSongs.map(({ song, lastUsed }) => (
-                  <div
-                    key={song.id}
-                    className='flex items-center justify-between py-2 border-b last:border-b-0'
-                    style={{ borderColor: '#F3F4F6' }}>
-                    <div className='min-w-0'>
-                      <p className='text-xs font-semibold text-gray-800 truncate'>
-                        {song.title}
-                      </p>
-                      {song.artist && (
-                        <p className='text-xs text-gray-400 truncate'>
-                          {song.artist}
-                        </p>
-                      )}
-                    </div>
-                    <span
-                      className='text-xs font-medium px-2 py-0.5 rounded-full shrink-0 ml-2'
-                      style={{ background: '#FEF3C7', color: '#92400E' }}>
-                      {lastUsed ? `hace ${daysAgo(lastUsed)}d` : 'Nunca'}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {/* 4. Métricas del equipo */}
-          <div className='bg-white rounded-2xl shadow-sm p-4'>
-            <SectionHeader icon={Users} title='Métricas del equipo' />
-            {teamStats.length === 0 ? (
-              <p className='text-xs text-gray-400 italic'>Sin datos aún</p>
-            ) : (
-              <div className='space-y-3'>
-                {teamStats.map((stat) => (
-                  <div
-                    key={stat.profile.id}
-                    className='flex items-center gap-3'>
-                    <Avatar profile={stat.profile as any} size='sm' />
-                    <div className='flex-1 min-w-0'>
-                      <div className='flex items-center justify-between mb-1'>
-                        <p className='text-xs font-semibold text-gray-800 truncate'>
-                          {stat.profile.name.split(' ')[0]}
-                        </p>
-                        <span className='text-xs text-gray-400 shrink-0 ml-2'>
-                          {stat.totalCount} serv.
-                        </span>
-                      </div>
-                      <div className='flex items-center gap-2 mt-1'>
-                        <Bar value={stat.totalCount} max={maxTeam} />
-                      </div>
-                      <div className='flex items-center gap-3 mt-1'>
-                        <span
-                          className='text-xs'
-                          style={{ color: 'var(--purple-600)' }}>
-                          🎤 {stat.directedCount} dirección
-                          {stat.directedCount !== 1 ? 'es' : ''}
-                        </span>
-                        {stat.coroCount > 0 && (
-                          <span className='text-xs text-gray-400'>
-                            🎵 {stat.coroCount} coro
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {/* 5. Ranking de tonos */}
-          <div className='bg-white rounded-2xl shadow-sm p-4'>
-            <SectionHeader icon={Hash} title='Tonos más usados' />
-            {keyStats.length === 0 ? (
-              <p className='text-xs text-gray-400 italic'>Sin datos aún</p>
-            ) : (
-              <div className='grid grid-cols-2 gap-x-6 gap-y-2.5'>
-                {keyStats.map(({ key, count }, idx) => (
-                  <div key={key} className='flex items-center gap-2'>
-                    <span
-                      className='text-xs font-bold px-2 py-0.5 rounded-full shrink-0'
-                      style={{
-                        background: 'var(--orange-50)',
-                        color: 'var(--orange-600)',
-                        minWidth: '2rem',
-                        textAlign: 'center',
-                      }}>
-                      {key}
-                    </span>
-                    <Bar
-                      value={count}
-                      max={maxKey}
-                      color={
-                        idx === 0 ? 'var(--orange-600)' : 'var(--purple-600)'
-                      }
-                    />
-                    <span className='text-xs text-gray-400 shrink-0'>
-                      {count}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {/* 6. % Servicios completos */}
-          <div className='bg-white rounded-2xl shadow-sm p-4'>
-            <SectionHeader icon={CheckCircle2} title='Servicios completos' />
-            <p className='text-xs text-gray-400 mb-3'>
-              Servicios con director y canciones asignadas
-            </p>
-            <div className='flex items-center gap-4'>
-              <div className='relative w-20 h-20 shrink-0'>
-                <svg viewBox='0 0 36 36' className='w-20 h-20 -rotate-90'>
-                  <circle
-                    cx='18'
-                    cy='18'
-                    r='15.9'
-                    fill='none'
-                    stroke='var(--purple-50)'
-                    strokeWidth='3'
-                  />
-                  <circle
-                    cx='18'
-                    cy='18'
-                    r='15.9'
-                    fill='none'
-                    stroke='var(--purple-600)'
-                    strokeWidth='3'
-                    strokeDasharray={`${completionStats.pct} ${100 - completionStats.pct}`}
-                    strokeLinecap='round'
-                  />
-                </svg>
-                <div className='absolute inset-0 flex items-center justify-center'>
-                  <span className='text-base font-bold text-gray-900'>
-                    {completionStats.pct}%
-                  </span>
-                </div>
-              </div>
-              <div>
-                <p className='text-sm font-semibold text-gray-800'>
-                  {completionStats.complete} de {completionStats.total}
+      <div className='h-full overflow-y-auto'>
+        <div className='mx-auto flex max-w-[1200px] flex-col gap-5 px-4 pt-4 pb-8 lg:px-8 lg:pt-8'>
+          <div className='flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between'>
+            <div className='flex min-w-0 flex-col gap-1'>
+              <PageHeader title='Métricas' />
+              {metrics && metrics.servicesDone > 0 && (
+                <p className='hidden text-[15px] text-muted lg:block'>
+                  {current.summary} · {metrics.servicesDone}{' '}
+                  {metrics.servicesDone === 1 ? 'servicio hecho' : 'servicios hechos'},{' '}
+                  {metrics.servicesComplete} con la lista completa, {metrics.distinctSongs}{' '}
+                  {metrics.distinctSongs === 1 ? 'canción distinta' : 'canciones distintas'}
                 </p>
-                <p className='text-xs text-gray-400 mt-0.5'>
-                  servicios completos
-                </p>
-                {completionStats.total - completionStats.complete > 0 && (
-                  <p className='text-xs mt-1' style={{ color: '#92400E' }}>
-                    {completionStats.total - completionStats.complete} necesitan
-                    atención
-                  </p>
-                )}
-              </div>
+              )}
             </div>
-          </div>
-
-          {/* 7. Actividad mensual */}
-          <div className='bg-white rounded-2xl shadow-sm p-4'>
-            <SectionHeader icon={BarChart3} title='Actividad mensual' />
-            <p className='text-xs text-gray-400 mb-4'>
-              Servicios por mes (últimos 8 meses)
-            </p>
-            <div className='space-y-2'>
-              {monthlyStats.map((m) => (
-                <div key={m.label} className='flex items-center gap-3'>
-                  <span className='text-xs text-gray-500 w-14 shrink-0 capitalize'>
-                    {m.label}
-                  </span>
-                  <Bar value={m.count} max={maxMonthly} />
-                  <span className='text-xs font-semibold text-gray-600 shrink-0 w-6 text-right'>
-                    {m.count}
-                  </span>
-                </div>
+            <div role='group' aria-label='Período' className='flex gap-2'>
+              {PERIODS.map((p) => (
+                <Chip key={p.value} pressed={period === p.value} onClick={() => setPeriod(p.value)}>
+                  {p.label}
+                </Chip>
               ))}
             </div>
           </div>
 
-          {/* Bottom padding */}
-          <div className='h-2' />
+          {loadError ? (
+            <EmptyState
+              title='No pudimos cargar las métricas'
+              description='Revisá la conexión y probá de nuevo.'
+              action={
+                <Button variant='primary' icon={RotateCw} onClick={retry}>
+                  Reintentar
+                </Button>
+              }
+            />
+          ) : !metrics ? (
+            <div role='status' aria-label='Cargando métricas' className='flex flex-col gap-4'>
+              <div className='grid grid-cols-3 gap-2 lg:hidden'>
+                <Skeleton className='h-[72px] rounded-[14px]' />
+                <Skeleton className='h-[72px] rounded-[14px]' />
+                <Skeleton className='h-[72px] rounded-[14px]' />
+              </div>
+              <div className='grid grid-cols-1 gap-4 lg:grid-cols-3 lg:gap-5'>
+                <Skeleton className='h-72 rounded-[18px] lg:row-span-2 lg:h-auto' />
+                <Skeleton className='h-48 rounded-[18px]' />
+                <Skeleton className='h-48 rounded-[18px]' />
+                <Skeleton className='h-48 rounded-[18px]' />
+                <Skeleton className='h-48 rounded-[18px]' />
+              </div>
+            </div>
+          ) : metrics.servicesDone === 0 ? (
+            <EmptyState
+              title='Todavía no hay servicios hechos en este período'
+              description='Las métricas se arman con los servicios que ya pasaron. Asigná quién dirige y cargá la lista del próximo servicio desde Inicio, y después de que se haga lo vas a ver acá.'
+              action={
+                period !== 'anio' ? (
+                  <Button variant='secondary' onClick={() => setPeriod('anio')}>
+                    Ver el último año
+                  </Button>
+                ) : (
+                  <Link
+                    href='/home'
+                    className='inline-flex h-11 items-center justify-center rounded-xl border border-border-strong px-4 text-[15px] font-semibold text-text hover:bg-surface-2'>
+                    Ir a Inicio
+                  </Link>
+                )
+              }
+            />
+          ) : (
+            <>
+              <div className='grid grid-cols-3 gap-2 lg:hidden'>
+                <Stat value={metrics.servicesDone} label='servicios hechos' />
+                <Stat value={metrics.servicesComplete} label='con lista completa' />
+                <Stat value={metrics.distinctSongs} label='canciones distintas' />
+              </div>
+
+              <div className='grid grid-cols-1 gap-4 lg:grid-cols-3 lg:gap-5'>
+                <Card id='metricas-top' title='Las más cantadas' className='lg:row-span-2'>
+                  {metrics.topSongs.length === 0 ? (
+                    <p className='text-[15px] text-muted'>
+                      Los servicios de este período no tienen canciones cargadas.
+                    </p>
+                  ) : (
+                    <ul className='flex flex-col'>
+                      {metrics.topSongs.map((s) => (
+                        <li key={s.songId}>
+                          <Link
+                            href={songHref(s.title)}
+                            className='flex min-h-11 flex-col justify-center gap-1.5 rounded-lg py-1.5 text-text hover:text-accent-soft'>
+                            <span className='flex items-baseline justify-between gap-3 text-[15px]'>
+                              <span className='min-w-0 truncate'>{s.title}</span>
+                              <span className='shrink-0 tabular-nums text-muted'>{times(s.count)}</span>
+                            </span>
+                            <Bar width={pct(s.count, topMax)} />
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </Card>
+
+                <Card id='metricas-equipo' title='Equipo'>
+                  {team.length === 0 ? (
+                    <p className='text-[15px] text-muted'>
+                      Nadie quedó asignado en los servicios de este período.
+                    </p>
+                  ) : (
+                    <ul className='flex flex-col gap-3'>
+                      {team.map((row) => {
+                        const profile = profiles.get(row.profileId)!;
+                        const detail = [
+                          row.directed > 0 && `${row.directed} dirigió`,
+                          row.choir > 0 && `${row.choir} coro`,
+                        ]
+                          .filter(Boolean)
+                          .join(' · ');
+                        return (
+                          <li key={row.profileId} className='flex items-center gap-3 text-[15px]'>
+                            <Avatar profile={profile} size='sm' />
+                            <span className='min-w-0 flex-1 truncate text-text'>{profile.name}</span>
+                            <span className='shrink-0 text-sm tabular-nums text-muted'>{detail}</span>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </Card>
+
+                <Card id='metricas-retomar' title='Para retomar' subtitle='Hace más de un mes que no suenan'>
+                  {metrics.dormant.length === 0 ? (
+                    <p className='text-[15px] text-muted'>Todas las canciones sonaron en el último mes.</p>
+                  ) : (
+                    <ul className='flex flex-col'>
+                      {metrics.dormant.slice(0, DORMANT_SHOWN).map((s) => (
+                        <li key={s.songId} className='border-t border-border'>
+                          <Link
+                            href={songHref(s.title)}
+                            className='flex min-h-11 items-center justify-between gap-3 text-[15px] text-text hover:text-accent-soft'>
+                            <span className='min-w-0 truncate'>{s.title}</span>
+                            {s.daysAgo === null ? (
+                              <span className='shrink-0 text-warning'>nunca</span>
+                            ) : (
+                              <span className='shrink-0 tabular-nums text-muted'>hace {s.daysAgo} días</span>
+                            )}
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </Card>
+
+                <Card id='metricas-tonos' title='Tonos más usados'>
+                  {keys.length === 0 ? (
+                    <p className='text-[15px] text-muted'>
+                      Las canciones de este período no tienen tono cargado.
+                    </p>
+                  ) : (
+                    <ul className='grid grid-cols-2 gap-x-5 gap-y-2.5'>
+                      {keys.map((k) => (
+                        <li key={k.key} className='flex min-w-0 items-center gap-2.5'>
+                          <KeyChip value={k.key} />
+                          <Bar width={pct(k.count, keyMax)} className='flex-1' />
+                          <span className='shrink-0 text-sm tabular-nums text-muted'>{k.count}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </Card>
+
+                <Card id='metricas-semanas' title='Servicios por semana'>
+                  <div
+                    role='img'
+                    aria-label={`${completeWeeks} de ${metrics.weekly.length} semanas con la lista completa`}
+                    className='flex h-[120px] items-end gap-1 pt-2'>
+                    {metrics.weekly.map((w) => (
+                      <div
+                        key={w.weekStart}
+                        className={`min-w-0 flex-1 rounded-t-md rounded-b-sm ${w.complete ? 'bg-brand' : 'bg-border-strong'}`}
+                        style={{ height: pct(w.count, weekMax) }}
+                      />
+                    ))}
+                  </div>
+                  <div className='flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-muted'>
+                    <span className='inline-flex items-center gap-1.5'>
+                      <span aria-hidden='true' className='size-2.5 rounded-[3px] bg-brand' />
+                      Lista completa
+                    </span>
+                    <span className='inline-flex items-center gap-1.5'>
+                      <span aria-hidden='true' className='size-2.5 rounded-[3px] bg-border-strong' />
+                      Les faltó algo
+                    </span>
+                  </div>
+                </Card>
+              </div>
+            </>
+          )}
         </div>
       </div>
     </AppShell>

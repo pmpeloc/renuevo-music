@@ -1,5 +1,6 @@
 'use client';
-import { useEffect, useMemo, useState } from 'react';
+import { Suspense, useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { Plus, RotateCw, Search } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import type { Song } from '@/types';
@@ -57,13 +58,36 @@ function withStats(songs: Song[], usages: UsageRow[]): CatalogSong[] {
 
 type Editor = { mode: 'catalog-new' } | { mode: 'catalog-edit'; song: Song };
 
+// useSearchParams necesita un Suspense para que la página se pueda prerenderizar.
 export default function CancionesPage() {
+  return (
+    <Suspense
+      fallback={
+        <AppShell>
+          <div
+            role='status'
+            aria-label='Cargando canciones'
+            className='mx-auto flex max-w-[1200px] flex-col gap-2 px-4 pt-4 pb-8 lg:px-8 lg:pt-8'>
+            {Array.from({ length: 6 }, (_, i) => (
+              <Skeleton key={i} className='h-[60px] rounded-[14px]' />
+            ))}
+          </div>
+        </AppShell>
+      }>
+      <CancionesScreen />
+    </Suspense>
+  );
+}
+
+function CancionesScreen() {
+  const searchParams = useSearchParams();
   const [today] = useState(() => new Date());
   const [songs, setSongs] = useState<Song[] | null>(null);
   const [usages, setUsages] = useState<UsageRow[]>([]);
   const [loadError, setLoadError] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const [search, setSearch] = useState('');
+  // Métricas enlaza con ?q=<título> para abrir el catálogo ya filtrado.
+  const [search, setSearch] = useState(() => searchParams.get('q') ?? '');
   const [filter, setFilter] = useState<CatalogFilter>('todas');
   const [order, setOrder] = useState<CatalogOrder>('az');
   const [editor, setEditor] = useState<Editor | null>(null);
