@@ -42,7 +42,7 @@ const byTitle = (a: CatalogSong, b: CatalogSong) => a.title.localeCompare(b.titl
 // desempata (Array.sort es estable).
 export function sortCatalog(songs: CatalogSong[], order: CatalogOrder, query = ''): CatalogSong[] {
   const sorted = sortByOrder(songs, order);
-  const tokens = normalizeSearchText(query).split(/s+/).filter(Boolean);
+  const tokens = normalizeSearchText(query).split(/\s+/).filter(Boolean);
   if (tokens.length < 2) return sorted;
   const score = new Map(
     sorted.map((song) => {

@@ -124,3 +124,9 @@ test('en mobile la búsqueda de Canciones va a lo ancho y el orden debajo', () =
   const page = readFileSync('src/app/canciones/page.tsx', 'utf8');
   assert.match(page, /className='flex flex-col gap-2 lg:flex-row'/);
 });
+
+test('la relevancia separa la consulta por espacios, sin importar el orden de las palabras', () => {
+  const songs = [song('a', 'Cristo Rey'), song('b', 'Vive Cristo'), song('c', 'Vive')];
+  // «Cristo Vive»: solo «Vive Cristo» tiene las dos palabras, aunque estén al revés.
+  assert.deepEqual(sortCatalog(songs, 'az', 'Cristo Vive').map((s) => s.id), ['b', 'a', 'c']);
+});
