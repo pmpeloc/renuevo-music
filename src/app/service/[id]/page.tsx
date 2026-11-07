@@ -432,13 +432,12 @@ export default function ServiceDetailPage() {
                   onClick={shareToWhatsApp}
                   className='text-accent-text lg:hidden'
                 />
-                <Button
-                  variant='primary'
-                  icon={Share2}
-                  onClick={shareToWhatsApp}
-                  className='hidden lg:inline-flex'>
-                  Compartir por WhatsApp
-                </Button>
+                {/* ponytail: wrapper porque `hidden` pierde contra el inline-flex propio de Button */}
+                <div className='hidden lg:block'>
+                  <Button variant='primary' icon={Share2} onClick={shareToWhatsApp}>
+                    Compartir por WhatsApp
+                  </Button>
+                </div>
               </>
             }
           />

@@ -132,3 +132,10 @@ test('song deletion uses the confirmation dialog', () => {
   assert.match(page, /error=\{deleteError\}/);
   assert.doesNotMatch(page, /(?:window\.)?confirm\s*\(/);
 });
+
+test('Button e IconButton no reciben `hidden` (pierde contra su inline-flex); se envuelven', () => {
+  for (const file of readdirSync('src', { recursive: true }).filter((f) => f.endsWith('.tsx'))) {
+    const tags = read(`src/${file}`).match(/<(?:Button|IconButton)\b[\s\S]*?>/g) ?? [];
+    for (const tag of tags) assert.doesNotMatch(tag, /className=['"`](?:[^'"`]*\s)?hidden\b/, file);
+  }
+});
