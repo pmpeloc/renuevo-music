@@ -1,346 +1,118 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 'use client';
-import { useEffect, useState, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { Plus, RotateCw, Search } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
-import { Song, SongCategory, ServiceSong, Service } from '@/types';
-import AppShell from '@/components/AppShell';
-import CategoryPicker from '@/components/CategoryPicker';
-import ConfirmDialog from '@/components/ConfirmDialog';
-import { useLoading } from '@/context/LoadingContext';
-import { matchesSearch } from '@/lib/utils';
+import type { Song } from '@/types';
 import {
-  Search,
-  Video,
-  Music2,
-  Clock,
-  Hash,
-  Pencil,
-  Trash2,
-  X,
-  Check,
-  Loader2,
-  ArrowUpDown,
-} from 'lucide-react';
+  filterCatalog,
+  sortCatalog,
+  type CatalogFilter,
+  type CatalogOrder,
+  type CatalogSong,
+} from '@/lib/catalogFilters';
+import AppShell from '@/components/AppShell';
+import AddSongModal from '@/components/AddSongModal';
+import ConfirmDialog from '@/components/ConfirmDialog';
+import CatalogRow from '@/components/songs/CatalogRow';
+import Button from '@/components/ui/Button';
+import Chip from '@/components/ui/Chip';
+import EmptyState from '@/components/ui/EmptyState';
+import PageHeader from '@/components/ui/PageHeader';
+import Skeleton from '@/components/ui/Skeleton';
 
-// ─── Types ───────────────────────────────────────────────────────────────────
+type UsageRow = { song_id: string; key: string | null; service: { date: string } | null };
 
-interface SongWithStats extends Song {
-  uses: number;
-  lastUsed: string | null;
-  topKey: string | null;
-}
-
-type FilterType = 'all' | 'con_video' | 'sin_video' | 'completas' | 'sin_usar';
-type SortType = 'az' | 'za' | 'mas_usadas' | 'menos_usadas';
-
-const FILTER_LABELS: Record<FilterType, string> = {
-  all: 'Todas',
-  con_video: 'Con video',
-  sin_video: 'Sin video',
-  completas: 'Datos completos',
-  sin_usar: 'Sin usar',
-};
-
-const SORT_LABELS: Record<SortType, string> = {
-  az: 'A → Z',
-  za: 'Z → A',
-  mas_usadas: 'Más usadas',
-  menos_usadas: 'Menos usadas',
-};
-
-const CATEGORY_SECTIONS: { key: SongCategory | 'none'; label: string }[] = [
-  { key: 'alabanza', label: 'Alabanza' },
-  { key: 'adoracion', label: 'Adoración' },
-  { key: 'none', label: 'Sin categoría' },
+const FILTERS: { value: CatalogFilter; label: string }[] = [
+  { value: 'todas', label: 'Todas' },
+  { value: 'alabanza', label: 'Alabanza' },
+  { value: 'adoracion', label: 'Adoración' },
+  { value: 'sin_video', label: 'Sin video' },
+  { value: 'sin_usar', label: 'Sin usar' },
 ];
 
-// ─── Edit Modal ───────────────────────────────────────────────────────────────
+const ORDERS: { value: CatalogOrder; label: string }[] = [
+  { value: 'az', label: 'A → Z' },
+  { value: 'za', label: 'Z → A' },
+  { value: 'mas', label: 'Más usadas' },
+  { value: 'menos', label: 'Menos usadas' },
+];
 
-function EditSongModal({
-  song,
-  onClose,
-  onSaved,
-}: {
-  song: Song;
-  onClose: () => void;
-  onSaved: (updated: Song) => void;
-}) {
-  const [title, setTitle] = useState(song.title);
-  const [artist, setArtist] = useState(song.artist ?? '');
-  const [ytUrl, setYtUrl] = useState(song.youtube_url ?? '');
-  const [category, setCategory] = useState<SongCategory | null>(
-    song.category ?? null,
-  );
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState('');
-
-  async function handleSave() {
-    if (!title.trim()) {
-      setError('El título es obligatorio');
-      return;
-    }
-    if (!category) {
-      setError('No se guardarán los cambios hasta que definas la categoría');
-      return;
-    }
-    setSaving(true);
-    const { data, error: dbErr } = await supabase
-      .from('songs')
-      .update({
-        title: title.trim(),
-        artist: artist.trim() || null,
-        youtube_url: ytUrl.trim() || null,
-        category,
-      })
-      .eq('id', song.id)
-      .select()
-      .single();
-    setSaving(false);
-    if (dbErr) {
-      setError('Error al guardar. Intentá de nuevo.');
-      return;
-    }
-    onSaved(data as Song);
+// Veces, última fecha y tono más usado de cada canción, a partir de los servicios.
+function withStats(songs: Song[], usages: UsageRow[]): CatalogSong[] {
+  const bySong = new Map<string, UsageRow[]>();
+  for (const usage of usages) {
+    bySong.set(usage.song_id, [...(bySong.get(usage.song_id) ?? []), usage]);
   }
-
-  return (
-    <div
-      className='fixed inset-0 z-50 flex flex-col justify-end lg:items-center lg:justify-center'
-      style={{ background: 'rgba(0,0,0,0.5)' }}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}>
-      <div className='bg-white rounded-t-3xl lg:rounded-3xl p-5 lg:max-w-sm lg:w-full mx-auto'>
-        {/* Header */}
-        <div className='flex items-center justify-between mb-4'>
-          <h3 className='font-semibold text-gray-900'>Editar canción</h3>
-          <button
-            onClick={onClose}
-            className='w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center'>
-            <X size={15} className='text-gray-500' />
-          </button>
-        </div>
-
-        {/* Fields */}
-        <div className='space-y-3'>
-          <div>
-            <label className='text-xs font-semibold text-gray-500 uppercase tracking-wider block mb-1'>
-              Título *
-            </label>
-            <input
-              value={title}
-              onChange={(e) => {
-                setTitle(e.target.value);
-                setError('');
-              }}
-              className='w-full px-3 py-2.5 rounded-xl border text-base input-ring'
-              style={{ borderColor: '#E5E7EB' }}
-              placeholder='Nombre de la canción'
-            />
-          </div>
-          <div>
-            <label className='text-xs font-semibold text-gray-500 uppercase tracking-wider block mb-1'>
-              Artista / Autor
-            </label>
-            <input
-              value={artist}
-              onChange={(e) => setArtist(e.target.value)}
-              className='w-full px-3 py-2.5 rounded-xl border text-base input-ring'
-              style={{ borderColor: '#E5E7EB' }}
-              placeholder='Ej: Elevation Worship'
-            />
-          </div>
-          <div>
-            <label className='text-xs font-semibold text-gray-500 uppercase tracking-wider block mb-1'>
-              Video de referencia (YouTube)
-            </label>
-            <input
-              value={ytUrl}
-              onChange={(e) => setYtUrl(e.target.value)}
-              className='w-full px-3 py-2.5 rounded-xl border text-base input-ring'
-              style={{ borderColor: '#E5E7EB' }}
-              placeholder='https://youtube.com/...'
-              type='url'
-              inputMode='url'
-            />
-          </div>
-          <div>
-            <label className='text-xs font-semibold text-gray-500 uppercase tracking-wider block mb-1'>
-              Categoría *
-            </label>
-            <CategoryPicker
-              value={category}
-              onChange={(c) => {
-                setCategory(c);
-                setError('');
-              }}
-            />
-            {!category && (
-              <p className='text-xs mt-1.5' style={{ color: 'var(--warning)' }}>
-                Esta canción no tiene categoría. No se guardarán los cambios
-                hasta que definas la categoría.
-              </p>
-            )}
-          </div>
-          {error && <p className='text-xs text-red-500'>{error}</p>}
-        </div>
-
-        {/* Actions */}
-        <div className='flex gap-2 mt-5'>
-          <button
-            onClick={onClose}
-            className='flex-1 py-3 rounded-2xl text-sm font-medium text-gray-600'
-            style={{ background: '#F3F4F6' }}>
-            Cancelar
-          </button>
-          <button
-            onClick={handleSave}
-            disabled={saving}
-            className='flex-1 py-3 rounded-2xl text-sm font-semibold text-white flex items-center justify-center gap-2'
-            style={{
-              background: saving ? 'var(--purple-200)' : 'var(--purple-600)',
-            }}>
-            {saving ? (
-              <>
-                <Loader2 size={15} className='animate-spin' /> Guardando...
-              </>
-            ) : (
-              <>
-                <Check size={15} /> Guardar
-              </>
-            )}
-          </button>
-        </div>
-      </div>
-    </div>
-  );
+  return songs.map((song) => {
+    const rows = bySong.get(song.id) ?? [];
+    const dates = rows.map((r) => r.service?.date).filter((d): d is string => !!d).sort();
+    const keyCounts: Record<string, number> = {};
+    for (const r of rows) if (r.key) keyCounts[r.key] = (keyCounts[r.key] ?? 0) + 1;
+    const topKey = Object.entries(keyCounts).sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+    return { ...song, uses: rows.length, lastUsed: dates[dates.length - 1] ?? null, topKey };
+  });
 }
 
-// ─── Page ─────────────────────────────────────────────────────────────────────
+type Editor = { mode: 'catalog-new' } | { mode: 'catalog-edit'; song: Song };
 
 export default function CancionesPage() {
-  const { withLoader } = useLoading();
-
-  const [songs, setSongs] = useState<Song[]>([]);
-  const [serviceSongs, setServiceSongs] = useState<
-    (ServiceSong & { service?: Service })[]
-  >([]);
-  const [loading, setLoading] = useState(true);
+  const [today] = useState(() => new Date());
+  const [songs, setSongs] = useState<Song[] | null>(null);
+  const [usages, setUsages] = useState<UsageRow[]>([]);
+  const [loadError, setLoadError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [search, setSearch] = useState('');
-  const [activeFilter, setActiveFilter] = useState<FilterType>('all');
-  const [activeSort, setActiveSort] = useState<SortType>('az');
-  const [showSortMenu, setShowSortMenu] = useState(false);
-  const [editingSong, setEditingSong] = useState<Song | null>(null);
+  const [filter, setFilter] = useState<CatalogFilter>('todas');
+  const [order, setOrder] = useState<CatalogOrder>('az');
+  const [editor, setEditor] = useState<Editor | null>(null);
   const [songToDelete, setSongToDelete] = useState<Song | null>(null);
   const [deletingSongId, setDeletingSongId] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState('');
 
-  // ── Load data ──────────────────────────────────────────────────────────────
-
   useEffect(() => {
-    withLoader(async () => {
-      setLoading(true);
-      const [songsRes, ssRes] = await Promise.all([
+    let cancelled = false;
+    (async () => {
+      const [songsRes, usageRes] = await Promise.all([
         supabase.from('songs').select('*').order('title'),
-        supabase
-          .from('service_songs')
-          .select('*, service:services(date)')
-          .order('created_at', { ascending: false }),
+        supabase.from('service_songs').select('song_id, key, service:services(date)'),
       ]);
+      if (cancelled) return;
+      if (songsRes.error || usageRes.error) {
+        setLoadError(true);
+        return;
+      }
       setSongs(songsRes.data ?? []);
-      setServiceSongs(ssRes.data ?? []);
-      setLoading(false);
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+      setUsages((usageRes.data ?? []) as unknown as UsageRow[]);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [attempt]);
 
-  // ── Compute stats ──────────────────────────────────────────────────────────
+  const catalog = useMemo(() => (songs ? withStats(songs, usages) : []), [songs, usages]);
+  const visible = useMemo(
+    () => sortCatalog(filterCatalog(catalog, filter, search), order),
+    [catalog, filter, search, order],
+  );
 
-  const songsWithStats = useMemo<SongWithStats[]>(() => {
-    return songs.map((song) => {
-      const usages = serviceSongs.filter((ss) => ss.song_id === song.id);
-      const uses = usages.length;
-      const dates = usages
-        .map((ss) => (ss.service as any)?.date)
-        .filter(Boolean)
-        .sort()
-        .reverse();
-      const lastUsed = dates[0] ?? null;
-      const keyCounts: Record<string, number> = {};
-      usages.forEach((ss) => {
-        if (ss.key) keyCounts[ss.key] = (keyCounts[ss.key] ?? 0) + 1;
-      });
-      const topKey =
-        Object.entries(keyCounts).sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
-      return { ...song, uses, lastUsed, topKey };
-    });
-  }, [songs, serviceSongs]);
-
-  // ── Filter ────────────────────────────────────────────────────────────────
-
-  const afterFilter = useMemo(() => {
-    let result = songsWithStats;
-
-    // Text search
-    if (search.trim()) {
-      result = result.filter((s) =>
-        matchesSearch(`${s.title} ${s.artist ?? ''}`, search),
-      );
-    }
-
-    // Active filter chip
-    switch (activeFilter) {
-      case 'con_video':
-        result = result.filter((s) => !!s.youtube_url);
-        break;
-      case 'sin_video':
-        result = result.filter((s) => !s.youtube_url);
-        break;
-      case 'completas':
-        result = result.filter((s) => !!s.artist && !!s.youtube_url);
-        break;
-      case 'sin_usar':
-        result = result.filter((s) => s.uses === 0);
-        break;
-    }
-
-    return result;
-  }, [songsWithStats, search, activeFilter]);
-
-  // ── Sort ──────────────────────────────────────────────────────────────────
-
-  const sorted = useMemo(() => {
-    const arr = [...afterFilter];
-    switch (activeSort) {
-      case 'az':
-        return arr.sort((a, b) => a.title.localeCompare(b.title));
-      case 'za':
-        return arr.sort((a, b) => b.title.localeCompare(a.title));
-      case 'mas_usadas':
-        return arr.sort(
-          (a, b) => b.uses - a.uses || a.title.localeCompare(b.title),
-        );
-      case 'menos_usadas':
-        return arr.sort(
-          (a, b) => a.uses - b.uses || a.title.localeCompare(b.title),
-        );
-    }
-  }, [afterFilter, activeSort]);
-
-  // ── Helpers ───────────────────────────────────────────────────────────────
-
-  function formatLastUsed(dateStr: string | null) {
-    if (!dateStr) return null;
-    return new Date(dateStr + 'T12:00:00').toLocaleDateString('es-AR', {
-      day: 'numeric',
-      month: 'short',
-      year: 'numeric',
-    });
+  function retry() {
+    setLoadError(false);
+    setSongs(null);
+    setAttempt((n) => n + 1);
   }
 
-  function handleSaved(updated: Song) {
-    setSongs((prev) => prev.map((s) => (s.id === updated.id ? updated : s)));
-    setEditingSong(null);
+  function clearFilters() {
+    setSearch('');
+    setFilter('todas');
+  }
+
+  function handleSongSaved(saved: Song) {
+    setSongs((prev) => {
+      const list = prev ?? [];
+      return list.some((s) => s.id === saved.id)
+        ? list.map((s) => (s.id === saved.id ? saved : s))
+        : [...list, saved];
+    });
   }
 
   async function handleDelete(song: Song) {
@@ -354,316 +126,189 @@ export default function CancionesPage() {
       return;
     }
 
-    setSongs((prev) => prev.filter((item) => item.id !== song.id));
-    setServiceSongs((prev) => prev.filter((item) => item.song_id !== song.id));
+    setSongs((prev) => (prev ?? []).filter((item) => item.id !== song.id));
+    setUsages((prev) => prev.filter((item) => item.song_id !== song.id));
     setSongToDelete(null);
   }
 
-  // ── Counts for filter badges ──────────────────────────────────────────────
+  function askDelete(song: Song) {
+    setDeleteError('');
+    setSongToDelete(song);
+  }
 
-  const filterCounts = useMemo<Record<FilterType, number>>(() => {
-    const base = search.trim()
-      ? songsWithStats.filter((s) =>
-          matchesSearch(`${s.title} ${s.artist ?? ''}`, search),
-        )
-      : songsWithStats;
-    return {
-      all: base.length,
-      con_video: base.filter((s) => !!s.youtube_url).length,
-      sin_video: base.filter((s) => !s.youtube_url).length,
-      completas: base.filter((s) => !!s.artist && !!s.youtube_url).length,
-      sin_usar: base.filter((s) => s.uses === 0).length,
-    };
-  }, [songsWithStats, search]);
-
-  // ─────────────────────────────────────────────────────────────────────────
+  const loading = !songs && !loadError;
+  const total = songs?.length ?? 0;
+  const filtering = search.trim() !== '' || filter !== 'todas';
 
   return (
     <AppShell>
-      <div className='flex flex-col h-full'>
-        {/* ── HEADER ── */}
-        <div
-          style={{ background: 'var(--purple-900)' }}
-          className='px-5 pt-5 pb-3 lg:pt-5'>
-          <h1 className='text-xl font-bold text-white mb-0.5'>Canciones</h1>
-          <p className='text-sm' style={{ color: 'var(--purple-200)' }}>
-            {songs.length} canción{songs.length !== 1 ? 'es' : ''} en el
-            catálogo
-          </p>
-        </div>
+      <div className='h-full overflow-y-auto'>
+        <div className='mx-auto flex max-w-[1200px] flex-col gap-5 px-4 pt-4 pb-8 lg:px-8 lg:pt-8'>
+          <PageHeader
+            title='Canciones'
+            subtitle={songs ? `${total} ${total === 1 ? 'canción' : 'canciones'} en el catálogo` : undefined}
+            actions={
+              <Button variant='primary' icon={Plus} onClick={() => setEditor({ mode: 'catalog-new' })}>
+                Nueva
+              </Button>
+            }
+          />
 
-        {/* ── SEARCH + SORT ── */}
-        <div style={{ background: 'var(--purple-900)' }} className='px-4 pb-3'>
-          <div className='flex gap-2'>
-            <div className='relative flex-1'>
-              <Search
-                size={16}
-                className='absolute left-3 top-1/2 -translate-y-1/2 text-gray-400'
-              />
-              <input
-                type='text'
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder='Buscar por título o artista...'
-                className='w-full pl-9 pr-4 py-2.5 rounded-xl text-base input-ring'
-                style={{
-                  background: 'rgba(255,255,255,0.10)',
-                  border: '1px solid rgba(255,255,255,0.15)',
-                  color: '#fff',
-                }}
-              />
+          <div className='flex flex-col gap-3'>
+            <div className='flex gap-2'>
+              <div className='relative min-w-0 flex-1'>
+                <Search
+                  size={18}
+                  aria-hidden='true'
+                  className='pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-muted'
+                />
+                <input
+                  type='search'
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder='Buscá por título o artista'
+                  aria-label='Buscar canciones'
+                  autoComplete='off'
+                  className='input-ring h-12 w-full rounded-xl border border-field-border bg-surface pr-3.5 pl-10 text-base text-text placeholder:text-muted'
+                />
+              </div>
+              <label className='sr-only' htmlFor='orden-canciones'>
+                Ordenar
+              </label>
+              <select
+                id='orden-canciones'
+                value={order}
+                onChange={(e) => setOrder(e.target.value as CatalogOrder)}
+                className='input-ring h-12 w-36 shrink-0 rounded-xl border border-field-border bg-surface px-3 text-base text-text lg:w-44'>
+                {ORDERS.map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+              </select>
             </div>
-            {/* Sort button */}
-            <div className='relative'>
-              <button
-                onClick={() => setShowSortMenu((v) => !v)}
-                className='h-full px-3 rounded-xl flex items-center gap-1.5'
-                style={{
-                  background: 'rgba(255,255,255,0.12)',
-                  border: '1px solid rgba(255,255,255,0.15)',
-                }}>
-                <ArrowUpDown size={14} className='text-white' />
-                <span className='text-xs text-white font-medium hidden sm:inline'>
-                  {SORT_LABELS[activeSort]}
-                </span>
-              </button>
-              {/* Sort dropdown */}
-              {showSortMenu && (
-                <div
-                  className='absolute right-0 top-full mt-2 bg-white rounded-2xl shadow-xl z-30 overflow-hidden'
-                  style={{ minWidth: 160 }}>
-                  {(Object.keys(SORT_LABELS) as SortType[]).map((s) => (
-                    <button
-                      key={s}
-                      onClick={() => {
-                        setActiveSort(s);
-                        setShowSortMenu(false);
-                      }}
-                      className='w-full px-4 py-2.5 text-left text-sm flex items-center gap-2 hover:bg-gray-50'
-                      style={{
-                        color:
-                          activeSort === s ? 'var(--purple-600)' : '#374151',
-                      }}>
-                      {activeSort === s && <Check size={13} />}
-                      <span
-                        className={
-                          activeSort === s ? 'font-semibold ml-0' : 'ml-5'
-                        }>
-                        {SORT_LABELS[s]}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-
-        {/* ── FILTER CHIPS ── */}
-        <div style={{ background: 'var(--purple-900)' }} className='pb-3'>
-          <div className='flex gap-2 px-4 overflow-x-auto no-scrollbar'>
-            {(Object.keys(FILTER_LABELS) as FilterType[]).map((f) => {
-              const isActive = activeFilter === f;
-              return (
-                <button
-                  key={f}
-                  onClick={() => setActiveFilter(f)}
-                  className='shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition-all'
-                  style={
-                    isActive
-                      ? { background: 'var(--orange-600)', color: '#fff' }
-                      : {
-                          background: 'rgba(255,255,255,0.12)',
-                          color: 'rgba(255,255,255,0.7)',
-                        }
-                  }>
-                  {FILTER_LABELS[f]}
-                  {f !== 'all' && (
-                    <span className='ml-1.5 opacity-75'>{filterCounts[f]}</span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* ── LIST ── */}
-        <div
-          className='flex-1 overflow-y-auto px-4 py-4 lg:px-6'
-          style={{ background: 'var(--app-bg)' }}
-          onClick={() => showSortMenu && setShowSortMenu(false)}>
-          {loading ? null : sorted.length === 0 ? (
-            <div className='text-center py-10'>
-              <Music2
-                size={32}
-                className='mx-auto mb-3'
-                style={{ color: 'var(--purple-200)' }}
-              />
-              <p className='text-gray-500 font-medium'>
-                {search || activeFilter !== 'all'
-                  ? 'Sin resultados para los filtros aplicados'
-                  : 'El catálogo está vacío'}
-              </p>
-              {(search || activeFilter !== 'all') && (
-                <button
-                  onClick={() => {
-                    setSearch('');
-                    setActiveFilter('all');
-                  }}
-                  className='mt-3 text-sm underline'
-                  style={{ color: 'var(--purple-600)' }}>
-                  Limpiar filtros
-                </button>
-              )}
-            </div>
-          ) : (
-            <div className='space-y-6 fade-in'>
-              {CATEGORY_SECTIONS.map((section) => {
-              const sectionSongs = sorted.filter(
-                (s) => (s.category ?? 'none') === section.key,
-              );
-              if (sectionSongs.length === 0) return null;
-              return (
-              <div key={section.key}>
-              <h2
-                className='text-xs font-bold uppercase tracking-wider mb-2 px-1'
-                style={{ color: 'var(--text-secondary)' }}>
-                {section.label} · {sectionSongs.length}
-              </h2>
-              <div className='space-y-2'>
-              {sectionSongs.map((song, idx) => (
-                <button
-                  key={song.id}
-                  onClick={() => setEditingSong(song)}
-                  className='w-full bg-white rounded-2xl px-4 py-3 shadow-sm flex items-center gap-3 text-left hover:shadow-md active:scale-[0.99] transition-all'>
-                  {/* Index / ranking */}
-                  <span
-                    className='text-xs font-bold w-6 text-center shrink-0'
-                    style={{
-                      color:
-                        activeSort === 'mas_usadas' && idx < 3
-                          ? 'var(--orange-600)'
-                          : 'var(--purple-200)',
-                    }}>
-                    {idx + 1}
-                  </span>
-
-                  {/* Info */}
-                  <div className='flex-1 min-w-0'>
-                    <p className='font-semibold text-sm text-gray-900 truncate'>
-                      {song.title}
-                    </p>
-                    {song.artist ? (
-                      <p className='text-xs text-gray-400 truncate'>
-                        {song.artist}
-                      </p>
-                    ) : (
-                      <p
-                        className='text-xs italic'
-                        style={{ color: 'var(--purple-200)' }}>
-                        Sin artista
-                      </p>
-                    )}
-                    <div className='flex items-center gap-3 mt-1.5 flex-wrap'>
-                      <span className='flex items-center gap-1 text-xs text-gray-500'>
-                        <Hash size={11} />
-                        {song.uses === 0
-                          ? 'Nunca usada'
-                          : `${song.uses} ${song.uses !== 1 ? 'veces' : 'vez'}`}
-                      </span>
-                      {song.lastUsed && (
-                        <span className='flex items-center gap-1 text-xs text-gray-400'>
-                          <Clock size={11} />
-                          {formatLastUsed(song.lastUsed)}
-                        </span>
-                      )}
-                      {song.topKey && (
-                        <span
-                          className='text-xs font-bold px-2 py-0.5 rounded-full'
-                          style={{
-                            background: 'var(--orange-50)',
-                            color: 'var(--orange-600)',
-                          }}>
-                          {song.topKey}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Right side: YouTube + edit hint */}
-                  <div className='flex items-center gap-2 shrink-0'>
-                    {song.youtube_url ? (
-                      <a
-                        href={song.youtube_url}
-                        target='_blank'
-                        rel='noopener noreferrer'
-                        onClick={(e) => e.stopPropagation()}
-                        className='w-8 h-8 rounded-xl flex items-center justify-center'
-                        style={{ background: '#FEE2E2' }}
-                        title='Ver en YouTube'>
-                        <Video size={14} style={{ color: '#DC2626' }} />
-                      </a>
-                    ) : (
-                      <div
-                        className='w-8 h-8 rounded-xl flex items-center justify-center'
-                        style={{ background: 'var(--purple-50)' }}
-                        title='Sin video'>
-                        <Video
-                          size={14}
-                          style={{ color: 'var(--purple-200)' }}
-                        />
-                      </div>
-                    )}
-                    <div
-                      className='w-8 h-8 rounded-xl flex items-center justify-center'
-                      style={{ background: 'var(--purple-50)' }}>
-                      <Pencil
-                        size={13}
-                        style={{ color: 'var(--purple-600)' }}
-                      />
-                    </div>
-                    <button
-                      type='button'
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        setDeleteError('');
-                        setSongToDelete(song);
-                      }}
-                      disabled={deletingSongId === song.id}
-                      aria-label={`Eliminar ${song.title}`}
-                      className='w-9 h-9 rounded-full bg-red-50 text-red-600 flex items-center justify-center disabled:opacity-50'>
-                      {deletingSongId === song.id ? (
-                        <Loader2 size={15} className='animate-spin' />
-                      ) : (
-                        <Trash2 size={15} />
-                      )}
-                    </button>
-                  </div>
-                </button>
+            <div
+              role='group'
+              aria-label='Filtrar canciones'
+              className='-mx-4 flex gap-2 overflow-x-auto px-4 py-1 no-scrollbar lg:mx-0 lg:flex-wrap lg:px-0'>
+              {FILTERS.map((f) => (
+                <Chip key={f.value} pressed={filter === f.value} onClick={() => setFilter(f.value)}>
+                  {f.label}
+                </Chip>
               ))}
-              </div>
-              </div>
-              );
-              })}
             </div>
+          </div>
+
+          {loading ? (
+            <div role='status' aria-label='Cargando canciones' className='flex flex-col gap-2'>
+              {Array.from({ length: 6 }, (_, i) => (
+                <Skeleton key={i} className='h-[60px] rounded-[14px]' />
+              ))}
+            </div>
+          ) : loadError ? (
+            <EmptyState
+              title='No pudimos cargar las canciones'
+              description='Revisá la conexión y probá de nuevo.'
+              action={
+                <Button variant='primary' icon={RotateCw} onClick={retry}>
+                  Reintentar
+                </Button>
+              }
+            />
+          ) : total === 0 ? (
+            <EmptyState
+              title='Todavía no hay canciones'
+              description='Agregá la primera con su título y categoría. Después la vas a poder elegir al armar cada lista.'
+              action={
+                <Button variant='primary' icon={Plus} onClick={() => setEditor({ mode: 'catalog-new' })}>
+                  Nueva canción
+                </Button>
+              }
+            />
+          ) : visible.length === 0 ? (
+            <EmptyState
+              title='Sin resultados'
+              description={
+                search.trim()
+                  ? `Ninguna canción coincide con «${search.trim()}» en este filtro. Probá con otra palabra o limpiá los filtros.`
+                  : 'Ninguna canción entra en este filtro.'
+              }
+              action={
+                filtering && (
+                  <Button variant='secondary' onClick={clearFilters}>
+                    Limpiar filtros
+                  </Button>
+                )
+              }
+            />
+          ) : (
+            <>
+              <ul className='overflow-hidden rounded-[18px] border border-border bg-surface lg:hidden'>
+                {visible.map((song) => (
+                  <CatalogRow
+                    key={song.id}
+                    song={song}
+                    today={today}
+                    layout='row'
+                    onEdit={() => setEditor({ mode: 'catalog-edit', song })}
+                    onDelete={() => askDelete(song)}
+                  />
+                ))}
+              </ul>
+              <div className='hidden overflow-hidden rounded-[18px] border border-border bg-surface lg:block'>
+                <table className='w-full table-fixed'>
+                  <thead>
+                    <tr className='text-left text-[13px] font-semibold text-muted'>
+                      <th className='py-3 pr-3 pl-4 font-semibold'>Canción</th>
+                      <th className='w-32 py-3 pr-3 font-semibold'>Categoría</th>
+                      <th className='w-20 py-3 pr-3 font-semibold'>Veces</th>
+                      <th className='w-32 py-3 pr-3 font-semibold'>Última vez</th>
+                      <th className='w-32 py-3 pr-3 font-semibold'>Tono habitual</th>
+                      <th className='w-40 py-3 pr-4 text-right font-semibold'>
+                        <span className='sr-only'>Acciones</span>
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {visible.map((song) => (
+                      <CatalogRow
+                        key={song.id}
+                        song={song}
+                        today={today}
+                        layout='table'
+                        onEdit={() => setEditor({ mode: 'catalog-edit', song })}
+                        onDelete={() => askDelete(song)}
+                      />
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
           )}
-          <div className='h-4' />
         </div>
       </div>
 
-      {/* ── EDIT MODAL ── */}
-      {editingSong && (
-        <EditSongModal
-          song={editingSong}
-          onClose={() => setEditingSong(null)}
-          onSaved={handleSaved}
+      {editor && (
+        <AddSongModal
+          mode={editor.mode}
+          catalogSong={editor.mode === 'catalog-edit' ? editor.song : null}
+          onClose={() => setEditor(null)}
+          onSongSaved={handleSongSaved}
+          onDelete={
+            editor.mode === 'catalog-edit'
+              ? () => {
+                  askDelete(editor.song);
+                  setEditor(null);
+                }
+              : undefined
+          }
         />
       )}
 
       {songToDelete && (
         <ConfirmDialog
           title='Eliminar canción'
-          description={`¿Eliminar “${songToDelete.title}”? También se eliminará de las listas de servicios y su historial de tonos. Esta acción no se puede deshacer.`}
+          description={`¿Eliminar «${songToDelete.title}»? También se eliminará de las listas de servicios y su historial de tonos. Esta acción no se puede deshacer.`}
           cancelLabel='Cancelar'
           confirmLabel='Eliminar'
           pendingLabel='Eliminando…'

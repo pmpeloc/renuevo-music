@@ -34,17 +34,22 @@ test('crear canción exige categoría', () => {
 test('editar desde un servicio bloquea el guardado sin categoría', () => {
   assert.match(modal, /const editBlocked = !!editingSong && !editCategory;/);
   assert.match(modal, /disabled=\{!canSave \|\| saving \|\| preferencesBlocked \|\| editBlocked\}/);
-  assert.match(modal, /No se guardarán los\s+cambios hasta que definas la categoría/);
+  assert.match(modal, /No se guardarán los\s+cambios hasta que definás la categoría/);
 });
 
 test('editar desde Canciones bloquea el guardado sin categoría', () => {
-  assert.match(canciones, /if \(!category\) \{/);
-  assert.match(canciones, /No se guardarán los cambios\s+hasta que definas la categoría/);
-  assert.match(canciones, /category,\s*\}\)\s*\.eq\('id', song\.id\)/);
+  // Canciones edita con AddSongModal en modo catálogo.
+  assert.match(canciones, /<AddSongModal\s+mode=\{editor\.mode\}/);
+  assert.match(canciones, /mode: 'catalog-edit'; song: Song/);
+  assert.match(modal, /mode === 'catalog-edit'\s*\?\s*!!editTitle\.trim\(\) && !!editCategory/);
+  // Y le avisa que sin categoría no se guarda.
+  assert.match(modal, /mode === 'catalog-edit' \? \(\s*<SongFields[^/]*?warnMissingCategory\s*\/>/);
+  assert.match(modal, /category: editCategory,\s*\}\)\s*\.eq\('id', catalogSong\.id\)/);
 });
 
-test('el listado de Canciones se divide por categoría', () => {
-  assert.match(canciones, /\{ key: 'adoracion', label: 'Adoración' \}/);
-  assert.match(canciones, /\{ key: 'alabanza', label: 'Alabanza' \}/);
-  assert.match(canciones, /\{ key: 'none', label: 'Sin categoría' \}/);
+test('Canciones filtra por categoría y marca las que no tienen', () => {
+  assert.match(canciones, /\{ value: 'alabanza', label: 'Alabanza' \}/);
+  assert.match(canciones, /\{ value: 'adoracion', label: 'Adoración' \}/);
+  const row = readFileSync('src/components/songs/CatalogRow.tsx', 'utf8');
+  assert.match(row, /Sin categoría/);
 });

@@ -1,32 +1,173 @@
 'use client';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { Song, SongCategory, SongKeyHistory, MusicalKey, ServiceSong } from '@/types';
 import { extractYoutubeId, getYoutubeThumbnail, matchesSearch } from '@/lib/utils';
-import KeySelector from './KeySelector';
+import KeyPicker from './songs/KeyPicker';
 import CategoryPicker from './CategoryPicker';
-import { X, Search, Video, Info } from 'lucide-react';
+import { X, Search, Video, Info, Plus, RotateCw } from 'lucide-react';
 import YouTubeSearchModal from './YouTubeSearchModal';
 import Image from 'next/image';
+import Sheet from './ui/Sheet';
+import Button from './ui/Button';
+import IconButton from './ui/IconButton';
 
 interface AddSongModalProps {
-  serviceId: string;
-  profileId: string;
+  /**
+   * service (por defecto): agrega o edita una canción en el listado de un servicio.
+   * catalog-new / catalog-edit: alta o edición en el catálogo, sin tono, comienzo ni notas.
+   */
+  mode?: 'service' | 'catalog-new' | 'catalog-edit';
+  serviceId?: string;
+  profileId?: string;
   onClose: () => void;
-  onSaved: (ss: ServiceSong) => void;
+  onSaved?: (ss: ServiceSong) => void;
   editingSong?: ServiceSong | null;
   /** Solo al editar: pide quitar la canción del listado (la página confirma). */
   onRemove?: () => void;
+  /** catalog-edit: la canción del catálogo que se edita. */
+  catalogSong?: Song | null;
+  /** Modos catálogo: recibe la canción creada o actualizada. */
+  onSongSaved?: (song: Song) => void;
+  /** catalog-edit: pide eliminar la canción del catálogo (la página confirma). */
+  onDelete?: () => void;
+}
+
+const SAVE_ERROR = 'No pudimos guardar. Revisá la conexión y probá de nuevo.';
+const FIELD =
+  'input-ring h-12 w-full rounded-xl border border-field-border bg-bg px-3.5 text-text placeholder:text-muted disabled:opacity-50';
+const LABEL = 'mb-1.5 block text-sm font-semibold text-text';
+
+function YoutubeField({
+  value,
+  onChange,
+  onSearch,
+}: {
+  value: string;
+  onChange: (url: string) => void;
+  onSearch: () => void;
+}) {
+  const id = useId();
+  const videoId = extractYoutubeId(value);
+  return (
+    <div>
+      <label htmlFor={id} className={LABEL}>
+        Referencia de YouTube
+      </label>
+      <div className='flex gap-2'>
+        <input
+          id={id}
+          type='url'
+          inputMode='url'
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder='https://youtube.com/watch?v=…'
+          className={`${FIELD} min-w-0 flex-1 text-base`}
+        />
+        <Button variant='secondary' icon={Search} onClick={onSearch} className='h-12 shrink-0'>
+          Buscar
+        </Button>
+      </div>
+      {videoId && (
+        <div className='mt-2 flex items-center gap-3'>
+          <Image
+            src={getYoutubeThumbnail(videoId)}
+            alt=''
+            width={80}
+            height={56}
+            className='rounded-lg object-cover'
+            style={{ width: 80, height: 56 }}
+          />
+          <p className='text-[13px] text-muted'>Video detectado</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function SongFields({
+  title,
+  onTitle,
+  artist,
+  onArtist,
+  category,
+  onCategory,
+  youtube,
+  onYoutube,
+  onSearchYoutube,
+  warnMissingCategory,
+}: {
+  title: string;
+  onTitle: (value: string) => void;
+  artist: string;
+  onArtist: (value: string) => void;
+  category: SongCategory | null;
+  onCategory: (value: SongCategory) => void;
+  youtube: string;
+  onYoutube: (value: string) => void;
+  onSearchYoutube: () => void;
+  warnMissingCategory: boolean;
+}) {
+  const titleId = useId();
+  const artistId = useId();
+  return (
+    <div className='flex flex-col gap-4'>
+      <div>
+        <label htmlFor={titleId} className={LABEL}>
+          Título
+        </label>
+        <input
+          id={titleId}
+          type='text'
+          value={title}
+          onChange={(e) => onTitle(e.target.value)}
+          placeholder='Nombre de la canción'
+          className={`${FIELD} text-base`}
+        />
+      </div>
+      <div>
+        <label htmlFor={artistId} className={LABEL}>
+          Artista <span className='font-normal text-muted'>(opcional)</span>
+        </label>
+        <input
+          id={artistId}
+          type='text'
+          value={artist}
+          onChange={(e) => onArtist(e.target.value)}
+          placeholder='Ej: Elevation Worship'
+          className={`${FIELD} text-base`}
+        />
+      </div>
+      <div>
+        <p className={LABEL}>Categoría</p>
+        <CategoryPicker value={category} onChange={onCategory} />
+        {warnMissingCategory && !category && (
+          <p className='mt-1.5 text-[13px] text-warning'>
+            Esta canción no tiene categoría. No se guardarán los cambios hasta que definás la categoría.
+          </p>
+        )}
+      </div>
+      <YoutubeField value={youtube} onChange={onYoutube} onSearch={onSearchYoutube} />
+    </div>
+  );
 }
 
 export default function AddSongModal({
+  mode = 'service',
   serviceId,
   profileId,
   onClose,
-  onSaved,
+  onSaved = () => {},
   editingSong,
   onRemove,
+  catalogSong,
+  onSongSaved,
+  onDelete,
 }: AddSongModalProps) {
+  const isCatalog = mode !== 'service';
+  const searchId = useId();
+  const notesId = useId();
+
   // Búsqueda en catálogo (local, sin acentos)
   const [searchQuery, setSearchQuery] = useState('');
   const [catalog, setCatalog] = useState<Song[] | null>(null);
@@ -37,16 +178,16 @@ export default function AddSongModal({
   const [newArtist, setNewArtist] = useState('');
   const [newYoutube, setNewYoutube] = useState('');
   const [newCategory, setNewCategory] = useState<SongCategory | null>(null);
-  const [showNewForm, setShowNewForm] = useState(false);
+  const [showNewForm, setShowNewForm] = useState(mode === 'catalog-new');
   const [createdSongInModal, setCreatedSongInModal] = useState<Song | null>(null);
 
   // YouTube de canción existente (catálogo o edición)
-  const [youtubeUrl, setYoutubeUrl] = useState('');
+  const [youtubeUrl, setYoutubeUrl] = useState(catalogSong?.youtube_url ?? '');
 
   // Campos editables de título/artista en modo edición
-  const [editTitle, setEditTitle] = useState('');
-  const [editArtist, setEditArtist] = useState('');
-  const [editCategory, setEditCategory] = useState<SongCategory | null>(null);
+  const [editTitle, setEditTitle] = useState(catalogSong?.title ?? '');
+  const [editArtist, setEditArtist] = useState(catalogSong?.artist ?? '');
+  const [editCategory, setEditCategory] = useState<SongCategory | null>(catalogSong?.category ?? null);
 
   // Tono
   const [selectedKey, setSelectedKey] = useState<MusicalKey | null>(null);
@@ -58,6 +199,7 @@ export default function AddSongModal({
   const [preferencesReload, setPreferencesReload] = useState(0);
 
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [showYoutubeSearch, setShowYoutubeSearch] = useState(false);
 
   // Inicializar si estamos editando
@@ -80,13 +222,13 @@ export default function AddSongModal({
   // Cargar catálogo una vez; el filtrado es local para tolerar acentos
   // ponytail: trae todo el catálogo (cientos de canciones); paginar si crece a miles
   useEffect(() => {
-    if (editingSong) return;
+    if (editingSong || isCatalog) return;
     supabase
       .from('songs')
       .select('*')
       .order('title')
       .then(({ data }) => setCatalog(data ?? []));
-  }, [editingSong]);
+  }, [editingSong, isCatalog]);
 
   const catalogResults = useMemo(() => {
     if (!catalog || !searchQuery.trim() || searchQuery.length < 2) return [];
@@ -190,6 +332,34 @@ export default function AddSongModal({
     return data;
   }
 
+  // Alta o edición en el catálogo (sin listado de servicio).
+  async function handleCatalogSave(): Promise<boolean> {
+    setSaving(true);
+    let song: Song | null = null;
+    if (mode === 'catalog-new') {
+      song = await saveNewSong();
+    } else if (catalogSong) {
+      const { data, error } = await supabase
+        .from('songs')
+        .update({
+          title: editTitle.trim(),
+          artist: editArtist.trim() || null,
+          youtube_url: youtubeUrl.trim() || null,
+          category: editCategory,
+        })
+        .eq('id', catalogSong.id)
+        .select()
+        .single();
+      if (!error && data) song = data;
+    }
+    setSaving(false);
+    if (!song) return false;
+    onSongSaved?.(song);
+    onClose();
+    return true;
+  }
+
+  // Devuelve true si guardó; cualquier salida temprana es un guardado fallido.
   async function handleSave() {
     setSaving(true);
     let song = selectedSong ?? createdSongInModal;
@@ -292,6 +462,13 @@ export default function AddSongModal({
       onClose();
     }
     setSaving(false);
+    return true;
+  }
+
+  async function submit() {
+    setSaveError(null);
+    const saved = isCatalog ? await handleCatalogSave() : await handleSave();
+    if (!saved) setSaveError(SAVE_ERROR);
   }
 
   const ytId = youtubeUrl
@@ -299,100 +476,168 @@ export default function AddSongModal({
     : selectedSong?.youtube_url
       ? extractYoutubeId(selectedSong.youtube_url)
       : null;
-  const canSave = !!(
-    selectedSong ||
-    (showNewForm && newTitle.trim() && newCategory)
-  );
+  // En catalog-edit se exigen título y categoría; en el resto, una canción elegida o una nueva completa.
+  const canSave =
+    mode === 'catalog-edit'
+      ? !!editTitle.trim() && !!editCategory
+      : !!(selectedSong || (showNewForm && newTitle.trim() && newCategory));
   const preferencesBlocked = preferencesLoading || !!preferencesError;
   const editBlocked = !!editingSong && !editCategory;
 
   // Título para la búsqueda de YouTube
-  const youtubeSearchQuery = selectedSong?.title ?? newTitle;
+  const youtubeSearchQuery = selectedSong?.title ?? (mode === 'catalog-edit' ? editTitle : newTitle);
+  const openYoutubeSearch = () => setShowYoutubeSearch(true);
+
+  const sheetTitle =
+    mode === 'catalog-new'
+      ? 'Nueva canción'
+      : mode === 'catalog-edit' || editingSong
+        ? 'Editar canción'
+        : 'Agregar canción';
+  const saveLabel = isCatalog
+    ? mode === 'catalog-new'
+      ? 'Guardar canción'
+      : 'Guardar cambios'
+    : editingSong
+      ? 'Guardar cambios'
+      : 'Agregar a mi lista';
+
+  const footer = (
+    <div className='flex flex-col gap-2'>
+      {saveError && (
+        <p role='alert' className='text-sm text-danger'>
+          {saveError}
+        </p>
+      )}
+      <Button
+        variant='primary'
+        size='lg'
+        onClick={submit}
+        loading={saving}
+        disabled={!canSave || saving || preferencesBlocked || editBlocked}
+        className='w-full'>
+        {preferencesLoading
+          ? 'Cargando preferencias...'
+          : saving
+            ? 'Guardando…'
+            : saveLabel}
+      </Button>
+      {editingSong && onRemove && (
+        <button
+          type='button'
+          onClick={onRemove}
+          disabled={saving}
+          className='min-h-11 w-full rounded-xl text-base font-semibold text-danger transition-colors hover:bg-surface-2 disabled:opacity-50'>
+          Quitar de la lista
+        </button>
+      )}
+      {mode === 'catalog-edit' && onDelete && (
+        <button
+          type='button'
+          onClick={onDelete}
+          disabled={saving}
+          className='min-h-11 w-full rounded-xl text-base font-semibold text-danger transition-colors hover:bg-surface-2 disabled:opacity-50'>
+          Eliminar del catálogo
+        </button>
+      )}
+    </div>
+  );
 
   return (
     <>
-      <div
-        className='fixed inset-0 z-50 flex flex-col justify-end'
-        style={{ background: 'rgba(0,0,0,0.5)' }}
-        onClick={(e) => {
-          if (e.target === e.currentTarget) onClose();
-        }}>
-        <div className='bg-white rounded-t-3xl max-h-[92vh] overflow-y-auto slide-up'>
-          {/* Handle + header */}
-          <div className='sticky top-0 bg-white pt-4 px-5 pb-3 border-b border-gray-50 z-10'>
-            <div className='w-10 h-1 bg-gray-200 rounded-full mx-auto mb-4' />
-            <div className='flex items-center justify-between'>
-              <h2 className='text-lg font-semibold'>
-                {editingSong ? 'Editar canción' : 'Agregar canción'}
-              </h2>
-              <button
-                onClick={onClose}
-                className='w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center'>
-                <X size={16} className='text-gray-500' />
-              </button>
-            </div>
-          </div>
-
-          <div className='px-5 py-4 space-y-5'>
+      <Sheet open title={sheetTitle} onClose={onClose} footer={footer}>
+        {/* ── MODOS CATÁLOGO: solo datos de la canción ── */}
+        {mode === 'catalog-new' ? (
+          <SongFields
+            title={newTitle}
+            onTitle={setNewTitle}
+            artist={newArtist}
+            onArtist={setNewArtist}
+            category={newCategory}
+            onCategory={setNewCategory}
+            youtube={newYoutube}
+            onYoutube={setNewYoutube}
+            onSearchYoutube={openYoutubeSearch}
+            warnMissingCategory={false}
+          />
+        ) : mode === 'catalog-edit' ? (
+          <SongFields
+            title={editTitle}
+            onTitle={setEditTitle}
+            artist={editArtist}
+            onArtist={setEditArtist}
+            category={editCategory}
+            onCategory={setEditCategory}
+            youtube={youtubeUrl}
+            onYoutube={setYoutubeUrl}
+            onSearchYoutube={openYoutubeSearch}
+            warnMissingCategory
+          />
+        ) : (
+          <div className='flex flex-col gap-5'>
             {/* ── BUSCAR EN CATÁLOGO ── */}
             {!editingSong && !showNewForm && (
               <div>
-                <label className='text-xs font-medium text-gray-500 uppercase tracking-wide mb-2 block'>
-                  Buscar en el catálogo
+                <label htmlFor={searchId} className={LABEL}>
+                  Buscá en el catálogo
                 </label>
                 <div className='relative'>
                   <Search
-                    size={16}
-                    className='absolute left-3 top-1/2 -translate-y-1/2 text-gray-400'
+                    size={18}
+                    aria-hidden='true'
+                    className='pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-muted'
                   />
                   <input
-                    type='text'
+                    id={searchId}
+                    type='search'
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder='Buscar canción...'
-                    className='w-full pl-9 pr-4 py-3 rounded-xl border border-gray-200 text-base focus:outline-none input-ring'
+                    placeholder='Título de la canción'
+                    autoComplete='off'
+                    className={`${FIELD} pl-10 text-base`}
                   />
                   {searching && (
-                    <div className='absolute right-3 top-1/2 -translate-y-1/2'>
-                      <div
-                        className='w-4 h-4 border-2 rounded-full animate-spin'
-                        style={{
-                          borderColor: 'var(--purple-100)',
-                          borderTopColor: 'var(--purple-600)',
-                        }}
-                      />
-                    </div>
+                    <span
+                      aria-hidden='true'
+                      className='absolute top-1/2 right-3.5 size-4 -translate-y-1/2 animate-spin rounded-full border-2 border-border-strong border-t-brand motion-reduce:animate-none'
+                    />
                   )}
                 </div>
                 {catalogResults.length > 0 && (
-                  <div className='mt-2 border border-gray-100 rounded-xl overflow-hidden'>
+                  <ul className='mt-2 overflow-hidden rounded-xl border border-border'>
                     {catalogResults.map((song) => (
-                      <button
-                        key={song.id}
-                        onClick={() => selectFromCatalog(song)}
-                        className='w-full text-left px-4 py-3 hover:bg-gray-50 border-b border-gray-50 last:border-0 flex items-center gap-3'>
-                        <div>
-                          <p className='font-medium text-sm text-gray-900'>
-                            {song.title}
-                          </p>
-                          {song.artist && (
-                            <p className='text-xs text-gray-400'>
-                              {song.artist}
-                            </p>
+                      <li key={song.id} className='border-t border-border first:border-t-0'>
+                        <button
+                          type='button'
+                          onClick={() => selectFromCatalog(song)}
+                          className='flex min-h-12 w-full items-center gap-3 px-3.5 py-2 text-left transition-colors hover:bg-surface-2'>
+                          <span className='flex min-w-0 flex-1 flex-col'>
+                            <span className='truncate text-[15px] font-medium text-text'>{song.title}</span>
+                            {song.artist && (
+                              <span className='truncate text-[13px] text-muted'>{song.artist}</span>
+                            )}
+                          </span>
+                          {song.youtube_url && (
+                            <>
+                              <Video size={18} aria-hidden='true' className='shrink-0 text-muted' />
+                              <span className='sr-only'>, con video</span>
+                            </>
                           )}
-                        </div>
-                        {song.youtube_url && (
-                          <Video
-                            size={14}
-                            className='text-red-400 ml-auto shrink-0'
-                          />
-                        )}
-                      </button>
+                        </button>
+                      </li>
                     ))}
-                  </div>
+                  </ul>
+                )}
+                {catalog && searchQuery.trim().length >= 2 && catalogResults.length === 0 && (
+                  <p className='mt-2 text-[13px] text-muted'>
+                    No está en el catálogo. Creala con «Crear canción nueva».
+                  </p>
                 )}
                 {!showNewForm && (
-                  <button
+                  <Button
+                    variant='ghost'
+                    icon={Plus}
+                    className='mt-2 w-full'
                     onClick={() => {
                       setShowNewForm(true);
                       setCreatedSongInModal(null);
@@ -402,316 +647,162 @@ export default function AddSongModal({
                       setNotes('');
                       setPreferencesError(null);
                       setSearchQuery('');
-                    }}
-                    className='mt-2 text-sm font-medium w-full text-center py-2'
-                    style={{ color: 'var(--purple-600)' }}>
-                    + Crear canción nueva
-                  </button>
+                    }}>
+                    Crear canción nueva
+                  </Button>
                 )}
               </div>
             )}
 
             {/* ── CANCIÓN SELECCIONADA ── */}
             {selectedSong && (
-              <div className='space-y-3'>
-                <div
-                  className='flex items-center gap-3 p-3 rounded-xl'
-                  style={{ background: 'var(--purple-50)' }}>
-                  {ytId && (
-                    <Image
-                      src={getYoutubeThumbnail(ytId)}
-                      alt={selectedSong.title}
-                      width={56}
-                      height={40}
-                      className='rounded-lg object-cover shrink-0'
-                      style={{ width: 56, height: 40 }}
-                    />
-                  )}
-                  <div className='flex-1 min-w-0'>
-                    {editingSong ? (
-                      <div className='space-y-1'>
-                        <input
-                          type='text'
-                          value={editTitle}
-                          onChange={(e) => setEditTitle(e.target.value)}
-                          placeholder='Título de la canción'
-                          className='w-full px-2 py-1 rounded-lg border border-gray-200 text-base font-semibold focus:outline-none input-ring'
-                          style={{ color: 'var(--purple-800)' }}
+              <div className='flex flex-col gap-4'>
+                {editingSong ? (
+                  <SongFields
+                    title={editTitle}
+                    onTitle={setEditTitle}
+                    artist={editArtist}
+                    onArtist={setEditArtist}
+                    category={editCategory}
+                    onCategory={setEditCategory}
+                    youtube={youtubeUrl}
+                    onYoutube={setYoutubeUrl}
+                    onSearchYoutube={openYoutubeSearch}
+                    warnMissingCategory
+                  />
+                ) : (
+                  <>
+                    <div className='flex items-center gap-3 rounded-xl border border-tint-border bg-tint p-2 pl-3'>
+                      {ytId && (
+                        <Image
+                          src={getYoutubeThumbnail(ytId)}
+                          alt=''
+                          width={56}
+                          height={40}
+                          className='shrink-0 rounded-lg object-cover'
+                          style={{ width: 56, height: 40 }}
                         />
-                        <input
-                          type='text'
-                          value={editArtist}
-                          onChange={(e) => setEditArtist(e.target.value)}
-                          placeholder='Artista (opcional)'
-                          className='w-full px-2 py-1 rounded-lg border border-gray-200 text-base focus:outline-none input-ring'
-                          style={{ color: 'var(--purple-600)' }}
-                        />
-                      </div>
-                    ) : (
-                      <>
-                        <p
-                          className='font-semibold text-sm'
-                          style={{ color: 'var(--purple-800)' }}>
-                          {selectedSong.title}
-                        </p>
+                      )}
+                      <div className='flex min-w-0 flex-1 flex-col'>
+                        <p className='truncate text-[15px] font-semibold text-text'>{selectedSong.title}</p>
                         {selectedSong.artist && (
-                          <p
-                            className='text-xs'
-                            style={{ color: 'var(--purple-600)' }}>
-                            {selectedSong.artist}
-                          </p>
+                          <p className='truncate text-[13px] text-accent-soft'>{selectedSong.artist}</p>
                         )}
-                      </>
-                    )}
-                  </div>
-                  {!editingSong && (
-                    <button
-                      onClick={() => {
-                        setSelectedSong(null);
-                        setYoutubeUrl('');
-                      }}
-                      className='shrink-0'>
-                      <X size={16} style={{ color: 'var(--purple-600)' }} />
-                    </button>
-                  )}
-                </div>
-
-                {/* Categoría (obligatoria en edición) */}
-                {editingSong && (
-                  <div>
-                    <label className='text-xs font-medium text-gray-500 uppercase tracking-wide mb-1.5 block'>
-                      Categoría *
-                    </label>
-                    <CategoryPicker
-                      value={editCategory}
-                      onChange={setEditCategory}
-                    />
-                    {editBlocked && (
-                      <p
-                        className='text-xs mt-1.5'
-                        style={{ color: 'var(--warning)' }}>
-                        Esta canción no tiene categoría. No se guardarán los
-                        cambios hasta que definas la categoría.
-                      </p>
-                    )}
-                  </div>
-                )}
-
-                {/* Campo YouTube para canción del catálogo */}
-                <div>
-                  <label className='text-xs font-medium text-gray-500 uppercase tracking-wide mb-1.5 block'>
-                    Link YouTube (referencia)
-                  </label>
-                  <div className='flex gap-2'>
-                    <input
-                      type='url'
-                      value={youtubeUrl}
-                      onChange={(e) => setYoutubeUrl(e.target.value)}
-                      placeholder='https://youtube.com/watch?v=...'
-                      className='flex-1 px-4 py-2.5 rounded-xl border border-gray-200 text-base focus:outline-none input-ring'
-                    />
-                    <button
-                      type='button'
-                      onClick={() => setShowYoutubeSearch(true)}
-                      className='flex items-center gap-1.5 px-3 py-2.5 rounded-xl text-white text-xs font-medium shrink-0'
-                      style={{ background: '#FF0000' }}
-                      title='Buscar en YouTube'>
-                      <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.5 12 3.5 12 3.5s-7.5 0-9.4.6A3 3 0 0 0 .5 6.2 31 31 0 0 0 0 12a31 31 0 0 0 .5 5.8 3 3 0 0 0 2.1 2.1c1.9.6 9.4.6 9.4.6s7.5 0 9.4-.6a3 3 0 0 0 2.1-2.1A31 31 0 0 0 24 12a31 31 0 0 0-.5-5.8zM9.75 15.5v-7l6.5 3.5-6.5 3.5z"/></svg>
-                    </button>
-                  </div>
-                  {youtubeUrl && extractYoutubeId(youtubeUrl) && (
-                    <div className='mt-2 flex items-center gap-2'>
-                      <Image
-                        src={getYoutubeThumbnail(extractYoutubeId(youtubeUrl)!)}
-                        alt='preview'
-                        width={80}
-                        height={56}
-                        className='rounded-lg object-cover'
-                        style={{ width: 80, height: 56 }}
+                      </div>
+                      <IconButton
+                        label='Elegir otra canción'
+                        icon={X}
+                        onClick={() => {
+                          setSelectedSong(null);
+                          setYoutubeUrl('');
+                        }}
                       />
-                      <p className='text-xs text-gray-500'>Vista previa ✓</p>
                     </div>
-                  )}
-                </div>
+                    <YoutubeField value={youtubeUrl} onChange={setYoutubeUrl} onSearch={openYoutubeSearch} />
+                  </>
+                )}
               </div>
             )}
 
-            {/* ── FORM NUEVA CANCIÓN ── */}
+            {/* ── FORM NUEVA CANCIÓN (desde un servicio) ── */}
             {showNewForm && !selectedSong && (
-              <div className='space-y-3 p-4 bg-gray-50 rounded-2xl'>
-                <p className='text-sm font-medium text-gray-700'>
-                  Nueva canción
-                </p>
-                <div>
-                  <label className='text-xs font-medium text-gray-500 uppercase tracking-wide mb-1.5 block'>
-                    Título *
-                  </label>
-                  <input
-                    type='text'
-                    value={newTitle}
-                    onChange={(e) => setNewTitle(e.target.value)}
-                    placeholder='Nombre de la canción'
-                    className='w-full px-4 py-2.5 rounded-xl border border-gray-200 text-base focus:outline-none input-ring'
-                  />
+              <div className='flex flex-col gap-3 rounded-[18px] border border-border bg-surface-2 p-4'>
+                <div className='flex items-center justify-between gap-3'>
+                  <p className='font-display text-base font-semibold text-text'>Nueva canción</p>
+                  <Button
+                    variant='ghost'
+                    onClick={() => {
+                      setShowNewForm(false);
+                      setCreatedSongInModal(null);
+                    }}>
+                    Cancelar
+                  </Button>
                 </div>
-                <div>
-                  <label className='text-xs font-medium text-gray-500 uppercase tracking-wide mb-1.5 block'>
-                    Artista
-                  </label>
-                  <input
-                    type='text'
-                    value={newArtist}
-                    onChange={(e) => setNewArtist(e.target.value)}
-                    placeholder='Ej: Elevation Worship'
-                    className='w-full px-4 py-2.5 rounded-xl border border-gray-200 text-base focus:outline-none input-ring'
-                  />
-                </div>
-                <div>
-                  <label className='text-xs font-medium text-gray-500 uppercase tracking-wide mb-1.5 block'>
-                    Categoría *
-                  </label>
-                  <CategoryPicker
-                    value={newCategory}
-                    onChange={setNewCategory}
-                  />
-                </div>
-                <div>
-                  <label className='text-xs font-medium text-gray-500 uppercase tracking-wide mb-1.5 block'>
-                    Link YouTube
-                  </label>
-                  <div className='flex gap-2'>
-                    <input
-                      type='url'
-                      value={newYoutube}
-                      onChange={(e) => setNewYoutube(e.target.value)}
-                      placeholder='https://youtube.com/watch?v=...'
-                      className='flex-1 px-4 py-2.5 rounded-xl border border-gray-200 text-base focus:outline-none input-ring'
-                    />
-                    <button
-                      type='button'
-                      onClick={() => setShowYoutubeSearch(true)}
-                      className='flex items-center gap-1.5 px-3 py-2.5 rounded-xl text-white text-xs font-medium shrink-0'
-                      style={{ background: '#FF0000' }}
-                      title='Buscar en YouTube'>
-                      <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.5 12 3.5 12 3.5s-7.5 0-9.4.6A3 3 0 0 0 .5 6.2 31 31 0 0 0 0 12a31 31 0 0 0 .5 5.8 3 3 0 0 0 2.1 2.1c1.9.6 9.4.6 9.4.6s7.5 0 9.4-.6a3 3 0 0 0 2.1-2.1A31 31 0 0 0 24 12a31 31 0 0 0-.5-5.8zM9.75 15.5v-7l6.5 3.5-6.5 3.5z"/></svg>
-                    </button>
-                  </div>
-                  {newYoutube && extractYoutubeId(newYoutube) && (
-                    <div className='mt-2 flex items-center gap-2'>
-                      <Image
-                        src={getYoutubeThumbnail(extractYoutubeId(newYoutube)!)}
-                        alt='preview'
-                        width={80}
-                        height={56}
-                        className='rounded-lg object-cover'
-                        style={{ width: 80, height: 56 }}
-                      />
-                      <p className='text-xs text-gray-500'>
-                        Vista previa detectada ✓
-                      </p>
-                    </div>
-                  )}
-                </div>
-                <button
-                  onClick={() => {
-                    setShowNewForm(false);
-                    setCreatedSongInModal(null);
-                  }}
-                  className='text-xs text-gray-400 underline'>
-                  Cancelar
-                </button>
+                <SongFields
+                  title={newTitle}
+                  onTitle={setNewTitle}
+                  artist={newArtist}
+                  onArtist={setNewArtist}
+                  category={newCategory}
+                  onCategory={setNewCategory}
+                  youtube={newYoutube}
+                  onYoutube={setNewYoutube}
+                  onSearchYoutube={openYoutubeSearch}
+                  warnMissingCategory={false}
+                />
               </div>
             )}
 
             {/* ── TONO ── */}
             {(selectedSong || (showNewForm && newTitle)) && (
-              <div className='space-y-3'>
+              <div className='flex flex-col gap-5'>
                 {keyHistory && (
-                  <div className='flex items-start gap-2 p-3 bg-blue-50 rounded-xl'>
-                    <Info size={14} className='text-blue-500 shrink-0 mt-0.5' />
-                    <p className='text-xs text-blue-700'>
+                  <div className='flex items-start gap-2.5 rounded-xl border border-tint-border bg-tint p-3'>
+                    <Info size={18} aria-hidden='true' className='mt-px shrink-0 text-accent-text' />
+                    <p className='text-sm text-accent-soft'>
                       La última vez usaste{' '}
-                      <strong>{keyHistory.key ?? 'sin tono'}</strong>
+                      <strong className='font-display font-semibold text-text'>
+                        {keyHistory.key ?? 'sin tono'}
+                      </strong>
                       {keyHistory.starts_in
                         ? ` (comienza en ${keyHistory.starts_in})`
-                        : ''}{' '}
-                      para esta canción.
+                        : ''}
+                      . Ya lo dejamos elegido.
                     </p>
                   </div>
                 )}
                 {preferencesError && (
-                  <div role='alert' className='p-3 bg-red-50 rounded-xl text-sm text-red-700'>
+                  <div
+                    role='alert'
+                    className='flex items-center justify-between gap-3 rounded-xl border border-border bg-surface-2 p-3 text-sm text-danger'>
                     <p>No pudimos cargar tus preferencias.</p>
-                    <button
-                      type='button'
-                      onClick={() => setPreferencesReload((value) => value + 1)}
-                      className='mt-2 font-semibold underline'>
+                    <Button
+                      variant='ghost'
+                      icon={RotateCw}
+                      onClick={() => setPreferencesReload((value) => value + 1)}>
                       Reintentar
-                    </button>
+                    </Button>
                   </div>
                 )}
-                <KeySelector
-                  label='Tono (opcional)'
+                <KeyPicker
+                  label='Tono'
                   value={selectedKey}
                   onChange={setSelectedKey}
                   disabled={preferencesBlocked}
                 />
-                <KeySelector
-                  label='Comienza en (opcional)'
+                <KeyPicker
+                  label='Comienza en'
                   value={startsIn}
                   onChange={setStartsIn}
-                  hint='Si la intro comienza en un tono diferente'
+                  hint='Si la intro empieza en otro tono.'
                   disabled={preferencesBlocked}
                 />
                 <div>
-                  <label className='text-xs font-medium text-gray-500 uppercase tracking-wide mb-2 block'>
-                    Notas adicionales
+                  <label htmlFor={notesId} className={LABEL}>
+                    Notas <span className='font-normal text-muted'>(opcional)</span>
                   </label>
                   <input
+                    id={notesId}
                     type='text'
                     value={notes}
                     onChange={(e) => setNotes(e.target.value)}
                     disabled={preferencesBlocked}
-                    placeholder='Ej: tempo lento, a cappella al inicio...'
-                    className='w-full px-4 py-3 rounded-xl border border-gray-200 text-base focus:outline-none input-ring'
+                    placeholder='Ej: tempo lento, a cappella al inicio…'
+                    className={`${FIELD} text-base`}
                   />
                 </div>
               </div>
             )}
-
-            {/* ── GUARDAR ── */}
-            <button
-              onClick={handleSave}
-              disabled={!canSave || saving || preferencesBlocked || editBlocked}
-              className='w-full py-4 rounded-2xl text-white font-semibold text-base transition-opacity disabled:opacity-40 mb-4'
-              style={{ background: 'var(--purple-600)' }}>
-              {preferencesLoading
-                ? 'Cargando preferencias...'
-                : saving
-                  ? 'Guardando...'
-                  : editingSong
-                    ? 'Guardar cambios'
-                    : 'Agregar a la lista'}
-            </button>
-            {editingSong && onRemove && (
-              <button
-                type='button'
-                onClick={onRemove}
-                disabled={saving}
-                className='w-full min-h-11 rounded-2xl text-base font-semibold text-danger disabled:opacity-40 mb-4'>
-                Quitar de la lista
-              </button>
-            )}
           </div>
-        </div>
-      </div>
+        )}
+      </Sheet>
 
       {/* ── MODAL BÚSQUEDA YOUTUBE ── */}
       {showYoutubeSearch && (
         <YouTubeSearchModal
           initialQuery={youtubeSearchQuery}
           onSelect={(url) => {
-            if (selectedSong) setYoutubeUrl(url);
+            if (selectedSong || mode === 'catalog-edit') setYoutubeUrl(url);
             else setNewYoutube(url);
           }}
           onClose={() => setShowYoutubeSearch(false)}

@@ -45,7 +45,7 @@ test('ignores an obsolete song preference response', () => {
 });
 
 test('blocks preference edits and saving until preference loading settles', () => {
-  const keySelector = readFileSync('src/components/KeySelector.tsx', 'utf8');
+  const keyPicker = readFileSync('src/components/songs/KeyPicker.tsx', 'utf8');
 
   assert.match(modal, /const \[preferencesLoading, setPreferencesLoading\] = useState\(false\)/);
   assert.match(modal, /function selectFromCatalog\(song: Song\) \{[\s\S]*?setPreferencesLoading\(true\);[\s\S]*?setSelectedSong\(song\);/);
@@ -53,8 +53,8 @@ test('blocks preference edits and saving until preference loading settles', () =
   assert.equal((modal.match(/disabled=\{preferencesBlocked\}/g) ?? []).length, 3);
   assert.match(modal, /disabled=\{!canSave \|\| saving \|\| preferencesBlocked \|\| editBlocked\}/);
   assert.match(modal, /preferencesLoading\s*\? 'Cargando preferencias\.\.\.'/);
-  assert.match(keySelector, /disabled\?: boolean/);
-  assert.match(keySelector, /<select[\s\S]*disabled=\{disabled\}/);
+  assert.match(keyPicker, /disabled\?: boolean/);
+  assert.match(keyPicker, /<fieldset[\s\S]*disabled=\{disabled\}/);
 });
 
 test('keeps preferences blocked and offers retry when history loading fails', () => {
