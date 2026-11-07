@@ -1,372 +1,237 @@
 'use client';
-import { useEffect, useRef, useState, useCallback } from 'react';
-import { useRouter } from 'next/navigation';
+import { useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
+import { ChevronLeft, ChevronRight, RotateCw } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useActiveProfile } from '@/hooks/useActiveProfile';
-import { usePushSubscription } from '@/hooks/usePushSubscription';
-import {
-  Service,
-  ServiceType,
-  ServiceMember,
-  ServiceSong,
-  SERVICE_LABELS,
-} from '@/types';
-import {
-  getDateRange,
-  hasServices,
-  isSameDay,
-  formatMonth,
-  formatDayName,
-  formatDate,
-  getMondayOfWeek,
-  addDays,
-  toLocalDateKey,
-} from '@/lib/utils';
-import Avatar from '@/components/ui/Avatar';
+import type { MemberRole, Service, ServiceMember } from '@/types';
+import { addDays, formatDate, formatMonth, getWeekDays, toLocalDateKey } from '@/lib/utils';
+import { isDirectorRole, pickNextService } from '@/lib/serviceStatus';
 import AppShell from '@/components/AppShell';
-import { CalendarDays, ChevronRight, Music2, Users } from 'lucide-react';
-import { useLoading } from '@/context/LoadingContext';
+import BrandLockup from '@/components/brand/BrandLockup';
+import Avatar from '@/components/ui/Avatar';
+import Button from '@/components/ui/Button';
+import IconButton from '@/components/ui/IconButton';
+import PageHeader from '@/components/ui/PageHeader';
+import Skeleton from '@/components/ui/Skeleton';
+import EmptyState from '@/components/ui/EmptyState';
+import NextServiceCard from '@/components/home/NextServiceCard';
+import WeekStrip from '@/components/home/WeekStrip';
+import WeekBoard from '@/components/home/WeekBoard';
+import ServiceCard, { type ServiceCardData } from '@/components/home/ServiceCard';
 
-interface ServiceWithStatus {
-  service: Service;
-  members: ServiceMember[];
-  songs: ServiceSong[];
+type WeekRow = Service & {
+  service_members: ServiceMember[] | null;
+  service_songs: { id: string }[] | null;
+};
+
+type WeekState = { from: string; services: ServiceCardData[] | null };
+type NextState =
+  | { next: { service: Service; role: MemberRole } | null; mySongCount: number }
+  | 'error';
+
+function startOfToday(): Date {
+  const now = new Date();
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate());
 }
 
 export default function HomePage() {
-  const router = useRouter();
   const { profile, loading: profileLoading } = useActiveProfile();
-  const { withLoader, showLoader } = useLoading();
 
-  // Registrar suscripción push cuando el perfil está cargado
-  usePushSubscription(profile?.id);
+  const [today] = useState(startOfToday);
+  const [selected, setSelected] = useState(today);
+  const [week, setWeek] = useState<WeekState | null>(null);
+  const [nextState, setNextState] = useState<NextState | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
-  const now = new Date();
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const dates = getDateRange(today);
+  const days = useMemo(() => getWeekDays(selected), [selected]);
+  const from = toLocalDateKey(days[0]);
+  const to = toLocalDateKey(days[6]);
+  const profileId = profile?.id;
 
-  const [selectedDate, setSelectedDate] = useState<Date>(today);
-  const [visibleMonth, setVisibleMonth] = useState<Date>(today);
-  const [servicesForDay, setServicesForDay] = useState<ServiceWithStatus[]>([]);
-  const [loadingServices, setLoadingServices] = useState(false);
-
-  const stripRef = useRef<HTMLDivElement>(null);
-  const todayRef = useRef<HTMLButtonElement>(null);
-
-  const ensureWeeklyServices = useCallback(async (date: Date) => {
-    const monday = getMondayOfWeek(date);
-    const monday2 = addDays(monday, 7);
-    await supabase.rpc('generate_weekly_services', {
-      week_start: toLocalDateKey(monday),
-    });
-    await supabase.rpc('generate_weekly_services', {
-      week_start: toLocalDateKey(monday2),
-    });
-  }, []);
-
-  const loadServicesForDay = useCallback(
-    async (date: Date) => {
-      await withLoader(async () => {
-        setLoadingServices(true);
-        const dateStr = toLocalDateKey(date);
-
-        const { data: services } = await supabase
-          .from('services')
-          .select('*')
-          .eq('date', dateStr)
-          .order('type');
-
-        if (!services || services.length === 0) {
-          setServicesForDay([]);
-          setLoadingServices(false);
-          return;
-        }
-
-        const serviceIds = services.map((s: Service) => s.id);
-
-        const [membersRes, songsRes] = await Promise.all([
-          supabase
-            .from('service_members')
-            .select('*, profile:profiles(*)')
-            .in('service_id', serviceIds),
-          supabase
-            .from('service_songs')
-            .select('*, song:songs(*), profile:profiles(*)')
-            .in('service_id', serviceIds)
-            .order('order_index'),
-        ]);
-
-        const members: ServiceMember[] = membersRes.data ?? [];
-        const songs: ServiceSong[] = songsRes.data ?? [];
-
-        const result: ServiceWithStatus[] = services.map(
-          (service: Service) => ({
-            service,
-            members: members.filter((m) => m.service_id === service.id),
-            songs: songs.filter((s) => s.service_id === service.id),
-          }),
-        );
-
-        setServicesForDay(result);
-        setLoadingServices(false);
+  // Una consulta por semana visible, con equipo y canciones embebidos.
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      await supabase.rpc('generate_weekly_services', { week_start: from });
+      const { data, error } = await supabase
+        .from('services')
+        .select('*, service_members(*, profile:profiles(*)), service_songs(id)')
+        .gte('date', from)
+        .lte('date', to)
+        .order('date')
+        .order('type');
+      if (cancelled) return;
+      setWeek({
+        from,
+        services: error
+          ? null
+          : (data as WeekRow[]).map(({ service_members, service_songs, ...service }) => ({
+              service,
+              members: service_members ?? [],
+              songCount: service_songs?.length ?? 0,
+            })),
       });
-    },
-    [withLoader],
-  );
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [from, to, attempt]);
 
+  // Próximo servicio del perfil: sus asignaciones desde hoy y, si dirige, cuántas canciones cargó.
   useEffect(() => {
-    ensureWeeklyServices(today);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    if (!profileId) return;
+    let cancelled = false;
+    (async () => {
+      const todayKey = toLocalDateKey(today);
+      const { data, error } = await supabase
+        .from('service_members')
+        .select('*, service:services!inner(*)')
+        .eq('profile_id', profileId)
+        .gte('service.date', todayKey);
+      if (error) {
+        if (!cancelled) setNextState('error');
+        return;
+      }
+      const rows = data as (ServiceMember & { service: Service })[];
+      const next = pickNextService(rows.map((r) => r.service), rows, profileId, todayKey);
+      let mySongCount = 0;
+      if (next && isDirectorRole(next.role)) {
+        const { count } = await supabase
+          .from('service_songs')
+          .select('id', { count: 'exact', head: true })
+          .eq('service_id', next.service.id)
+          .eq('profile_id', profileId);
+        mySongCount = count ?? 0;
+      }
+      if (!cancelled) setNextState({ next, mySongCount });
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [profileId, today, attempt]);
 
-  useEffect(() => {
-    if (hasServices(selectedDate)) {
-      loadServicesForDay(selectedDate);
-      ensureWeeklyServices(selectedDate);
-    } else {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setServicesForDay([]);
-    }
-  }, [selectedDate, loadServicesForDay, ensureWeeklyServices]);
-
-  useEffect(() => {
-    const strip = stripRef.current;
-    const todayButton = todayRef.current;
-    if (profileLoading || !strip || !todayButton) return;
-
-    const scrollTo =
-      todayButton.offsetLeft -
-      strip.clientWidth / 2 +
-      todayButton.offsetWidth / 2;
-    strip.scrollLeft = Math.max(0, scrollTo);
-  }, [profileLoading]);
-
-  function handleStripScroll() {
-    if (!stripRef.current) return;
-    const el = stripRef.current;
-    const itemWidth = 52;
-    const centerIndex = Math.round(
-      (el.scrollLeft + el.clientWidth / 2) / itemWidth,
-    );
-    const centerDate = dates[Math.min(centerIndex, dates.length - 1)];
-    if (centerDate) setVisibleMonth(centerDate);
+  function retry() {
+    setWeek(null);
+    setNextState(null);
+    setAttempt((n) => n + 1);
   }
 
-  function getServiceStatus(
-    sw: ServiceWithStatus,
-  ): 'complete' | 'no_songs' | 'no_director' | 'empty' {
-    const hasDirector = sw.members.some(
-      (m) =>
-        m.role === 'director_alabanzas' || m.role === 'director_adoraciones',
-    );
-    const hasSongs = sw.songs.length > 0;
-    if (!hasDirector) return 'no_director';
-    if (!hasSongs) return 'no_songs';
-    return 'complete';
-  }
-
-  const STATUS_CONFIG = {
-    complete: {
-      label: 'Completo',
-      color: 'var(--accent-secondary)',
-      bg: 'rgba(66, 200, 183, 0.12)',
-    },
-    no_songs: {
-      label: 'Sin canciones',
-      color: 'var(--warning)',
-      bg: 'rgba(231, 182, 93, 0.12)',
-    },
-    no_director: {
-      label: 'Sin director',
-      color: 'var(--danger)',
-      bg: 'rgba(243, 111, 119, 0.12)',
-    },
-    empty: { label: '', color: '', bg: '' },
-  };
-
-  if (profileLoading) {
+  if (profileLoading || !profile) {
     return (
-      <div
-        className='h-full flex items-center justify-center'
-        style={{ background: 'var(--app-bg)' }}>
+      <AppShell>
         <div
-          className='w-6 h-6 border-2 rounded-full animate-spin'
-          style={{
-            borderColor: 'var(--purple-100)',
-            borderTopColor: 'var(--purple-600)',
-          }}
-        />
-      </div>
+          role='status'
+          aria-label='Cargando inicio'
+          className='mx-auto flex max-w-[1200px] flex-col gap-6 px-4 pt-4 pb-8 lg:px-8 lg:pt-8'>
+          <Skeleton className='h-11 w-40' />
+          <Skeleton className='h-8 w-48' />
+          <Skeleton className='h-28 rounded-[20px]' />
+          <Skeleton className='h-20 rounded-[20px]' />
+        </div>
+      </AppShell>
     );
   }
 
-  if (!profile) return null;
-
-  const firstNameShort = profile.name.split(' ')[0];
+  const weekLoading = week?.from !== from;
+  const weekServices = (!weekLoading && week?.services) || [];
+  const weekError = !weekLoading && week?.services === null;
+  const selectedKey = toLocalDateKey(selected);
+  const dayServices = weekServices.filter((s) => s.service.date === selectedKey);
 
   return (
     <AppShell>
-      <div className='home-page flex flex-col h-full'>
-        <header className='home-header'>
-          <div className='home-header__inner'>
-            <div className='flex items-center justify-between'>
-              <div>
-                <h1 className='home-header__title'>Hola, {firstNameShort}</h1>
-                <p className='home-header__month'>{formatMonth(visibleMonth)}</p>
-              </div>
-              <button
-                onClick={() => router.push('/perfil')}
-                className='shrink-0 lg:hidden'
-                title='Mi perfil'>
-                <Avatar profile={profile} size='md' />
-              </button>
-            </div>
-
-            <div
-              ref={stripRef}
-              onScroll={handleStripScroll}
-              className='date-strip no-scrollbar'>
-              {dates.map((date, i) => {
-                const selected = isSameDay(date, selectedDate);
-                const hasEvent = hasServices(date);
-                return (
-                  <button
-                    key={i}
-                    ref={isSameDay(date, today) ? todayRef : undefined}
-                    onClick={() => setSelectedDate(date)}
-                    className={`date-strip__day ${selected ? 'date-strip__day--selected' : ''}`}>
-                    <span className='date-strip__name'>
-                      {formatDayName(date).replace('.', '')}
-                    </span>
-                    <span className='date-strip__number'>{date.getDate()}</span>
-                    {hasEvent && <span className='date-strip__dot' />}
-                  </button>
-                );
-              })}
-            </div>
+      <div className='h-full overflow-y-auto'>
+        <div className='mx-auto flex max-w-[1200px] flex-col gap-6 px-4 pt-3 pb-8 lg:px-8 lg:pt-8'>
+          <div className='flex items-center justify-between lg:hidden'>
+            <BrandLockup size={32} />
+            <Link
+              href='/perfil'
+              aria-label='Ir a tu perfil'
+              className='inline-flex size-11 items-center justify-center rounded-full'>
+              <Avatar profile={profile} size='md' />
+            </Link>
           </div>
-        </header>
 
-        <main className='home-content'>
-          <div className='home-content__inner'>
-            <h2 className='home-content__heading capitalize'>
-              Servicios del {formatDate(selectedDate)}
-            </h2>
-          {!hasServices(selectedDate) ? (
-            <div className='flex flex-col items-center justify-center py-20 text-center'>
-              <div
-                className='w-16 h-16 rounded-2xl flex items-center justify-center mb-4'
-                style={{ background: 'var(--purple-50)' }}>
-                <Music2 size={28} style={{ color: 'var(--purple-200)' }} />
-              </div>
-              <p className='font-medium text-gray-500'>
-                Sin servicios este día
-              </p>
-              <p className='text-sm text-gray-400 mt-1'>
-                Seleccioná un día marcado con •
-              </p>
-            </div>
-          ) : loadingServices ? (
-            <div className='flex justify-center py-12'>
-              <div
-                className='w-5 h-5 border-2 rounded-full animate-spin'
-                style={{
-                  borderColor: 'var(--purple-100)',
-                  borderTopColor: 'var(--purple-600)',
-                }}
-              />
+          <PageHeader title={`Hola, ${profile.name.split(' ')[0]}`} />
+
+          {nextState === null ? (
+            <Skeleton className='h-28 rounded-[20px]' />
+          ) : nextState === 'error' ? (
+            <div className='flex items-center justify-between gap-3 rounded-[20px] border border-border bg-surface p-4'>
+              <p className='text-[15px] text-muted'>No pudimos cargar tu próximo servicio.</p>
+              <Button variant='ghost' icon={RotateCw} onClick={retry}>
+                Reintentar
+              </Button>
             </div>
           ) : (
-            <div className='service-list fade-in'>
-              {servicesForDay.map(({ service, members, songs }) => {
-                const status = getServiceStatus({ service, members, songs });
-                const cfg = STATUS_CONFIG[status];
-                const directors = members.filter(
-                  (m) =>
-                    m.role === 'director_alabanzas' ||
-                    m.role === 'director_adoraciones',
-                );
-                const coro = members.filter((m) => m.role === 'coro');
-                const label = SERVICE_LABELS[service.type as ServiceType];
-
-                return (
-                  <button
-                    key={service.id}
-                    onClick={() => {
-                      showLoader();
-                      router.push(`/service/${service.id}`);
-                    }}
-                    className='service-card active:scale-[0.995]'>
-                    <div className='service-card__identity'>
-                      <Users aria-hidden />
-                      <span className='service-card__title'>{label}</span>
-                    </div>
-
-                    <div className='service-card__meta'>
-                      <div className='service-card__meta-row capitalize'>
-                        <CalendarDays size={20} aria-hidden />
-                        <span>{formatDate(selectedDate)}</span>
-                      </div>
-                      {status !== 'empty' && cfg.label && (
-                        <span
-                          className='service-card__status'
-                          style={{ background: cfg.bg, color: cfg.color }}>
-                          {cfg.label}
-                        </span>
-                      )}
-                    </div>
-
-                    <div className='service-card__team'>
-                      <p className='service-card__team-title'>Equipo</p>
-                      {directors.map((member) => (
-                        <div key={member.id} className='service-card__person'>
-                          <span className='service-card__role'>
-                            {member.role === 'director_alabanzas'
-                              ? 'Alabanzas'
-                              : 'Adoraciones'}
-                          </span>
-                          {member.profile && <Avatar profile={member.profile} size='sm' />}
-                          <span>{member.profile?.name ?? 'Sin asignar'}</span>
-                        </div>
-                      ))}
-                      {directors.length === 0 && (
-                        <p className='text-sm text-gray-400'>Sin directores asignados</p>
-                      )}
-                      <div className='service-card__coro'>
-                        <span className='service-card__role'>Coro</span>
-                        {coro.length > 0 ? (
-                          <div className='flex -space-x-1.5'>
-                            {coro.map((member) =>
-                              member.profile ? (
-                                <Avatar key={member.id} profile={member.profile} size='sm' />
-                              ) : null,
-                            )}
-                          </div>
-                        ) : (
-                          <span className='text-sm text-gray-400'>Sin coro asignado</span>
-                        )}
-                      </div>
-                    </div>
-
-                    <div className='service-card__songs'>
-                      <span className='service-card__songs-icon'>
-                        <Music2 size={21} aria-hidden />
-                      </span>
-                      <span>
-                        <span className='service-card__songs-count'>{songs.length}</span>
-                        <span className='service-card__songs-label block'>
-                          {songs.length === 1 ? 'canción' : 'canciones'}
-                        </span>
-                      </span>
-                      <ChevronRight size={24} className='ml-auto' aria-hidden />
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
+            <NextServiceCard next={nextState.next} mySongCount={nextState.mySongCount} today={today} />
           )}
-          </div>
-        </main>
+
+          <section aria-labelledby='semana-titulo' className='flex flex-col gap-3'>
+            <div className='flex items-center justify-between gap-2'>
+              <h2 id='semana-titulo' className='font-display text-lg font-semibold text-text capitalize'>
+                {formatMonth(selected)}
+              </h2>
+              <div className='flex items-center gap-1'>
+                <Button variant='secondary' onClick={() => setSelected(today)}>
+                  Hoy
+                </Button>
+                <IconButton
+                  label='Semana anterior'
+                  icon={ChevronLeft}
+                  onClick={() => setSelected((d) => addDays(d, -7))}
+                />
+                <IconButton
+                  label='Semana siguiente'
+                  icon={ChevronRight}
+                  onClick={() => setSelected((d) => addDays(d, 7))}
+                />
+              </div>
+            </div>
+
+            {weekError ? (
+              <EmptyState
+                title='No pudimos cargar la semana'
+                description='Revisá la conexión y probá de nuevo.'
+                action={
+                  <Button variant='primary' icon={RotateCw} onClick={retry}>
+                    Reintentar
+                  </Button>
+                }
+              />
+            ) : (
+              <>
+                <div className='flex flex-col gap-4 lg:hidden'>
+                  <WeekStrip days={days} selected={selected} today={today} onSelect={setSelected} />
+                  <h3 className='text-[15px] font-semibold text-muted first-letter:uppercase'>
+                    {formatDate(selected)}
+                  </h3>
+                  {weekLoading ? (
+                    <div role='status' aria-label='Cargando servicios' className='flex flex-col gap-3'>
+                      <Skeleton className='h-32 rounded-[18px]' />
+                      <Skeleton className='h-32 rounded-[18px]' />
+                    </div>
+                  ) : dayServices.length > 0 ? (
+                    <div className='flex flex-col gap-3'>
+                      {dayServices.map((s) => (
+                        <ServiceCard key={s.service.id} {...s} />
+                      ))}
+                    </div>
+                  ) : (
+                    <EmptyState
+                      title='Sin servicios este día'
+                      description='Hay servicios los jueves, sábados y domingos. Elegí un día con punto.'
+                    />
+                  )}
+                </div>
+                <div className='hidden lg:block'>
+                  <WeekBoard days={days} today={today} services={weekServices} loading={weekLoading} />
+                </div>
+              </>
+            )}
+          </section>
+        </div>
       </div>
     </AppShell>
   );
