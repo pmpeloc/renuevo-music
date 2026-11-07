@@ -29,6 +29,11 @@ test('«Sin video» devuelve las canciones sin youtube_url', () => {
   assert.deepEqual(ids(filterCatalog(SONGS, 'sin_video', '')), ['3', '4']);
 });
 
+test('«Sin video» incluye las que tienen un link que no es de YouTube (como la fila)', () => {
+  const broken = song('5', 'Link roto', { youtube_url: 'https://example.com/cancion' });
+  assert.deepEqual(ids(filterCatalog([...SONGS, broken], 'sin_video', '')), ['3', '4', '5']);
+});
+
 test('«Sin usar» devuelve las que nunca se cantaron', () => {
   assert.deepEqual(ids(filterCatalog(SONGS, 'sin_usar', '')), ['3']);
 });
@@ -90,4 +95,18 @@ test('la fila del catálogo es un botón con el link de YouTube como hermano, y 
   const page = readFileSync('src/app/canciones/page.tsx', 'utf8');
   assert.match(page, /lg:hidden/);
   assert.match(page, /className='hidden [^']*\blg:block\b/);
+});
+
+test('la búsqueda de YouTube se abre en un Sheet con tokens, no en un overlay claro', () => {
+  const modal = readFileSync('src/components/YouTubeSearchModal.tsx', 'utf8');
+  assert.match(modal, /import Sheet from '\.\/ui\/Sheet'/);
+  assert.match(modal, /<Sheet/);
+  assert.doesNotMatch(modal, /bg-white\b/);
+  assert.doesNotMatch(modal, /text-gray-/);
+  assert.doesNotMatch(modal, /fixed inset-0/);
+});
+
+test('en mobile la búsqueda de Canciones va a lo ancho y el orden debajo', () => {
+  const page = readFileSync('src/app/canciones/page.tsx', 'utf8');
+  assert.match(page, /className='flex flex-col gap-2 lg:flex-row'/);
 });

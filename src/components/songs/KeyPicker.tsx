@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import type { MusicalKey } from '@/types';
+import { MUSICAL_KEYS, type MusicalKey } from '@/types';
 
 type KeyPickerProps = {
   label: string;
@@ -11,11 +11,10 @@ type KeyPickerProps = {
   disabled?: boolean;
 };
 
-// Tónicas en el orden de MUSICAL_KEYS; el menor es la tónica + «m».
-const ROOTS = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'] as const;
-type Root = (typeof ROOTS)[number];
+// Los 12 mayores de MUSICAL_KEYS son las tónicas; el menor es la tónica + «m».
+const ROOTS = MUSICAL_KEYS.slice(0, 12);
 
-const toKey = (root: Root, minor: boolean) => (minor ? `${root}m` : root) as MusicalKey;
+const toKey = (root: MusicalKey, minor: boolean) => (minor ? `${root}m` : root) as MusicalKey;
 
 const OPTION = 'h-11 rounded-xl border text-[15px] transition-colors';
 const optionState = (pressed: boolean) =>
@@ -27,7 +26,7 @@ export default function KeyPicker({ label, value, onChange, hint, disabled }: Ke
   // Sin tono elegido, recuerda el modo para el próximo toque.
   const [minorDraft, setMinorDraft] = useState(false);
   const minor = value ? value.endsWith('m') : minorDraft;
-  const root = value ? ((minor ? value.slice(0, -1) : value) as Root) : null;
+  const root = value ? ((minor ? value.slice(0, -1) : value) as MusicalKey) : null;
 
   function setMode(nextMinor: boolean) {
     setMinorDraft(nextMinor);

@@ -9,9 +9,13 @@ const read = (file) => readFileSync(file, 'utf8');
 
 test('KeyPicker ofrece los 12 tonos, Mayor/Menor y «Sin especificar» con aria-pressed', () => {
   const picker = read(PICKER);
-  for (const key of MUSICAL_KEYS.slice(0, 12)) {
-    assert.ok(picker.includes(`'${key}'`), `falta el tono ${key}`);
-  }
+  // Las tónicas salen de los 12 mayores de MUSICAL_KEYS, y tónica + «m» da exactamente los 12 menores.
+  assert.match(picker, /const ROOTS = MUSICAL_KEYS\.slice\(0, 12\)/);
+  assert.equal(MUSICAL_KEYS.length, 24);
+  assert.deepEqual(
+    MUSICAL_KEYS.slice(0, 12).map((root) => `${root}m`),
+    MUSICAL_KEYS.slice(12),
+  );
   assert.match(picker, /Mayor/);
   assert.match(picker, /Menor/);
   assert.match(picker, /Sin especificar/);

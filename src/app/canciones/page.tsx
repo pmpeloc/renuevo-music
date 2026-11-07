@@ -41,7 +41,9 @@ const ORDERS: { value: CatalogOrder; label: string }[] = [
 function withStats(songs: Song[], usages: UsageRow[]): CatalogSong[] {
   const bySong = new Map<string, UsageRow[]>();
   for (const usage of usages) {
-    bySong.set(usage.song_id, [...(bySong.get(usage.song_id) ?? []), usage]);
+    const rows = bySong.get(usage.song_id);
+    if (rows) rows.push(usage);
+    else bySong.set(usage.song_id, [usage]);
   }
   return songs.map((song) => {
     const rows = bySong.get(song.id) ?? [];
@@ -155,8 +157,9 @@ export default function CancionesPage() {
           />
 
           <div className='flex flex-col gap-3'>
-            <div className='flex gap-2'>
-              <div className='relative min-w-0 flex-1'>
+            {/* Mobile: búsqueda a lo ancho y el orden debajo; desde lg, en una fila. */}
+            <div className='flex flex-col gap-2 lg:flex-row'>
+              <div className='relative min-w-0 lg:flex-1'>
                 <Search
                   size={18}
                   aria-hidden='true'
@@ -172,20 +175,22 @@ export default function CancionesPage() {
                   className='input-ring h-12 w-full rounded-xl border border-field-border bg-surface pr-3.5 pl-10 text-base text-text placeholder:text-muted'
                 />
               </div>
-              <label className='sr-only' htmlFor='orden-canciones'>
-                Ordenar
-              </label>
-              <select
-                id='orden-canciones'
-                value={order}
-                onChange={(e) => setOrder(e.target.value as CatalogOrder)}
-                className='input-ring h-12 w-36 shrink-0 rounded-xl border border-field-border bg-surface px-3 text-base text-text lg:w-44'>
-                {ORDERS.map((o) => (
-                  <option key={o.value} value={o.value}>
-                    {o.label}
-                  </option>
-                ))}
-              </select>
+              <div className='flex items-center gap-2 lg:shrink-0'>
+                <label className='text-sm font-semibold text-muted' htmlFor='orden-canciones'>
+                  Ordenar
+                </label>
+                <select
+                  id='orden-canciones'
+                  value={order}
+                  onChange={(e) => setOrder(e.target.value as CatalogOrder)}
+                  className='input-ring h-12 w-44 rounded-xl border border-field-border bg-surface px-3 text-base text-text'>
+                  {ORDERS.map((o) => (
+                    <option key={o.value} value={o.value}>
+                      {o.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
             <div
               role='group'

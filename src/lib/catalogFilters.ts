@@ -1,5 +1,5 @@
 import type { Song } from '../types/index.ts';
-import { MONTH_NAMES, matchesSearch } from './utils.ts';
+import { MONTH_NAMES, extractYoutubeId, matchesSearch } from './utils.ts';
 
 // Canción del catálogo con lo que se calcula de los servicios.
 export type CatalogSong = Song & {
@@ -21,7 +21,8 @@ function matchesFilter(song: CatalogSong, filter: CatalogFilter): boolean {
     case 'adoracion':
       return song.category === filter;
     case 'sin_video':
-      return !song.youtube_url;
+      // Igual que la fila: un link que no es de YouTube cuenta como sin video.
+      return !song.youtube_url || !extractYoutubeId(song.youtube_url);
     case 'sin_usar':
       return song.uses === 0;
   }
