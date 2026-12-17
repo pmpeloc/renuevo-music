@@ -128,7 +128,7 @@ test('manifest y metadatos Apple comparten una identidad versionada', () => {
   assert.equal(existsSync('public/manifest.json'), false);
   assert.match(manifestRoute, /id: PWA_INSTALL_ID/);
   assert.match(manifestRoute, /name: 'Renuevo Music'/);
-  assert.match(manifestRoute, /short_name: 'Music'/);
+  assert.match(manifestRoute, /short_name: 'Renuevo Music'/);
   assert.match(manifestRoute, /background_color: '#0D1117'/);
   assert.match(manifestRoute, /maskable-512\.png[^\n]*purpose: 'maskable'/);
   assert.doesNotMatch(manifestRoute, /any maskable/);

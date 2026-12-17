@@ -3,7 +3,7 @@ import { PWA_ASSET_VERSION, PWA_INSTALL_ID } from '@/lib/pwaIdentity';
 const manifest = {
   id: PWA_INSTALL_ID,
   name: 'Renuevo Music',
-  short_name: 'Music',
+  short_name: 'Renuevo Music',
   description: 'Herramienta de coordinación para el equipo de alabanza de Iglesia El Renuevo. Organizá servicios, asigná directores, cargá canciones con tono y referencia de YouTube.',
   start_url: '/',
   display: 'standalone',
