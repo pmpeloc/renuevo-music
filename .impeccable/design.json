@@ -1,0 +1,145 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-17T00:00:00Z",
+  "title": "Design System: Renuevo Music",
+  "extensions": {
+    "colorMeta": {
+      "bg": { "role": "neutral", "displayName": "Grafito" },
+      "surface": { "role": "neutral", "displayName": "Pizarra" },
+      "surface-2": { "role": "neutral", "displayName": "Pizarra Hundida" },
+      "border": { "role": "neutral", "displayName": "Línea" },
+      "border-strong": { "role": "neutral", "displayName": "Línea Fuerte" },
+      "field-border": { "role": "neutral", "displayName": "Línea de Campo" },
+      "text": { "role": "neutral", "displayName": "Tiza" },
+      "muted": { "role": "neutral", "displayName": "Niebla" },
+      "wordmark": { "role": "neutral", "displayName": "Plata de Firma" },
+      "brand": { "role": "primary", "displayName": "Azul Music", "tonalRamp": ["#16224A", "#2A3E78", "#2F5FE0", "#4C7DFF", "#7FA2FF", "#A9C0FF", "#CFDCFF", "#EEF2FF"] },
+      "button": { "role": "primary", "displayName": "Azul Botón" },
+      "accent-text": { "role": "primary", "displayName": "Azul Texto" },
+      "accent-soft": { "role": "primary", "displayName": "Azul Suave" },
+      "tint": { "role": "primary", "displayName": "Tinte Noche" },
+      "tint-border": { "role": "primary", "displayName": "Borde de Tinte" },
+      "warning": { "role": "status", "displayName": "Ámbar" },
+      "danger": { "role": "status", "displayName": "Coral Alerta" }
+    },
+    "typographyMeta": {
+      "headline": { "displayName": "Headline", "purpose": "Título de página (28px en lg)." },
+      "title": { "displayName": "Title", "purpose": "Título de hoja y nombre de servicio." },
+      "body": { "displayName": "Body", "purpose": "Texto base, subtítulos, botones md." },
+      "body-sm": { "displayName": "Body-sm", "purpose": "Chips, etiquetas de campo, nombres en listas." },
+      "caption": { "displayName": "Caption", "purpose": "Datos secundarios." },
+      "label": { "displayName": "Label", "purpose": "Solo encabezados de tabla y de grupo, en mayúsculas." }
+    },
+    "shadows": [
+      { "name": "sheet-mobile", "value": "0 -12px 40px rgba(0,0,0,0.45)", "purpose": "Hoja que sube desde abajo." },
+      { "name": "sheet-desktop", "value": "0 24px 60px rgba(0,0,0,0.5)", "purpose": "Hoja centrada en lg." },
+      { "name": "floating-notice", "value": "0 16px 40px rgba(0,0,0,0.2)", "purpose": "Aviso de actualización de la app." },
+      { "name": "field-focus", "value": "0 0 0 3px rgba(76,125,255,0.24)", "purpose": "Halo de foco de inputs, con borde brand." }
+    ],
+    "motion": [
+      { "name": "sheet-up", "value": "0.28s cubic-bezier(0.32,0.72,0,1)", "purpose": "Entrada de la hoja en móvil, solo motion-safe." },
+      { "name": "sheet-fade", "value": "0.2s ease-out", "purpose": "Overlay y hoja en desktop." },
+      { "name": "fade-in", "value": "0.2s ease-out", "purpose": "Aparición de contenido, 6px hacia arriba." }
+    ],
+    "breakpoints": [
+      { "name": "lg", "value": "1024px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Acción principal de una pantalla u hoja.",
+      "html": "<button class=\"ds-btn-primary\">Guardar</button>",
+      "css": ".ds-btn-primary { height:44px; padding:0 16px; border-radius:12px; font:600 15px Inter,system-ui,sans-serif; background:var(--button,#2F5FE0); color:#fff; border:none; cursor:pointer; transition:filter .15s; } .ds-btn-primary:hover { filter:brightness(1.1); } .ds-btn-primary:focus-visible { outline:2px solid var(--brand,#4C7DFF); outline-offset:2px; }"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Acción alternativa o cancelar.",
+      "html": "<button class=\"ds-btn-secondary\">Cancelar</button>",
+      "css": ".ds-btn-secondary { height:44px; padding:0 16px; border-radius:12px; font:600 15px Inter,system-ui,sans-serif; background:transparent; color:var(--text,#F2F4F7); border:1px solid var(--border-strong,#3A4554); cursor:pointer; transition:background-color .15s; } .ds-btn-secondary:hover { background:var(--surface-2,#11161E); } .ds-btn-secondary:focus-visible { outline:2px solid var(--brand,#4C7DFF); outline-offset:2px; }"
+    },
+    {
+      "name": "Danger Button",
+      "kind": "button",
+      "refersTo": "button-danger",
+      "description": "Confirmación destructiva en ConfirmDialog.",
+      "html": "<button class=\"ds-btn-danger\">Borrar</button>",
+      "css": ".ds-btn-danger { height:44px; padding:0 16px; border-radius:12px; font:600 15px Inter,system-ui,sans-serif; background:var(--danger,#F36F77); color:var(--bg,#0D1117); border:none; cursor:pointer; transition:filter .15s; } .ds-btn-danger:hover { filter:brightness(1.1); } .ds-btn-danger:focus-visible { outline:2px solid var(--brand,#4C7DFF); outline-offset:2px; }"
+    },
+    {
+      "name": "Chip",
+      "kind": "chip",
+      "refersTo": "chip",
+      "description": "Filtro o elección con aria-pressed.",
+      "html": "<button class=\"ds-chip\" aria-pressed=\"false\">Alabanza</button><button class=\"ds-chip\" aria-pressed=\"true\">Adoración</button>",
+      "css": ".ds-chip { height:36px; padding:0 14px; margin-right:8px; border-radius:9999px; border:1px solid var(--field-border,#2C3644); background:transparent; color:var(--text,#F2F4F7); font:500 14px Inter,system-ui,sans-serif; cursor:pointer; transition:background-color .15s; } .ds-chip:hover { background:var(--surface-2,#11161E); } .ds-chip[aria-pressed=true] { border-color:var(--brand,#4C7DFF); background:var(--tint,#16224A); color:var(--accent-soft,#A9C0FF); font-weight:600; } .ds-chip:focus-visible { outline:2px solid var(--brand,#4C7DFF); outline-offset:2px; }"
+    },
+    {
+      "name": "Input",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Campo de texto dentro de una hoja.",
+      "html": "<input class=\"ds-input\" placeholder=\"Nombre de la canción\">",
+      "css": ".ds-input { height:48px; width:100%; padding:0 14px; border-radius:12px; border:1px solid var(--field-border,#2C3644); background:var(--bg,#0D1117); color:var(--text,#F2F4F7); font:400 16px Inter,system-ui,sans-serif; } .ds-input::placeholder { color:var(--muted,#9AA4B2); } .ds-input:focus { outline:none; border-color:var(--brand,#4C7DFF); box-shadow:0 0 0 3px rgba(76,125,255,.24); }"
+    },
+    {
+      "name": "Card",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "Tarjeta de servicio o lista.",
+      "html": "<a class=\"ds-card\" href=\"#\"><strong>Domingo</strong><span>14 de diciembre · Dirigís Alabanza</span></a>",
+      "css": ".ds-card { display:flex; flex-direction:column; gap:4px; padding:16px; border-radius:18px; border:1px solid var(--border,#222B37); background:var(--surface,#151B24); color:var(--text,#F2F4F7); text-decoration:none; font:400 15px Inter,system-ui,sans-serif; transition:border-color .15s; } .ds-card strong { font:600 20px Sora,Inter,sans-serif; } .ds-card span { color:var(--muted,#9AA4B2); } .ds-card:hover { border-color:var(--border-strong,#3A4554); } .ds-card:focus-visible { outline:2px solid var(--brand,#4C7DFF); outline-offset:2px; }"
+    },
+    {
+      "name": "Key Chip",
+      "kind": "custom",
+      "refersTo": "key-chip",
+      "description": "Tono de una canción.",
+      "html": "<span class=\"ds-key\">Sol</span>",
+      "css": ".ds-key { display:inline-flex; align-items:center; justify-content:center; height:28px; min-width:34px; padding:0 6px; border-radius:8px; background:var(--tint,#16224A); color:var(--accent-soft,#A9C0FF); font:600 14px Sora,Inter,sans-serif; }"
+    },
+    {
+      "name": "Sidebar Nav",
+      "kind": "nav",
+      "refersTo": "nav-item-active",
+      "description": "Navegación de escritorio; activo en tinte.",
+      "html": "<nav class=\"ds-nav\"><a href=\"#\" aria-current=\"page\">Inicio</a><a href=\"#\">Canciones</a><a href=\"#\">Métricas</a></nav>",
+      "css": ".ds-nav { display:flex; flex-direction:column; gap:4px; width:216px; padding:16px; background:var(--surface-2,#11161E); } .ds-nav a { display:flex; align-items:center; height:44px; padding:0 14px; border-radius:12px; color:var(--muted,#9AA4B2); font:500 15px Inter,system-ui,sans-serif; text-decoration:none; transition:background-color .15s, color .15s; } .ds-nav a:hover { background:var(--surface,#151B24); color:var(--text,#F2F4F7); } .ds-nav a[aria-current=page] { background:var(--tint,#16224A); color:var(--accent-soft,#A9C0FF); font-weight:600; } .ds-nav a:focus-visible { outline:2px solid var(--brand,#4C7DFF); outline-offset:2px; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "La consola del ensayo",
+    "overview": "Una herramienta de trabajo oscura y tranquila, hecha para el celular en la mano antes del servicio y para la pantalla grande cuando se arma la lista. El fondo Grafito casi negro deja que una sola voz azul (el color de Music, #4C7DFF y su familia) marque lo que es tuyo, lo activo y lo que se toca. La densidad es media: tarjetas con aire, controles de 44 px como mínimo, texto base de 15 px.\n\nPertenece a la familia Renuevo: comparte paleta Grafito, sello asimétrico y lockup «renuevo Music». La profundidad se construye por capas de tono, no por sombras; el azul aparece como tinte de fondo (#16224A) más que como relleno chillón.",
+    "keyCharacteristics": [
+      "Tema oscuro único (`color-scheme: dark`), sin modo claro.",
+      "Un solo acento cromático (azul Music) en cuatro intensidades; ámbar y rojo solo para estado.",
+      "Sora para títulos y números; Inter para todo lo demás.",
+      "Esquinas suaves y generosas; las cosas que se eligen son píldoras.",
+      "Mobile-first con barra inferior; en `lg` se vuelve sidebar de 248 px."
+    ],
+    "rules": [
+      { "name": "The One Voice Rule", "body": "El único acento es el azul Music. No se suman verdes, violetas ni gradientes; ámbar y rojo existen solo como estado.", "section": "colors" },
+      { "name": "The Tint, Not Fill Rule", "body": "Lo seleccionado o propio se marca con fondo `tint` y texto `accent-soft`, no con un bloque azul pleno. El azul pleno queda para el botón primario, el switch y el sello.", "section": "colors" },
+      { "name": "The Sora Names Things Rule", "body": "Sora va en títulos, iniciales y tonos; nunca en párrafos ni en botones.", "section": "typography" },
+      { "name": "The Float-Only Shadow Rule", "body": "Tarjetas, listas y botones no llevan sombra; solo hojas y avisos que flotan.", "section": "elevation" }
+    ],
+    "dos": [
+      "Do usar siempre los tokens de `globals.css` (`bg-surface`, `text-accent-soft`…), nunca hex sueltos en pantallas.",
+      "Do marcar lo elegido o propio con `tint` + `accent-soft`, y el foco con anillo `brand` de 2 px.",
+      "Do mantener 44 px de área táctil mínima y respetar `safe-area-inset-bottom`.",
+      "Do animar solo con `motion-safe` y apagar spinners y pulsos con `motion-reduce`.",
+      "Do usar el sello asimétrico en la app y favicons, y el cuadrado azul a sangre en los íconos del teléfono."
+    ],
+    "donts": [
+      "Don't sumar un segundo acento ni gradientes; ámbar y rojo son solo estado.",
+      "Don't poner sombra en tarjetas, listas o botones.",
+      "Don't usar Sora en párrafos o botones.",
+      "Don't meter el sello asimétrico dentro de los íconos maskable o apple-touch: el launcher le suma su propia forma.",
+      "Don't usar mayúsculas con tracking fuera de encabezados de tabla y de grupo."
+    ]
+  }
+}
