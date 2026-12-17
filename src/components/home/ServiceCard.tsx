@@ -55,7 +55,6 @@ export default function ServiceCard({ service, members, songCount }: ServiceCard
           <Music2 size={18} aria-hidden='true' className='shrink-0' />
           {songCount} {songCount === 1 ? 'canción' : 'canciones'}
         </span>
-        {coro.length > 0 && <span className='whitespace-nowrap'>{coro.length} en coro</span>}
       </div>
 
       <div className='flex min-w-0 items-center gap-2'>

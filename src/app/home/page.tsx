@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { ChevronLeft, ChevronRight, RotateCw } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useActiveProfile } from '@/hooks/useActiveProfile';
+import { usePushSubscription } from '@/hooks/usePushSubscription';
 import type { MemberRole, Service, ServiceMember } from '@/types';
 import { addDays, formatDate, formatMonth, getWeekDays, toLocalDateKey } from '@/lib/utils';
 import { isDirectorRole, pickNextService } from '@/lib/serviceStatus';
@@ -39,6 +40,10 @@ function startOfToday(): Date {
 
 export default function HomePage() {
   const { profile, loading: profileLoading } = useActiveProfile();
+  // Como antes del rediseño: al abrir la app, si los avisos ya están permitidos,
+  // la suscripción de este dispositivo se vuelve a asociar al perfil activo.
+  // No pide permiso (eso solo pasa desde el interruptor de Perfil).
+  usePushSubscription(profile?.id);
 
   const [today] = useState(startOfToday);
   const [selected, setSelected] = useState(today);

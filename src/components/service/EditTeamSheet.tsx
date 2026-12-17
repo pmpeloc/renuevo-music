@@ -11,14 +11,14 @@ type EditTeamSheetProps = {
   members: ServiceMember[];
   profiles: Profile[];
   onClose: () => void;
-  /** Recibe el borrador y el estado con el que se abrió el sheet. Devuelve false si no se pudo guardar. */
-  onSave: (draft: TeamDraft, initial: TeamDraft) => Promise<boolean>;
+  /** Recibe el borrador. Devuelve false si no se pudo guardar. */
+  onSave: (draft: TeamDraft) => Promise<boolean>;
 };
 
 export default function EditTeamSheet({ members, profiles, onClose, onSave }: EditTeamSheetProps) {
   const [initial] = useState(() => draftFromMembers(members));
-  const [alabanzas, setAlabanzas] = useState(initial.alabanzas);
-  const [adoraciones, setAdoraciones] = useState(initial.adoraciones);
+  const [alabanzas, setAlabanzas] = useState<string[]>(initial.alabanzas);
+  const [adoraciones, setAdoraciones] = useState<string[]>(initial.adoraciones);
   const [coro, setCoro] = useState<string[]>(initial.coro);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(false);
@@ -28,20 +28,21 @@ export default function EditTeamSheet({ members, profiles, onClose, onSave }: Ed
   const holdsRole = (profileId: string, role: ServiceMember['role']) =>
     members.some((m) => m.role === role && m.profile_id === profileId);
   const alabanzasOptions = profiles.filter(
-    (p) => p.id !== adoraciones || holdsRole(p.id, 'director_alabanzas'),
+    (p) => !adoraciones.includes(p.id) || holdsRole(p.id, 'director_alabanzas'),
   );
   const adoracionesOptions = profiles.filter(
-    (p) => p.id !== alabanzas || holdsRole(p.id, 'director_adoraciones'),
+    (p) => !alabanzas.includes(p.id) || holdsRole(p.id, 'director_adoraciones'),
   );
 
-  function toggleCoro(profileId: string) {
-    setCoro((prev) => (prev.includes(profileId) ? prev.filter((id) => id !== profileId) : [...prev, profileId]));
-  }
+  // Marcar o desmarcar solo cambia el borrador; se guarda todo junto.
+  const toggle = (set: typeof setCoro) => (profileId: string) =>
+    set((prev) => (prev.includes(profileId) ? prev.filter((id) => id !== profileId) : [...prev, profileId]));
+  const toggleCoro = toggle(setCoro);
 
   async function handleSave() {
     setSaving(true);
     setError(false);
-    const ok = await onSave({ alabanzas, adoraciones, coro }, initial);
+    const ok = await onSave({ alabanzas, adoraciones, coro });
     setSaving(false);
     if (ok) onClose();
     else setError(true);
@@ -88,20 +89,16 @@ export default function EditTeamSheet({ members, profiles, onClose, onSave }: Ed
       }>
       <div className='flex flex-col gap-5'>
         <fieldset>
-          <legend className='pb-2.5 text-sm font-semibold text-text'>Dirige alabanzas</legend>
-          {renderOptions(
-            alabanzasOptions,
-            (id) => id === alabanzas,
-            (id) => setAlabanzas((prev) => (prev === id ? null : id)),
-          )}
+          <legend className='pb-2.5 text-sm font-semibold text-text'>
+            Dirige alabanzas <span className='font-normal text-muted'>· podés marcar varios</span>
+          </legend>
+          {renderOptions(alabanzasOptions, (id) => alabanzas.includes(id), toggle(setAlabanzas))}
         </fieldset>
         <fieldset>
-          <legend className='pb-2.5 text-sm font-semibold text-text'>Dirige adoraciones</legend>
-          {renderOptions(
-            adoracionesOptions,
-            (id) => id === adoraciones,
-            (id) => setAdoraciones((prev) => (prev === id ? null : id)),
-          )}
+          <legend className='pb-2.5 text-sm font-semibold text-text'>
+            Dirige adoraciones <span className='font-normal text-muted'>· podés marcar varios</span>
+          </legend>
+          {renderOptions(adoracionesOptions, (id) => adoraciones.includes(id), toggle(setAdoraciones))}
         </fieldset>
         <fieldset>
           <legend className='pb-2.5 text-sm font-semibold text-text'>

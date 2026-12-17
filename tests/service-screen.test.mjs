@@ -49,20 +49,25 @@ test('EditTeamSheet marca varios coristas sin cerrarse', () => {
   assert.match(editTeam, /<Sheet/);
   assert.match(editTeam, /aria-pressed|<Chip/);
   // Alternar un corista solo cambia el borrador; se guarda todo junto.
-  assert.match(editTeam, /function toggleCoro\(profileId: string\) \{\s*setCoro\(/);
-  assert.doesNotMatch(editTeam.match(/function toggleCoro[\s\S]*?\n {2}\}/)[0], /onClose/);
+  assert.match(editTeam, /const toggleCoro = toggle\(setCoro\);/);
+  assert.doesNotMatch(editTeam.match(/const toggle = [\s\S]*?;\r?\n/)[0], /onClose/);
   assert.match(editTeam, /Guardar equipo/);
 });
 
 test('EditTeamSheet excluye de un rol de director a quien ya tiene el otro', () => {
   // Se excluye si está elegido para el otro rol, salvo que ya tenga este (no desaparece de ambos).
-  assert.match(editTeam, /\(p\) => p\.id !== adoraciones \|\| holdsRole\(p\.id, 'director_alabanzas'\)/);
-  assert.match(editTeam, /\(p\) => p\.id !== alabanzas \|\| holdsRole\(p\.id, 'director_adoraciones'\)/);
+  assert.match(editTeam, /\(p\) => !adoraciones\.includes\(p\.id\) \|\| holdsRole\(p\.id, 'director_alabanzas'\)/);
+  assert.match(editTeam, /\(p\) => !alabanzas\.includes\(p\.id\) \|\| holdsRole\(p\.id, 'director_adoraciones'\)/);
 });
 
-test('guardar equipo calcula altas y bajas con el estado inicial del sheet', () => {
-  assert.match(page, /computeTeamChanges\(members, initial, draft\)/);
-  assert.match(editTeam, /onSave\(\{ alabanzas, adoraciones, coro \}, initial\)/);
+test('cada rol de director admite varias personas, como el coro', () => {
+  assert.match(editTeam, /alabanzas\.includes\(id\), toggle\(setAlabanzas\)/);
+  assert.match(editTeam, /adoraciones\.includes\(id\), toggle\(setAdoraciones\)/);
+});
+
+test('guardar equipo calcula altas y bajas contra lo asignado', () => {
+  assert.match(page, /computeTeamChanges\(members, draft\)/);
+  assert.match(editTeam, /onSave\(\{ alabanzas, adoraciones, coro \}\)/);
 });
 
 test('sin perfil activo todavía se ve el skeleton, no «no existe»', () => {

@@ -34,8 +34,14 @@ test('carga una semana por rango de fechas, con fecha local', () => {
   }
 });
 
-test('no pide permiso de avisos en frío', () => {
-  assert.doesNotMatch(page, /usePushSubscription/);
+test('no pide permiso de avisos en frío, pero reengancha la suscripción al perfil activo', async () => {
+  const { readFileSync } = await import('node:fs');
+  const hook = readFileSync('src/hooks/usePushSubscription.ts', 'utf8');
+  assert.match(page, /usePushSubscription\(profile\?\.id\);/);
+  // Al montar solo registra si el permiso ya está concedido; requestPermission vive en subscribe().
+  const mountEffect = hook.slice(hook.indexOf('useEffect('), hook.indexOf('const subscribe'));
+  assert.doesNotMatch(mountEffect, /requestPermission/);
+  assert.match(mountEffect, /if \(Notification\.permission !== 'granted'\) return;/);
 });
 
 test('estados de carga, error y día vacío', () => {

@@ -1,54 +1,40 @@
 import type { MemberRole, ServiceMember } from '../types/index.ts';
 
+// Cada rol admite varias personas (como antes del rediseño: un servicio puede
+// tener dos directores de alabanzas).
 export type TeamDraft = {
-  alabanzas: string | null;
-  adoraciones: string | null;
+  alabanzas: string[];
+  adoraciones: string[];
   coro: string[];
 };
 
-type DirectorRole = 'director_alabanzas' | 'director_adoraciones';
-
-const DRAFT_KEY: Record<DirectorRole, 'alabanzas' | 'adoraciones'> = {
+const ROLE_KEY: Record<MemberRole, keyof TeamDraft> = {
   director_alabanzas: 'alabanzas',
   director_adoraciones: 'adoraciones',
+  coro: 'coro',
 };
 
-// Borrador inicial del sheet: el primer director de cada rol y todo el coro.
+// Borrador inicial del sheet: todos los miembros de cada rol.
 export function draftFromMembers(members: ServiceMember[]): TeamDraft {
-  const firstOf = (role: DirectorRole) => members.find((m) => m.role === role)?.profile_id ?? null;
-  return {
-    alabanzas: firstOf('director_alabanzas'),
-    adoraciones: firstOf('director_adoraciones'),
-    coro: members.filter((m) => m.role === 'coro').map((m) => m.profile_id),
-  };
+  const of = (role: MemberRole) => members.filter((m) => m.role === role).map((m) => m.profile_id);
+  return { alabanzas: of('director_alabanzas'), adoraciones: of('director_adoraciones'), coro: of('coro') };
 }
 
-// Altas y bajas para pasar de `members` al borrador. Un rol de director que el
-// usuario no cambió (draft igual a initial) no se toca, aunque tenga varios directores.
+// Altas y bajas para pasar de `members` al borrador: solo se borra a quien se
+// desmarcó y solo se agrega a quien se marcó.
 export function computeTeamChanges(
   members: ServiceMember[],
-  initial: TeamDraft,
   draft: TeamDraft,
 ): { toRemove: ServiceMember[]; toAdd: { profile_id: string; role: MemberRole }[] } {
   const toRemove: ServiceMember[] = [];
   const toAdd: { profile_id: string; role: MemberRole }[] = [];
-
-  for (const role of Object.keys(DRAFT_KEY) as DirectorRole[]) {
-    const key = DRAFT_KEY[role];
-    if (draft[key] === initial[key]) continue;
-    const selected = draft[key];
+  for (const role of Object.keys(ROLE_KEY) as MemberRole[]) {
+    const selected = draft[ROLE_KEY[role]];
     const current = members.filter((m) => m.role === role);
-    toRemove.push(...current.filter((m) => m.profile_id !== selected));
-    if (selected && !current.some((m) => m.profile_id === selected)) {
-      toAdd.push({ profile_id: selected, role });
+    toRemove.push(...current.filter((m) => !selected.includes(m.profile_id)));
+    for (const profileId of selected) {
+      if (!current.some((m) => m.profile_id === profileId)) toAdd.push({ profile_id: profileId, role });
     }
   }
-
-  const coro = members.filter((m) => m.role === 'coro');
-  toRemove.push(...coro.filter((m) => !draft.coro.includes(m.profile_id)));
-  for (const profileId of draft.coro) {
-    if (!coro.some((m) => m.profile_id === profileId)) toAdd.push({ profile_id: profileId, role: 'coro' });
-  }
-
   return { toRemove, toAdd };
 }

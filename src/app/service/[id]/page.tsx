@@ -197,8 +197,8 @@ export default function ServiceDetailPage() {
   }
 
   // ── Guardar equipo (diferencia entre el borrador y lo asignado) ──
-  async function saveTeam(draft: TeamDraft, initial: TeamDraft): Promise<boolean> {
-    const { toRemove, toAdd } = computeTeamChanges(members, initial, draft);
+  async function saveTeam(draft: TeamDraft): Promise<boolean> {
+    const { toRemove, toAdd } = computeTeamChanges(members, draft);
 
     if (toRemove.length > 0) {
       const { error } = await supabase
