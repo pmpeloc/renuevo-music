@@ -33,3 +33,11 @@ test('does not continue after a failed catalog-song update', () => {
     /const \{ error \} = await supabase\s*\.from\('songs'\)\s*\.update\(updatePayload\)\s*\.eq\('id', song\.id\);\s*if \(error\) \{\s*setSaving\(false\);\s*return;\s*\}/s,
   );
 });
+
+test('al agregar una canción del catálogo al listado se ve y se guarda la categoría', () => {
+  assert.match(modal, /setEditCategory\(song\.category \?\? null\);\s*setSearchQuery\(''\)/);
+  assert.match(modal, /<CategoryPicker value=\{editCategory\} onChange=\{setEditCategory\} \/>\s*<\/div>\s*<YoutubeField value=\{youtubeUrl\}/);
+  assert.match(modal, /const cleanCategory = createdInThisModal \? \(song\.category \?\? null\) : editCategory/);
+  assert.match(modal, /cleanCategory !== \(song\.category \?\? null\)/);
+  assert.match(modal, /\{ youtube_url: cleanUrl, category: cleanCategory \}/);
+});

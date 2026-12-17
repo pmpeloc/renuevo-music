@@ -311,6 +311,7 @@ export default function AddSongModal({
     setCreatedSongInModal(null);
     setSelectedSong(song);
     setYoutubeUrl(song.youtube_url ?? '');
+    setEditCategory(song.category ?? null);
     setSearchQuery('');
     setShowNewForm(false);
   }
@@ -380,22 +381,20 @@ export default function AddSongModal({
       return;
     }
 
-    // Actualizar campos del catálogo si cambiaron (título, artista, youtube)
+    // Actualizar campos del catálogo si cambiaron (título, artista, youtube, categoría)
     const cleanUrl = (createdInThisModal ? newYoutube : youtubeUrl).trim() || null;
     const cleanTitle = editingSong ? editTitle.trim() : song.title;
     const cleanArtist = editingSong ? (editArtist.trim() || null) : (song.artist ?? null);
+    const cleanCategory = createdInThisModal ? (song.category ?? null) : editCategory;
     const needsCatalogUpdate =
       cleanUrl !== (song.youtube_url ?? null) ||
-      (editingSong &&
-        (cleanTitle !== song.title ||
-          cleanArtist !== (song.artist ?? null) ||
-          editCategory !== (song.category ?? null)));
+      cleanCategory !== (song.category ?? null) ||
+      (editingSong && (cleanTitle !== song.title || cleanArtist !== (song.artist ?? null)));
     if (needsCatalogUpdate) {
-      const updatePayload: Record<string, string | null> = { youtube_url: cleanUrl };
+      const updatePayload: Record<string, string | null> = { youtube_url: cleanUrl, category: cleanCategory };
       if (editingSong) {
         updatePayload.title = cleanTitle || song.title;
         updatePayload.artist = cleanArtist;
-        updatePayload.category = editCategory;
       }
       const { error } = await supabase
         .from('songs')
@@ -696,6 +695,10 @@ export default function AddSongModal({
                           setYoutubeUrl('');
                         }}
                       />
+                    </div>
+                    <div>
+                      <p className={LABEL}>Categoría</p>
+                      <CategoryPicker value={editCategory} onChange={setEditCategory} />
                     </div>
                     <YoutubeField value={youtubeUrl} onChange={setYoutubeUrl} onSearch={openYoutubeSearch} />
                   </>
