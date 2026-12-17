@@ -89,7 +89,8 @@ export async function DELETE(req: NextRequest) {
     const { endpoint } = await req.json();
     if (!endpoint) return NextResponse.json({ error: 'Falta el endpoint' }, { status: 400 });
     const supabase = getSupabaseAdmin();
-    await supabase.from('push_subscriptions').delete().eq('endpoint', endpoint);
+    const { error } = await supabase.from('push_subscriptions').delete().eq('endpoint', endpoint);
+    if (error) throw error;
     return NextResponse.json({ ok: true });
   } catch (err) {
     console.error('Unsubscribe error:', err);

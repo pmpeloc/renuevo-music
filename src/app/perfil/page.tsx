@@ -16,7 +16,7 @@ import {
   X,
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
-import { useActiveProfile } from '@/hooks/useActiveProfile';
+import { PROFILE_UPDATED_EVENT, useActiveProfile } from '@/hooks/useActiveProfile';
 import { usePWAInstall } from '@/hooks/usePWAInstall';
 import { usePushSubscription } from '@/hooks/usePushSubscription';
 import {
@@ -159,6 +159,7 @@ function PerfilScreen({ initial, onLeave }: { initial: Profile; onLeave: () => v
     }
     setError('');
     setMe((prev) => ({ ...prev, ...patch }));
+    window.dispatchEvent(new Event(PROFILE_UPDATED_EVENT));
     return true;
   }
 
@@ -226,6 +227,7 @@ function PerfilScreen({ initial, onLeave }: { initial: Profile; onLeave: () => v
       return;
     }
     setMe((prev) => ({ ...prev, photo_url: null }));
+    window.dispatchEvent(new Event(PROFILE_UPDATED_EVENT));
     setShowRemovePhoto(false);
   }
 

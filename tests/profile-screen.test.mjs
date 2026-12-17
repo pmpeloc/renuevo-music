@@ -74,3 +74,18 @@ test('Tus servicios: próximos primero (más cercano arriba), luego los últimos
   const ordered = orderMyServices(items, '2026-12-17');
   assert.deepEqual(ordered.map((i) => i.service_id), ['d', 'c', 'b', 'a', 'i', 'h', 'g']);
 });
+
+test('el DELETE de push revisa el error de Supabase antes de responder ok', () => {
+  const route = read('src/app/api/push/route.ts');
+  const handler = route.slice(route.indexOf('export async function DELETE'));
+  assert.match(handler, /const \{ error \} = await supabase[\s\S]*?\.delete\(\)/);
+  assert.match(handler, /if \(error\) throw error/);
+});
+
+test('guardar en Perfil avisa al menú para que refresque el perfil', () => {
+  const hook = read('src/hooks/useActiveProfile.ts');
+  assert.match(hook, /renuevo:profile-updated/);
+  assert.match(hook, /addEventListener\(PROFILE_UPDATED_EVENT/);
+  assert.match(hook, /removeEventListener\(PROFILE_UPDATED_EVENT/);
+  assert.equal((page.match(/dispatchEvent\(new Event\(PROFILE_UPDATED_EVENT\)\)/g) ?? []).length, 2);
+});
