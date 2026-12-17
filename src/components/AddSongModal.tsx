@@ -480,7 +480,8 @@ export default function AddSongModal({
       ? !!editTitle.trim() && !!editCategory
       : !!(selectedSong || (showNewForm && newTitle.trim() && newCategory));
   const preferencesBlocked = preferencesLoading || !!preferencesError;
-  const editBlocked = !!editingSong && !editCategory;
+  // Categoría obligatoria: al editar y al agregar una canción del catálogo sin categoría.
+  const editBlocked = !!selectedSong && !editCategory;
 
   // Título para la búsqueda de YouTube
   const youtubeSearchQuery = selectedSong?.title ?? (mode === 'catalog-edit' ? editTitle : newTitle);
@@ -699,6 +700,11 @@ export default function AddSongModal({
                     <div>
                       <p className={LABEL}>Categoría</p>
                       <CategoryPicker value={editCategory} onChange={setEditCategory} />
+                      {!editCategory && (
+                        <p className='mt-1.5 text-[13px] text-warning'>
+                          Esta canción no tiene categoría. Elegila para poder agregarla.
+                        </p>
+                      )}
                     </div>
                     <YoutubeField value={youtubeUrl} onChange={setYoutubeUrl} onSearch={openYoutubeSearch} />
                   </>

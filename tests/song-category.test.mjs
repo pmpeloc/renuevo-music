@@ -32,7 +32,7 @@ test('crear canción exige categoría', () => {
 });
 
 test('editar desde un servicio bloquea el guardado sin categoría', () => {
-  assert.match(modal, /const editBlocked = !!editingSong && !editCategory;/);
+  assert.match(modal, /const editBlocked = !!selectedSong && !editCategory;/);
   assert.match(modal, /disabled=\{!canSave \|\| saving \|\| preferencesBlocked \|\| editBlocked\}/);
   assert.match(modal, /No se guardarán los\s+cambios hasta que definás la categoría/);
 });

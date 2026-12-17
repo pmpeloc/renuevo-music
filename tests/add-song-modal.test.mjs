@@ -36,8 +36,14 @@ test('does not continue after a failed catalog-song update', () => {
 
 test('al agregar una canción del catálogo al listado se ve y se guarda la categoría', () => {
   assert.match(modal, /setEditCategory\(song\.category \?\? null\);\s*setSearchQuery\(''\)/);
-  assert.match(modal, /<CategoryPicker value=\{editCategory\} onChange=\{setEditCategory\} \/>\s*<\/div>\s*<YoutubeField value=\{youtubeUrl\}/);
+  assert.match(modal, /<CategoryPicker value=\{editCategory\} onChange=\{setEditCategory\} \/>[\s\S]*?<YoutubeField value=\{youtubeUrl\}/);
   assert.match(modal, /const cleanCategory = createdInThisModal \? \(song\.category \?\? null\) : editCategory/);
   assert.match(modal, /cleanCategory !== \(song\.category \?\? null\)/);
   assert.match(modal, /\{ youtube_url: cleanUrl, category: cleanCategory \}/);
+});
+
+test('la categoría es obligatoria al agregar o editar una canción del listado', () => {
+  assert.match(modal, /const editBlocked = !!selectedSong && !editCategory;/);
+  assert.match(modal, /disabled=\{!canSave \|\| saving \|\| preferencesBlocked \|\| editBlocked\}/);
+  assert.match(modal, /Elegila para poder agregarla/);
 });
