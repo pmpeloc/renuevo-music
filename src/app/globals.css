@@ -34,29 +34,6 @@
   --tint-border: #2A3E78;
   --warning: #E7B65D;
   --danger: #F36F77;
-
-  /* Alias legados: apuntan a los tokens nuevos hasta migrar cada pantalla. */
-  --app-bg: var(--bg);
-  --sidebar: var(--surface-2);
-  --surface-soft: var(--surface-2);
-  --text-primary: var(--text);
-  --text-secondary: var(--muted);
-  --text-muted: var(--muted);
-  --accent: var(--brand);
-  --accent-strong: var(--button);
-  --accent-secondary: var(--accent-text);
-  --purple-50: var(--surface-2);
-  --purple-100: var(--border);
-  --purple-200: var(--muted);
-  --purple-300: var(--muted);
-  --purple-400: var(--accent-text);
-  --purple-600: var(--brand);
-  --purple-800: var(--text);
-  --purple-900: var(--surface-2);
-  --orange-600: var(--accent-text);
-  --orange-50: var(--tint);
-  --gray-mid: var(--muted);
-  --gray-light: var(--surface-2);
 }
 
 @theme inline {
@@ -121,39 +98,24 @@ button, input, select, textarea {
   font: inherit;
 }
 
-input, select, textarea {
-  background: var(--surface-soft);
-  border-color: var(--border) !important;
-  color: var(--text-primary);
+@layer base {
+  input, select, textarea {
+    background: var(--surface-2);
+    border-color: var(--border);
+    color: var(--text);
+  }
+  input::placeholder, textarea::placeholder {
+    color: var(--muted);
+  }
 }
-
-input::placeholder, textarea::placeholder {
-  color: var(--text-muted);
-}
-
-/* Adaptación oscura de las utilidades usadas por las pantallas existentes. */
-.bg-white { background-color: var(--surface) !important; }
-.bg-gray-50, .bg-gray-100 { background-color: var(--surface-2) !important; }
-/* Las variantes hover son clases aparte en Tailwind: sin esto vuelven al gris claro original. */
-.hover\:bg-gray-50:hover { background-color: var(--surface-2) !important; }
-.hover\:bg-red-50:hover { background-color: rgba(243, 111, 119, 0.14) !important; }
-.text-gray-900, .text-gray-800, .text-gray-700 { color: var(--text-primary) !important; }
-.text-gray-600, .text-gray-500 { color: var(--text-secondary) !important; }
-.text-gray-400, .text-gray-300 { color: var(--text-muted) !important; }
-.border-gray-50, .border-gray-100, .border-gray-200 { border-color: var(--border) !important; }
-.shadow-sm, .shadow-md, .shadow-xl { box-shadow: 0 16px 40px rgba(0, 0, 0, 0.2) !important; }
 
 /* Focus ring personalizado para inputs */
 .input-ring:focus {
   outline: none;
-  border-color: var(--accent) !important;
+  border-color: var(--brand);
   box-shadow: 0 0 0 3px rgba(76, 125, 255, 0.24);
 }
 
-.app-shell { background: var(--app-bg); }
-.brand-lockup { display: inline-flex; align-items: center; gap: 12px; }
-.brand-lockup__mark { flex: 0 0 auto; aspect-ratio: 1; }
-.brand-lockup__name { color: var(--text-primary); display: flex; flex-direction: column; font-size: 1rem; font-weight: 650; line-height: .96; letter-spacing: -.02em; }
 
 /* Scrollbar oculto para tiras horizontales */
 .no-scrollbar {
@@ -162,15 +124,6 @@ input::placeholder, textarea::placeholder {
 }
 .no-scrollbar::-webkit-scrollbar {
   display: none;
-}
-
-/* Animación slide up para modales */
-@keyframes slideUp {
-  from { transform: translateY(100%); opacity: 0; }
-  to   { transform: translateY(0);    opacity: 1; }
-}
-.slide-up {
-  animation: slideUp 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
 /* Entrada del Sheet (solo con motion-safe) */

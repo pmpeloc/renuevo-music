@@ -179,7 +179,7 @@ test('usuarios Apple instalados ven la guía de actualización una vez por versi
   assert.match(notice, /aria-live="polite"/);
   assert.match(notice, /bottom-\[calc\(5rem\+env\(safe-area-inset-bottom\)\)\]/);
   assert.match(notice, /z-40/);
-  assert.match(notice, /background: 'var\(--accent-strong\)'/);
+  assert.match(notice, /bg-button/);
   assert.match(notice, />\s*Entendido\s*</);
   assert.match(providers, /import PWAIdentityUpdateNotice from '@\/components\/PWAIdentityUpdateNotice'/);
   assert.match(providers, /<LoadingProvider>\s*\{children\}[\s\S]*<PWAIdentityUpdateNotice \/>\s*<\/LoadingProvider>/);

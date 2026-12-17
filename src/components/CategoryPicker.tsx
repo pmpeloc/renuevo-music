@@ -22,28 +22,18 @@ export default function CategoryPicker({
             key={opt.value}
             type='button'
             onClick={() => onChange(opt.value)}
-            className='px-3 py-2.5 rounded-xl border text-left'
-            style={
+            className={`px-3 py-2.5 rounded-xl border text-left ${
               active
-                ? {
-                    borderColor: 'var(--accent)',
-                    background: 'rgba(91, 124, 250, 0.14)',
-                  }
-                : {
-                    borderColor: 'var(--border)',
-                    background: 'var(--surface-soft)',
-                  }
-            }>
+                ? 'border-brand bg-brand/15'
+                : 'border-border bg-surface-2'
+            }`}>
             <span
-              className='block text-sm font-semibold uppercase'
-              style={{
-                color: active ? 'var(--accent)' : 'var(--text-primary)',
-              }}>
+              className={`block text-sm font-semibold uppercase ${
+                active ? 'text-brand' : 'text-text'
+              }`}>
               {opt.label}
             </span>
-            <span
-              className='block text-xs mt-0.5'
-              style={{ color: 'var(--text-secondary)' }}>
+            <span className='block text-xs mt-0.5 text-muted'>
               {opt.hint}
             </span>
           </button>

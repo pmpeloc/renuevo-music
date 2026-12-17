@@ -25,20 +25,18 @@ export default function PWAIdentityUpdateNotice() {
   return (
     <section
       aria-live="polite"
-      className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] left-4 right-4 z-40 mx-auto max-w-md rounded-2xl border p-4 shadow-xl"
+      className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] left-4 right-4 z-40 mx-auto max-w-md rounded-2xl border border-border bg-surface p-4 shadow-[0_16px_40px_rgba(0,0,0,0.2)]"
       role="status"
-      style={{ background: 'var(--surface)', borderColor: 'var(--border)' }}
     >
-      <p className="text-sm" style={{ color: 'var(--text-primary)' }}>
+      <p className="text-sm text-text">
         Para actualizar el ícono y la pantalla de inicio, Apple requiere eliminar este acceso y volver a agregarlo desde Safari.
       </p>
       <button
-        className="mt-3 rounded-xl px-4 py-2 text-sm font-semibold text-white"
+        className="mt-3 rounded-xl bg-button px-4 py-2 text-sm font-semibold text-text"
         onClick={() => {
           localStorage.setItem(STORAGE_KEY, PWA_ASSET_VERSION);
           setVisible(false);
         }}
-        style={{ background: 'var(--accent-strong)' }}
         type="button"
       >
         Entendido

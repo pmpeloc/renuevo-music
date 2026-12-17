@@ -56,8 +56,8 @@ export default function ServiceWorkerRegister() {
         left: 0,
         right: 0,
         zIndex: 9999,
-        background: 'var(--purple-900)',
-        color: '#fff',
+        background: 'var(--surface-2)',
+        color: 'var(--text)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
@@ -76,12 +76,12 @@ export default function ServiceWorkerRegister() {
         strokeWidth="2.5"
         strokeLinecap="round"
         strokeLinejoin="round"
-        style={{ animation: 'spin 0.8s linear infinite', flexShrink: 0 }}
+        className='animate-spin motion-reduce:animate-none'
+        style={{ flexShrink: 0 }}
       >
         <path d="M21 12a9 9 0 1 1-6.219-8.56" />
       </svg>
       Actualizando a la versión más reciente...
-      <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
     </div>
   );
 }

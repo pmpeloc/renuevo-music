@@ -27,13 +27,6 @@ test('layout loads Sora and Inter and allows zoom', () => {
   assert.doesNotMatch(layout, /maximumScale/);
 });
 
-test('hover variants keep dark-theme contrast (no light background on hover)', () => {
-  const css = readFileSync('src/app/globals.css', 'utf8');
-
-  assert.match(css, /\.hover\\:bg-gray-50:hover\s*\{\s*background-color:\s*var\(--surface-2\)\s*!important/);
-  assert.match(css, /\.hover\\:bg-red-50:hover/);
-});
-
 test('navigation and service cards stay visually consistent', () => {
   const shell = readFileSync('src/components/AppShell.tsx', 'utf8');
   const home = readFileSync('src/app/home/page.tsx', 'utf8');

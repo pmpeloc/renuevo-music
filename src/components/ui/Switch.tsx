@@ -23,7 +23,7 @@ export default function Switch({ checked, onChange, label, disabled }: SwitchPro
           checked ? 'bg-button' : 'bg-border-strong'
         }`}>
         <span
-          className={`absolute top-[3px] left-[3px] size-[22px] rounded-full bg-white transition-transform motion-reduce:transition-none ${
+          className={`absolute top-[3px] left-[3px] size-[22px] rounded-full bg-text transition-transform motion-reduce:transition-none ${
             checked ? 'translate-x-5' : 'translate-x-0'
           }`}
         />
