@@ -2,7 +2,7 @@
 import { useEffect, useId, useMemo, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { Song, SongCategory, SongKeyHistory, MusicalKey, ServiceSong } from '@/types';
-import { extractYoutubeId, getYoutubeThumbnail, matchesSearch } from '@/lib/utils';
+import { extractYoutubeId, getYoutubeThumbnail, searchSongs } from '@/lib/utils';
 import KeyPicker from './songs/KeyPicker';
 import CategoryPicker from './CategoryPicker';
 import { X, Search, Video, Info, Plus, RotateCw } from 'lucide-react';
@@ -232,9 +232,8 @@ export default function AddSongModal({
 
   const catalogResults = useMemo(() => {
     if (!catalog || !searchQuery.trim() || searchQuery.length < 2) return [];
-    return catalog
-      .filter((s) => matchesSearch(s.title, searchQuery))
-      .slice(0, 8);
+    // El catálogo llega ordenado por título: desempata entre igual de relevantes.
+    return searchSongs(catalog, searchQuery).slice(0, 8);
   }, [catalog, searchQuery]);
 
   const searching =

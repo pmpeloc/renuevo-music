@@ -34,8 +34,8 @@ test('con búsqueda, primero las que coinciden con más palabras; el orden elegi
   ];
   const query = 'Abre Mis Ojos';
   const found = filterCatalog(list, 'todas', query);
-  assert.deepEqual(ids(sortCatalog(found, 'az', query)), ['c', 'd', 'a', 'b']);
-  assert.deepEqual(ids(sortCatalog(found, 'za', query)), ['d', 'c', 'b', 'a']);
+  assert.deepEqual(ids(sortCatalog(found, 'az', query)), ['c', 'd', 'a']);
+  assert.deepEqual(ids(sortCatalog(found, 'za', query)), ['d', 'c', 'a']);
   assert.equal(ids(sortCatalog(found, 'az', ''))[0], 'c');
 });
 

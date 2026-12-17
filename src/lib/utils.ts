@@ -137,21 +137,83 @@ export function getYoutubeThumbnail(videoId: string): string {
 // SEARCH
 // ============================================================
 
-// Minúsculas y sin acentos: "Tú" → "tu"
+// Minúsculas, sin acentos ni signos: "¡Tú, Señor!" → "tu senor"
 export function normalizeSearchText(text: string): string {
   return text
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')
-    .toLowerCase();
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
 }
 
-// Matchea si algún token de la consulta aparece en el texto.
-// El orden por relevancia (más tokens coincidentes primero) está en sortCatalog.
-export function matchesSearch(text: string, query: string): boolean {
+// Palabras que aparecen en casi todos los títulos: no alcanzan solas para
+// que una canción coincida (si no, «el» trae medio catálogo).
+const STOPWORDS = new Set(
+  'a al con de del el en es la las lo los me mi mis o para por que se su sus te tu tus un una y yo'.split(' '),
+);
+
+// Distancia de edición entre dos palabras cortas (para errores de tipeo).
+function editDistance(a: string, b: string): number {
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i];
+    for (let j = 1; j <= b.length; j++) {
+      cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    }
+    prev = cur;
+  }
+  return prev[b.length];
+}
+
+// Qué tan bien coincide una palabra de la consulta con una del texto.
+function wordScore(token: string, word: string): number {
+  if (word === token) return 3;
+  if (word.startsWith(token)) return 2; // «adora» → «adoramos»
+  if (token.length >= 3 && word.includes(token)) return 1;
+  // Un error de tipeo en palabras de 4+ letras: «adiramos» → «adoramos».
+  if (token.length >= 4 && editDistance(token, word.slice(0, token.length)) <= 1) return 1;
+  return 0;
+}
+
+// Puntaje de búsqueda: 0 = no coincide; más alto = más relevante.
+// Coincide si alguna palabra significativa de la consulta (o, si la consulta
+// es solo «el», «tu»…, cualquiera) aparece en el texto, entera, como comienzo
+// de palabra, adentro de una palabra o con un error de tipeo. La frase entera
+// pesa mucho más, y más si el texto empieza con ella.
+export function searchScore(text: string, query: string): number {
+  const q = normalizeSearchText(query);
+  if (!q) return 1;
   const haystack = normalizeSearchText(text);
-  const tokens = normalizeSearchText(query).split(/\s+/).filter(Boolean);
-  if (tokens.length === 0) return true;
-  return tokens.some((t) => haystack.includes(t));
+  const words = haystack.split(' ');
+  const tokens = q.split(' ');
+  const significant = tokens.filter((t) => !STOPWORDS.has(t));
+  const required = significant.length ? significant : tokens;
+  const best = (t: string) => Math.max(0, ...words.map((w) => wordScore(t, w)));
+  const main = required.reduce((sum, t) => sum + best(t), 0);
+  if (main === 0) return 0;
+  const extra = significant.length ? tokens.filter((t) => STOPWORDS.has(t) && words.includes(t)).length : 0;
+  const phrase = haystack.startsWith(q) ? 20 : haystack.includes(q) ? 10 : 0;
+  return main * 4 + extra + phrase;
+}
+
+export function matchesSearch(text: string, query: string): boolean {
+  return searchScore(text, query) > 0;
+}
+
+// Puntaje de una canción: el título pesa el doble que el artista.
+export function songSearchScore(song: { title: string; artist?: string | null }, query: string): number {
+  return searchScore(song.title, query) * 2 + searchScore(song.artist ?? '', query);
+}
+
+// Canciones que coinciden, de más a menos relevante (estable: empates
+// conservan el orden de entrada).
+export function searchSongs<T extends { title: string; artist?: string | null }>(songs: T[], query: string): T[] {
+  return songs
+    .map((song) => ({ song, score: songSearchScore(song, query) }))
+    .filter((r) => r.score > 0)
+    .sort((a, b) => b.score - a.score)
+    .map((r) => r.song);
 }
 
 // ============================================================

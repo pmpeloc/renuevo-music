@@ -1,5 +1,5 @@
 import type { Song } from '../types/index.ts';
-import { MONTH_NAMES, extractYoutubeId, matchesSearch, normalizeSearchText } from './utils.ts';
+import { MONTH_NAMES, extractYoutubeId, songSearchScore } from './utils.ts';
 
 // Canción del catálogo con lo que se calcula de los servicios.
 export type CatalogSong = Song & {
@@ -31,25 +31,18 @@ function matchesFilter(song: CatalogSong, filter: CatalogFilter): boolean {
 // Búsqueda por título o artista, sin acentos ni mayúsculas.
 export function filterCatalog(songs: CatalogSong[], filter: CatalogFilter, query: string): CatalogSong[] {
   return songs.filter(
-    (song) => matchesFilter(song, filter) && matchesSearch(`${song.title} ${song.artist ?? ''}`, query),
+    (song) => matchesFilter(song, filter) && songSearchScore(song, query) > 0,
   );
 }
 
 const byTitle = (a: CatalogSong, b: CatalogSong) => a.title.localeCompare(b.title, 'es');
 
-// Con búsqueda, primero las que coinciden con más palabras de la consulta
-// («Abre Mis Ojos» antes que «Milagroso (Abres Camino)»); el orden elegido
-// desempata (Array.sort es estable).
+// Con búsqueda, primero las más relevantes (ver searchScore); el orden
+// elegido desempata (Array.sort es estable).
 export function sortCatalog(songs: CatalogSong[], order: CatalogOrder, query = ''): CatalogSong[] {
   const sorted = sortByOrder(songs, order);
-  const tokens = normalizeSearchText(query).split(/\s+/).filter(Boolean);
-  if (tokens.length < 2) return sorted;
-  const score = new Map(
-    sorted.map((song) => {
-      const text = normalizeSearchText(`${song.title} ${song.artist ?? ''}`);
-      return [song, tokens.filter((t) => text.includes(t)).length];
-    }),
-  );
+  if (!query.trim()) return sorted;
+  const score = new Map(sorted.map((song) => [song, songSearchScore(song, query)]));
   return sorted.sort((a, b) => score.get(b)! - score.get(a)!);
 }
 
