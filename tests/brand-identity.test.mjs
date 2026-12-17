@@ -34,18 +34,23 @@ function countBlue(data) {
   return n;
 }
 
-test('SVG del sello y maskable llevan la geometría y colores del spec', () => {
+test('SVG del sello lleva la geometría y colores del spec', () => {
   const mark = readFileSync('public/brand/music-mark.svg', 'utf8');
-  const maskable = readFileSync('public/brand/music-maskable.svg', 'utf8');
-  for (const svg of [mark, maskable]) {
-    assert.ok(svg.includes(SELLO));
-    assert.ok(svg.includes(ONDA));
-    assert.ok(svg.includes('fill="#4C7DFF"'));
-  }
-  assert.ok(maskable.includes('fill="#0D1117"'));
-  assert.ok(maskable.includes('translate(18 18) scale(0.7)'));
+  assert.ok(mark.includes(SELLO));
+  assert.ok(mark.includes(ONDA));
+  assert.ok(mark.includes('fill="#4C7DFF"'));
   assert.equal(existsSync('public/brand/renuevo-mark.svg'), false);
   assert.equal(existsSync('src/components/BrandLogo.tsx'), false);
+});
+
+// Android e iOS recortan el ícono con su propia forma: el azul tiene que
+// llegar a los bordes o el ícono queda más chico que los demás, con marco.
+test('maskable es azul a sangre con la onda dentro de la zona segura', () => {
+  const maskable = readFileSync('public/brand/music-maskable.svg', 'utf8');
+  assert.ok(maskable.includes('<rect width="120" height="120" fill="#4C7DFF"/>'));
+  assert.ok(maskable.includes(ONDA));
+  assert.ok(!maskable.includes(SELLO));
+  assert.ok(!maskable.includes('#0D1117'));
 });
 
 test('MusicMark lleva la geometría y la regla de grosores', () => {
@@ -75,17 +80,33 @@ test('todos los rasters existen con su tamaño exacto', async () => {
   }
 });
 
-test('íconos > 32 px, maskable y splash arrancan en el fondo Grafito y llevan azul', async () => {
+test('splash arrancan en el fondo Grafito y llevan azul', async () => {
   const withBackground = [
-    'public/icons/apple-touch-icon.png',
-    'public/icons/maskable-512.png',
-    ...iconSizes.filter((s) => s > 32).map((s) => `public/icons/icon-${s}.png`),
     ...rasterAssets.filter(([p]) => p.includes('splash-')).map(([p]) => p),
   ];
   for (const path of withBackground) {
     const { data, info } = await pixels(path);
     assert.deepEqual([...data.subarray(0, 4)], [13, 17, 23, 255], `${path} primer píxel`);
     assert.ok(countBlue(data) > info.width * info.height * 0.005, `${path} azul`);
+  }
+});
+
+test('íconos > 32 px, maskable y apple-touch son azules hasta los bordes, con la onda blanca centrada', async () => {
+  const square = [
+    'public/icons/maskable-512.png',
+    'public/icons/apple-touch-icon.png',
+    ...iconSizes.filter((s) => s > 32).map((s) => `public/icons/icon-${s}.png`),
+  ];
+  for (const path of square) {
+    const { data, info } = await pixels(path);
+    const at = (x, y) => [...data.subarray((y * info.width + x) * 4, (y * info.width + x) * 4 + 4)];
+    const last = info.width - 1;
+    for (const [x, y] of [[0, 0], [last, 0], [0, last], [last, last]]) {
+      assert.deepEqual(at(x, y), [76, 125, 255, 255], `${path} esquina ${x},${y}`);
+    }
+    const mid = Math.floor(info.width / 2);
+    const [r, g, b] = at(mid - Math.round(info.width * 0.035), mid);
+    assert.ok(r > 240 && g > 240 && b > 240, `${path} onda blanca en el centro`);
   }
 });
 
@@ -123,7 +144,7 @@ test('manifest y metadatos Apple comparten una identidad versionada', () => {
   const manifestRoute = readFileSync('src/app/manifest.json/route.ts', 'utf8');
   const layout = readFileSync('src/app/layout.tsx', 'utf8');
 
-  assert.match(identity, /export const PWA_ASSET_VERSION = '20261105';/);
+  assert.match(identity, /export const PWA_ASSET_VERSION = '20261217';/);
   assert.match(identity, /export const PWA_INSTALL_ID = '\/';/);
   assert.equal(existsSync('public/manifest.json'), false);
   assert.match(manifestRoute, /id: PWA_INSTALL_ID/);

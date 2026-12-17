@@ -4,7 +4,7 @@ import sharp from 'sharp';
 
 const root = process.cwd();
 const markSvg = await readFile(path.join(root, 'public/brand/music-mark.svg'), 'utf8');
-const maskableSvg = await readFile(path.join(root, 'public/brand/music-maskable.svg'));
+const maskableSvg = await readFile(path.join(root, 'public/brand/music-maskable.svg'), 'utf8');
 const background = { r: 13, g: 17, b: 23, alpha: 1 };
 const transparent = { r: 0, g: 0, b: 0, alpha: 0 };
 const iconSizes = [16, 32, 48, 72, 96, 128, 144, 152, 180, 192, 256, 384, 512];
@@ -20,6 +20,11 @@ function renderMark(size, renderSize = size) {
   return sharp(markFor(size), { density: 384 }).resize(renderSize, renderSize, { fit: 'contain' }).png().toBuffer();
 }
 
+// Ícono cuadrado azul a sangre con la onda del tamaño que tiene en el sello.
+// Lo usan los launchers que ignoran el maskable (y iOS): cada uno lo recorta
+// con su forma, así queda del mismo tamaño que los demás íconos.
+const squareSvg = Buffer.from(maskableSvg.replace('scale(0.91)', 'scale(1.3)'));
+
 async function renderIcon(size) {
   const file = path.join(root, `public/icons/icon-${size}.png`);
   if (size <= 32) {
@@ -27,19 +32,19 @@ async function renderIcon(size) {
     await sharp(await renderMark(size)).toFile(file);
     return;
   }
-  const markSize = Math.round(size * 0.8);
-  await sharp({ create: { width: size, height: size, channels: 4, background } })
-    .composite([{ input: await renderMark(size, markSize), gravity: 'center' }])
-    .png()
-    .toFile(file);
+  await sharp(squareSvg, { density: 384 }).resize(size, size).png().toFile(file);
 }
 
 for (const size of iconSizes) await renderIcon(size);
 await copyFile(path.join(root, 'public/icons/icon-16.png'), path.join(root, 'public/favicon-16.png'));
 await copyFile(path.join(root, 'public/icons/icon-32.png'), path.join(root, 'public/favicon-32.png'));
-await copyFile(path.join(root, 'public/icons/icon-180.png'), path.join(root, 'public/icons/apple-touch-icon.png'));
 
-await sharp(maskableSvg, { density: 384 }).resize(512, 512).png().toFile(path.join(root, 'public/icons/maskable-512.png'));
+// Android recorta el maskable a ~2/3 del lienzo con la forma del launcher: azul
+// a sangre y la onda achicada (0.91) para quedar en la zona visible.
+await sharp(Buffer.from(maskableSvg), { density: 384 }).resize(512, 512).png().toFile(path.join(root, 'public/icons/maskable-512.png'));
+
+// iOS solo redondea las esquinas, sin recortar: el mismo ícono cuadrado.
+await sharp(squareSvg, { density: 384 }).resize(180, 180).png().toFile(path.join(root, 'public/icons/apple-touch-icon.png'));
 
 // Badge: solo la onda en blanco sobre transparente.
 const badgeWave = Buffer.from(
