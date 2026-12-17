@@ -83,3 +83,13 @@ test('el punto de la tira sale de los datos cargados', () => {
   assert.match(page, /new Set\(weekServices\.map/);
   assert.match(weekStrip, /serviceDays \? serviceDays\.has\(toLocalDateKey\(day\)\) : hasServices\(day\)/);
 });
+
+test('Inicio genera también la semana siguiente y la tarjeta muestra el coro', async () => {
+  const { readFileSync } = await import('node:fs');
+  const page = readFileSync('src/app/home/page.tsx', 'utf8');
+  const card = readFileSync('src/components/home/ServiceCard.tsx', 'utf8');
+  assert.equal((page.match(/generate_weekly_services/g) ?? []).length, 2);
+  assert.ok(page.includes("addDays(new Date(`${from}T00:00:00`), 7)"));
+  assert.match(card, /Sin coro asignado/);
+  assert.match(card, /<Avatar profile=\{m\.profile\} size='xs'/);
+});

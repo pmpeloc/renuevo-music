@@ -139,3 +139,9 @@ test('Button e IconButton no reciben `hidden` (pierde contra su inline-flex); se
     for (const tag of tags) assert.doesNotMatch(tag, /className=['"`](?:[^'"`]*\s)?hidden\b/, file);
   }
 });
+
+test('ConfirmDialog compara la palabra sin distinguir mayúsculas', async () => {
+  const { readFileSync } = await import('node:fs');
+  const src = readFileSync('src/components/ConfirmDialog.tsx', 'utf8');
+  assert.match(src, /typedWord\.trim\(\)\.toLowerCase\(\) === confirmWord\.toLowerCase\(\)/);
+});

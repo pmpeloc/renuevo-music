@@ -5,6 +5,7 @@ import { Plus, RotateCw, Search } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import type { Song } from '@/types';
 import {
+  countByFilter,
   filterCatalog,
   sortCatalog,
   type CatalogFilter,
@@ -27,6 +28,7 @@ const FILTERS: { value: CatalogFilter; label: string }[] = [
   { value: 'todas', label: 'Todas' },
   { value: 'alabanza', label: 'Alabanza' },
   { value: 'adoracion', label: 'Adoración' },
+  { value: 'sin_categoria', label: 'Sin categoría' },
   { value: 'sin_video', label: 'Sin video' },
   { value: 'sin_usar', label: 'Sin usar' },
 ];
@@ -119,6 +121,11 @@ function CancionesScreen() {
   const visible = useMemo(
     () => sortCatalog(filterCatalog(catalog, filter, search), order, search),
     [catalog, filter, search, order],
+  );
+
+  const filterCounts = useMemo(
+    () => countByFilter(catalog, FILTERS.map((f) => f.value), search),
+    [catalog, search],
   );
 
   function retry() {
@@ -223,6 +230,7 @@ function CancionesScreen() {
               {FILTERS.map((f) => (
                 <Chip key={f.value} pressed={filter === f.value} onClick={() => setFilter(f.value)}>
                   {f.label}
+                  {f.value !== 'todas' && <span className='ml-1.5 opacity-75'>{filterCounts[f.value]}</span>}
                 </Chip>
               ))}
             </div>

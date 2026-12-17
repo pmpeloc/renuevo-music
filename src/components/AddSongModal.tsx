@@ -114,7 +114,7 @@ function SongFields({
     <div className='flex flex-col gap-4'>
       <div>
         <label htmlFor={titleId} className={LABEL}>
-          Título
+          Título <span aria-hidden='true'>*</span>
         </label>
         <input
           id={titleId}
@@ -139,7 +139,7 @@ function SongFields({
         />
       </div>
       <div>
-        <p className={LABEL}>Categoría</p>
+        <p className={LABEL}>Categoría <span aria-hidden='true'>*</span></p>
         <CategoryPicker value={category} onChange={onCategory} />
         {warnMissingCategory && !category && (
           <p className='mt-1.5 text-[13px] text-warning'>
@@ -483,6 +483,18 @@ export default function AddSongModal({
   // Categoría obligatoria: al editar y al agregar una canción del catálogo sin categoría.
   const editBlocked = !!selectedSong && !editCategory;
 
+  // Qué falta para poder guardar una canción nueva o editada (no aplica al elegir del catálogo).
+  const missingHint =
+    mode === 'catalog-edit' || mode === 'catalog-new' || (showNewForm && !selectedSong)
+      ? (() => {
+          const t = mode === 'catalog-edit' ? editTitle : newTitle;
+          const c = mode === 'catalog-edit' ? editCategory : newCategory;
+          if (!t.trim()) return 'El título es obligatorio.';
+          if (!c) return 'Elegí la categoría para poder guardar.';
+          return '';
+        })()
+      : '';
+
   // Título para la búsqueda de YouTube
   const youtubeSearchQuery = selectedSong?.title ?? (mode === 'catalog-edit' ? editTitle : newTitle);
   const openYoutubeSearch = () => setShowYoutubeSearch(true);
@@ -499,7 +511,7 @@ export default function AddSongModal({
       : 'Guardar cambios'
     : editingSong
       ? 'Guardar cambios'
-      : 'Agregar a mi lista';
+      : 'Agregar a la lista';
 
   const footer = (
     <div className='flex flex-col gap-2'>
@@ -507,6 +519,9 @@ export default function AddSongModal({
         <p role='alert' className='text-sm text-danger'>
           {saveError}
         </p>
+      )}
+      {missingHint && !saving && (
+        <p className='text-[13px] text-warning'>{missingHint}</p>
       )}
       <Button
         variant='primary'
@@ -698,7 +713,7 @@ export default function AddSongModal({
                       />
                     </div>
                     <div>
-                      <p className={LABEL}>Categoría</p>
+                      <p className={LABEL}>Categoría <span aria-hidden='true'>*</span></p>
                       <CategoryPicker value={editCategory} onChange={setEditCategory} />
                       {!editCategory && (
                         <p className='mt-1.5 text-[13px] text-warning'>
@@ -773,13 +788,13 @@ export default function AddSongModal({
                   </div>
                 )}
                 <KeyPicker
-                  label='Tono'
+                  label='Tono (opcional)'
                   value={selectedKey}
                   onChange={setSelectedKey}
                   disabled={preferencesBlocked}
                 />
                 <KeyPicker
-                  label='Comienza en'
+                  label='Comienza en (opcional)'
                   value={startsIn}
                   onChange={setStartsIn}
                   hint='Si la intro empieza en otro tono.'

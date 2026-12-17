@@ -130,3 +130,20 @@ test('la relevancia separa la consulta por espacios, sin importar el orden de la
   // «Cristo Vive»: solo «Vive Cristo» tiene las dos palabras, aunque estén al revés.
   assert.deepEqual(sortCatalog(songs, 'az', 'Cristo Vive').map((s) => s.id), ['b', 'a', 'c']);
 });
+
+test('filtro «Sin categoría» y cantidades por chip', async () => {
+  const { countByFilter } = await import('../src/lib/catalogFilters.ts');
+  const list = [...SONGS, song('5', 'Sin cat', { category: null })];
+  assert.deepEqual(ids(filterCatalog(list, 'sin_categoria', '')), ['5']);
+  const counts = countByFilter(list, ['todas', 'alabanza', 'adoracion', 'sin_categoria', 'sin_usar'], '');
+  assert.deepEqual(counts, { todas: 5, alabanza: 2, adoracion: 2, sin_categoria: 1, sin_usar: 2 });
+});
+
+test('fila y página: categoría en mobile, «Sin artista», chips con cantidad', () => {
+  const row = readFileSync('src/components/songs/CatalogRow.tsx', 'utf8');
+  const page = readFileSync('src/app/canciones/page.tsx', 'utf8');
+  assert.match(row, /Sin artista/);
+  assert.match(row, /text-warning'>Sin categoría/);
+  assert.match(page, /sin_categoria/);
+  assert.match(page, /filterCounts\[f\.value\]/);
+});

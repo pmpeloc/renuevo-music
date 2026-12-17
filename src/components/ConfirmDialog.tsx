@@ -33,7 +33,7 @@ export default function ConfirmDialog({
   const descriptionId = useId();
   const wordInputId = useId();
   const [typedWord, setTypedWord] = useState('');
-  const wordMatches = !confirmWord || typedWord.trim() === confirmWord;
+  const wordMatches = !confirmWord || typedWord.trim().toLowerCase() === confirmWord.toLowerCase();
 
   return (
     <Sheet

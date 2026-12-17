@@ -341,10 +341,12 @@ function PerfilScreen({ initial, onLeave }: { initial: Profile; onLeave: () => v
                   </form>
                 ) : (
                   <div className='flex items-center gap-1'>
-                    <p className='font-display text-xl font-semibold text-text'>{me.name}</p>
+                    <p className='min-w-0 truncate font-display text-xl font-semibold text-text'>{me.name}</p>
                     <IconButton label='Editar nombre' icon={Pencil} onClick={() => setEditingName(true)} />
                   </div>
                 )}
+
+                {me.instrument && <p className='-mt-2 text-sm text-muted'>{me.instrument}</p>}
 
                 {!hasPhoto && (
                   <div className='flex flex-col items-center gap-2'>

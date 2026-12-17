@@ -56,6 +56,8 @@ export default function HomePage() {
     let cancelled = false;
     (async () => {
       await supabase.rpc('generate_weekly_services', { week_start: from });
+      // También la semana siguiente, así hay servicios al navegar hacia adelante.
+      await supabase.rpc('generate_weekly_services', { week_start: toLocalDateKey(addDays(new Date(`${from}T00:00:00`), 7)) });
       const { data, error } = await supabase
         .from('services')
         .select('*, service_members(*, profile:profiles(*)), service_songs(id)')

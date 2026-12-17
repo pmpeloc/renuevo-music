@@ -57,6 +57,23 @@ export default function ServiceCard({ service, members, songCount }: ServiceCard
         </span>
         {coro.length > 0 && <span className='whitespace-nowrap'>{coro.length} en coro</span>}
       </div>
+
+      <div className='flex min-w-0 items-center gap-2'>
+        <span className='shrink-0 text-xs font-semibold text-muted'>Coro</span>
+        {coro.length > 0 ? (
+          <ul className='flex min-w-0 flex-wrap -space-x-1.5'>
+            {coro.map((m) =>
+              m.profile ? (
+                <li key={m.id} className='min-w-0'>
+                  <Avatar profile={m.profile} size='xs' className='ring-2 ring-surface' />
+                </li>
+              ) : null,
+            )}
+          </ul>
+        ) : (
+          <span className='min-w-0 truncate text-[13px] text-muted'>Sin coro asignado</span>
+        )}
+      </div>
     </Link>
   );
 }

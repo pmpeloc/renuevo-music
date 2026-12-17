@@ -47,3 +47,15 @@ test('la categoría es obligatoria al agregar o editar una canción del listado'
   assert.match(modal, /disabled=\{!canSave \|\| saving \|\| preferencesBlocked \|\| editBlocked\}/);
   assert.match(modal, /Elegila para poder agregarla/);
 });
+
+test('formularios: obligatorios con asterisco, opcionales rotulados, ayuda y botón', async () => {
+  const { readFileSync } = await import('node:fs');
+  const src = readFileSync('src/components/AddSongModal.tsx', 'utf8');
+  assert.match(src, /Título <span aria-hidden='true'>\*<\/span>/);
+  assert.match(src, /Categoría <span aria-hidden='true'>\*<\/span>/);
+  assert.match(src, /El título es obligatorio/);
+  assert.match(src, /Tono \(opcional\)/);
+  assert.match(src, /Comienza en \(opcional\)/);
+  assert.match(src, /Agregar a la lista/);
+  assert.doesNotMatch(src, /a mi lista/);
+});

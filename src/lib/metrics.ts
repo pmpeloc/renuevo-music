@@ -107,7 +107,7 @@ export function computeMetrics({ services, members, songs, catalog, todayKey, pe
           .filter((s) => s.daysAgo === null || s.daysAgo >= DORMANT_DAYS)
           .sort(
             (a, b) =>
-              (a.daysAgo ?? Infinity) - (b.daysAgo ?? Infinity) || a.title.localeCompare(b.title),
+              (b.daysAgo ?? Infinity) - (a.daysAgo ?? Infinity) || a.title.localeCompare(b.title),
           );
 
   const teamMap = new Map<string, { profileId: string; directed: number; choir: number }>();

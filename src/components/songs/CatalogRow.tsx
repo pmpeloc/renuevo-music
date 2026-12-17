@@ -43,7 +43,7 @@ export default function CatalogRow({ song, today, onEdit, onDelete, layout }: Ca
       <tr className='border-t border-border'>
         <td className='max-w-0 py-3 pr-3 pl-4 align-middle'>
           <p className='truncate text-[15px] font-semibold text-text'>{song.title}</p>
-          {song.artist && <p className='truncate text-[13px] text-muted'>{song.artist}</p>}
+          <p className='truncate text-[13px] text-muted'>{song.artist || 'Sin artista'}</p>
         </td>
         <td className='w-32 py-3 pr-3 align-middle text-sm'>
           {song.category ? (
@@ -85,8 +85,13 @@ export default function CatalogRow({ song, today, onEdit, onDelete, layout }: Ca
         className='flex min-h-[60px] min-w-0 flex-1 items-center gap-3 py-2.5 pl-4 text-left transition-colors hover:bg-surface-2'>
         <span className='flex min-w-0 flex-1 flex-col'>
           <span className='truncate text-[15px] font-semibold text-text'>{song.title}</span>
+          {song.category ? (
+            <span className='truncate text-[13px] text-muted'>{CATEGORY_LABELS[song.category]}</span>
+          ) : (
+            <span className='truncate text-[13px] text-warning'>Sin categoría</span>
+          )}
           <span className='flex min-w-0 gap-1 text-[13px] text-muted'>
-            {song.artist && <span className='truncate'>{song.artist} ·</span>}
+            <span className='truncate'>{song.artist || 'Sin artista'} ·</span>
             {song.uses === 0 ? (
               <span className='shrink-0 whitespace-nowrap text-warning'>nunca</span>
             ) : (

@@ -80,7 +80,7 @@ test('un servicio sin director o sin canciones no tiene la lista completa', () =
   ]);
 });
 
-test('dormant: 30+ días con daysAgo y nunca usadas con null', () => {
+test('dormant: primero las nunca usadas (null), luego de más a menos días sin sonar', () => {
   const m = computeMetrics({
     services: [service('reciente', '2026-11-01'), service('hace30', '2026-10-08'), service('hace45', '2026-09-23')],
     members: [],
@@ -90,9 +90,9 @@ test('dormant: 30+ días con daysAgo y nunca usadas con null', () => {
     period: 'mes',
   });
   assert.deepEqual(m.dormant, [
-    { songId: 'treinta', title: 'Treinta', daysAgo: 30 },
-    { songId: 'dormida', title: 'Dormida', daysAgo: 45 },
     { songId: 'nueva', title: 'Nueva', daysAgo: null },
+    { songId: 'dormida', title: 'Dormida', daysAgo: 45 },
+    { songId: 'treinta', title: 'Treinta', daysAgo: 30 },
   ]);
 });
 

@@ -10,7 +10,7 @@ export type CatalogSong = Song & {
   topKey: string | null;
 };
 
-export type CatalogFilter = 'todas' | 'alabanza' | 'adoracion' | 'sin_video' | 'sin_usar';
+export type CatalogFilter = 'todas' | 'alabanza' | 'adoracion' | 'sin_categoria' | 'sin_video' | 'sin_usar';
 export type CatalogOrder = 'az' | 'za' | 'mas' | 'menos';
 
 function matchesFilter(song: CatalogSong, filter: CatalogFilter): boolean {
@@ -20,6 +20,8 @@ function matchesFilter(song: CatalogSong, filter: CatalogFilter): boolean {
     case 'alabanza':
     case 'adoracion':
       return song.category === filter;
+    case 'sin_categoria':
+      return !song.category;
     case 'sin_video':
       // Igual que la fila: un link que no es de YouTube cuenta como sin video.
       return !song.youtube_url || !extractYoutubeId(song.youtube_url);
@@ -33,6 +35,17 @@ export function filterCatalog(songs: CatalogSong[], filter: CatalogFilter, query
   return songs.filter(
     (song) => matchesFilter(song, filter) && songSearchScore(song, query) > 0,
   );
+}
+
+// Cantidad por filtro, sobre las canciones que pasan la búsqueda.
+export function countByFilter(
+  songs: CatalogSong[],
+  filters: CatalogFilter[],
+  query: string,
+): Record<CatalogFilter, number> {
+  const counts = {} as Record<CatalogFilter, number>;
+  for (const filter of filters) counts[filter] = filterCatalog(songs, filter, query).length;
+  return counts;
 }
 
 const byTitle = (a: CatalogSong, b: CatalogSong) => a.title.localeCompare(b.title, 'es');

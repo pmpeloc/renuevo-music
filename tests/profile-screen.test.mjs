@@ -89,3 +89,7 @@ test('guardar en Perfil avisa al menú para que refresque el perfil', () => {
   assert.match(hook, /removeEventListener\(PROFILE_UPDATED_EVENT/);
   assert.equal((page.match(/dispatchEvent\(new Event\(PROFILE_UPDATED_EVENT\)\)/g) ?? []).length, 2);
 });
+
+test('muestra el instrumento bajo el nombre', () => {
+  assert.match(page, /me\.instrument && <p[^>]*>\{me\.instrument\}<\/p>/);
+});
