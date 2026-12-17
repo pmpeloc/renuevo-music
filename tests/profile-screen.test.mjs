@@ -1,0 +1,76 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+
+const read = (file) => readFileSync(file, 'utf8');
+const page = read('src/app/perfil/page.tsx');
+const push = read('src/hooks/usePushSubscription.ts');
+const install = read('src/components/PWAInstallButton.tsx');
+const { orderMyServices } = await import('../src/lib/profileServices.ts');
+
+test('la página no recarga, no usa alert ni habla de cerrar sesión', () => {
+  assert.doesNotMatch(page, /window\.location\.reload/);
+  assert.doesNotMatch(page, /\balert\(/);
+  assert.doesNotMatch(page, /Cerrar sesión/);
+});
+
+test('tiene las secciones y textos del diseño', () => {
+  for (const text of ['Cambiar de perfil', 'Qué tocás', 'Tus servicios', 'Avisos del equipo', 'Eliminar mi perfil']) {
+    assert.ok(page.includes(text), `falta «${text}»`);
+  }
+  assert.match(page, /<Avatar[^>]*size='xl'/);
+  assert.match(page, /<Chip/);
+  assert.match(page, /<Switch/);
+  assert.match(page, /<PageHeader/);
+});
+
+test('quitar foto y eliminar perfil pasan por ConfirmDialog', () => {
+  assert.match(page, /import ConfirmDialog from '@\/components\/ConfirmDialog'/);
+  assert.match(page, /confirmWord=['"{]+eliminar/);
+  assert.match(page, /showRemovePhoto && \(\s*<ConfirmDialog[\s\S]*?onConfirm=\{confirmRemovePhoto\}/);
+  assert.match(page, /showDelete && \(\s*<ConfirmDialog[\s\S]*?onConfirm=\{confirmDelete\}/);
+});
+
+test('instalar en iOS abre la guía', () => {
+  assert.match(page, /installState === 'ios'/);
+  assert.match(page, /<InstallGuideSheet/);
+  assert.match(install, /export function InstallGuideSheet/);
+  assert.match(install, /<Sheet/);
+});
+
+test('los guardados no recargan y muestran error si fallan', () => {
+  assert.match(page, /setMe\(/);
+  assert.match(page, /role='alert'/);
+  assert.match(page, /No pudimos guardar/);
+});
+
+test('el permiso de avisos solo se pide desde una función del usuario', () => {
+  assert.match(push, /export function usePushSubscription/);
+  assert.match(push, /subscribe/);
+  const effects = push.match(/useEffect\(\(\) => \{[\s\S]*?\n  \}, \[[^\]]*\]\);/g) ?? [];
+  assert.ok(effects.length > 0);
+  for (const effect of effects) assert.doesNotMatch(effect, /requestPermission/);
+  assert.match(push, /Notification\.requestPermission\(\)/);
+  assert.doesNotMatch(page, /requestPermission/);
+});
+
+test('textos viejos fuera', () => {
+  assert.doesNotMatch(page, /Habilitálas/);
+  assert.doesNotMatch(page, /toda tu historial/);
+});
+
+test('sin colores hex ni window.confirm en la página', () => {
+  assert.doesNotMatch(page, /#[0-9a-fA-F]{3,8}\b/);
+  assert.doesNotMatch(page, /confirm\(/);
+});
+
+test('Tus servicios: próximos primero (más cercano arriba), luego los últimos 5', () => {
+  const mk = (id, date) => ({ service_id: id, date, type: 'jueves', role: 'coro' });
+  const items = [
+    mk('a', '2026-12-01'), mk('b', '2026-12-10'), mk('c', '2026-12-24'), mk('d', '2026-12-17'),
+    mk('e', '2026-11-01'), mk('f', '2026-11-08'), mk('g', '2026-11-15'), mk('h', '2026-11-22'), mk('i', '2026-11-29'),
+    mk('a', '2026-12-01'),
+  ];
+  const ordered = orderMyServices(items, '2026-12-17');
+  assert.deepEqual(ordered.map((i) => i.service_id), ['d', 'c', 'b', 'a', 'i', 'h', 'g']);
+});

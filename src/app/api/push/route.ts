@@ -82,3 +82,17 @@ export async function PUT(req: NextRequest) {
     return NextResponse.json({ error: 'Error al suscribir' }, { status: 500 });
   }
 }
+
+// DELETE /api/push — Quitar la suscripción de un dispositivo
+export async function DELETE(req: NextRequest) {
+  try {
+    const { endpoint } = await req.json();
+    if (!endpoint) return NextResponse.json({ error: 'Falta el endpoint' }, { status: 400 });
+    const supabase = getSupabaseAdmin();
+    await supabase.from('push_subscriptions').delete().eq('endpoint', endpoint);
+    return NextResponse.json({ ok: true });
+  } catch (err) {
+    console.error('Unsubscribe error:', err);
+    return NextResponse.json({ error: 'Error al quitar la suscripción' }, { status: 500 });
+  }
+}
