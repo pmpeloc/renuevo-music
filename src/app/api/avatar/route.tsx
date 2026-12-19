@@ -1,8 +1,6 @@
 import { ImageResponse } from 'next/og';
 import { NextRequest } from 'next/server';
 
-export const runtime = 'edge';
-
 const COLOR_MAP: Record<string, { bg: string; text: string }> = {
   purple: { bg: '#EEEDFE', text: '#26215C' },
   teal:   { bg: '#E1F5EE', text: '#085041' },
