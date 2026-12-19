@@ -24,6 +24,8 @@ La migración `20260717000000_song_delete_cascade.sql` alinea las claves foráne
 
 ## Verificación local
 
+Node 26 (`.nvmrc` y `engines` en `package.json`: `>=26 <27`).
+
 ```powershell
 npm install
 npm run lint
@@ -34,7 +36,7 @@ El build necesita las variables públicas válidas para inicializar el cliente S
 
 ## Despliegue
 
-`vercel.json` declara Next.js, `npm install`, `next build`, salida `.next` y encabezados sin caché para `/sw.js`. El flujo normal despliega la revisión integrada a `main` mediante la integración Git de Vercel. Aplicar primero las migraciones compatibles y recién después desplegar la aplicación que depende de ellas.
+`vercel.json` declara Next.js, `npm install`, `next build`, salida `.next` y encabezados sin caché para `/sw.js`. El service worker es propio (`public/sw.js`, registrado por `ServiceWorkerRegister`); no hay plugin PWA. El flujo normal despliega la revisión integrada a `main` mediante la integración Git de Vercel. Aplicar primero las migraciones compatibles y recién después desplegar la aplicación que depende de ellas.
 
 ## Comprobaciones posteriores
 
