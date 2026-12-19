@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
-import webpush from 'web-push';
+import { sendNotification, setVapidDetails } from 'web-push';
 import { getSupabaseAdmin } from '@/lib/supabase';
 
-webpush.setVapidDetails(
+setVapidDetails(
   process.env.VAPID_SUBJECT!,
   process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY!,
   process.env.VAPID_PRIVATE_KEY!
@@ -31,7 +31,7 @@ export async function POST(req: NextRequest) {
     await Promise.allSettled(
       subs.map(async (sub) => {
         try {
-          await webpush.sendNotification(
+          await sendNotification(
             { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
             payload
           );
