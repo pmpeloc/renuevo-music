@@ -32,3 +32,4 @@ hacer o no está claro, anotalo en el informe en vez de inventar.
 | N.º | Tarea | Tamaño | Estado |
 | :- | :- | :- | :- |
 | 001 | [Seguridad de dependencias: Next.js, next-pwa y Node](tareas/001-seguridad-dependencias.md) | Chica a mediana (solo dependencias y configuración; sin pantallas nuevas) | Hecha; revisada por Claude Code (`/api/avatar` pasa de Edge a Node y se ignora el `AGENTS.md` de `next dev`) y en producción |
+| 002 | [web-push 4, @types/node 26 y menores al día](tareas/002-majors-y-menores.md) | Chica a mediana (dependencias, la ruta de avisos y su test) | Lista para lanzar |
