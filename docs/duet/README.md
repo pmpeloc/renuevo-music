@@ -1,0 +1,34 @@
+# Trabajo con Claude Duet
+
+Claude Duet (https://claude.ai/duet) hace las tareas que le prepara Claude Code, para usar sus créditos. Claude Code
+no puede entrar a Duet, así que el pase es por archivos en este repo (mismo proceso que en Ventaly).
+
+**Tope de gasto: USD 500 en total, compartido con Ventaly** (Misael, 2026-12-17; se ve en «Uso» de Duet). Antes de
+cada tarea Misael mira el saldo; si la tarea puede pasarse, no se lanza. Cada tarea trae su tamaño estimado.
+
+## Cómo es el ciclo
+
+1. **Claude Code** escribe la tarea en `docs/duet/tareas/NNN-<nombre>.md` (qué, archivos, criterios, cómo probar),
+   la commitea en `main` y la pushea.
+2. **Misael** abre Duet y le pega el mensaje de arranque de abajo, con el número de tarea.
+3. **Duet** trabaja en la rama `duet/NNN-<nombre>` (desde `main`), commitea, pushea y deja el informe en
+   `docs/duet/informes/NNN-<nombre>.md` dentro de esa misma rama. Nunca mergea a `main`.
+4. **Claude Code** baja la rama, corre las pruebas, revisa rompiendo a propósito, corrige o devuelve, mergea a `main`
+   y publica en producción (https://renuevo-music.vercel.app).
+
+Lo que nunca hace Duet: tocar producción (Vercel, Supabase), cargar o pedir secretos, mergear a `main`, mandar
+mensajes al equipo de alabanza.
+
+## Mensaje de arranque para Duet (Misael lo pega, cambiando NNN)
+
+Sos Claude Duet trabajando para Claude Code en Renuevo Music. Cloná `pmpeloc/renuevo-music`. Leé `README.md`,
+`docs/architecture.md`, `docs/operations.md`, `docs/duet/README.md` y la tarea `docs/duet/tareas/NNN-*.md`, y hacé
+solo eso. Trabajá en la rama `duet/NNN-*` desde `main`, commiteá con Conventional Commits en español, pusheá la rama
+y dejá el informe en `docs/duet/informes/`. No mergees a main ni toques producción. Si algo de la tarea no se puede
+hacer o no está claro, anotalo en el informe en vez de inventar.
+
+## Tareas
+
+| N.º | Tarea | Tamaño | Estado |
+| :- | :- | :- | :- |
+| 001 | [Seguridad de dependencias: Next.js, next-pwa y Node](tareas/001-seguridad-dependencias.md) | Chica a mediana (solo dependencias y configuración; sin pantallas nuevas) | Lista para lanzar |
