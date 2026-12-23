@@ -22,6 +22,19 @@ Para una base nueva, ejecutar `supabase/schema.sql` una vez. Después, aplicar l
 
 La migración `20260717000000_song_delete_cascade.sql` alinea las claves foráneas de canciones con `ON DELETE CASCADE`. Verificar primero en un entorno no productivo. Antes de aplicarla en producción, obtener autorización explícita y confirmar que existe un respaldo recuperable.
 
+## Carga de acordes desde La Cuerda
+
+`scripts/importar-lacuerda.mjs` busca en La Cuerda las canciones que todavía no tienen acordes. Usa `NEXT_PUBLIC_SUPABASE_URL` y `NEXT_PUBLIC_SUPABASE_ANON_KEY`. El informe va fuera del repo y no lleva letra.
+
+```powershell
+# Solo informa: no escribe en la base
+node --env-file=.env.local scripts/importar-lacuerda.mjs --informe ../acordes-lacuerda.json
+# Además guarda lo encontrado, como «Sin revisar»
+node --env-file=.env.local scripts/importar-lacuerda.mjs --informe ../acordes-lacuerda.json --guardar
+```
+
+Espera 5 segundos entre pedidos, así que tarda. Si se corta, se vuelve a correr con el mismo `--informe` y sigue desde ahí. Se detiene solo ante el primer rechazo de La Cuerda, si falla un guardado o con tres errores seguidos. `--guardar` escribe en la base que indiquen las variables: contra producción, pedir antes autorización explícita. No reemplaza acordes que ya existan.
+
 ## Verificación local
 
 Node 26 (`.nvmrc` y `engines` en `package.json`: `>=26 <27`).
