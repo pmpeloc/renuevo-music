@@ -5,14 +5,13 @@ import type { Profile, ServiceMember } from '@/types';
 import Sheet from '@/components/ui/Sheet';
 import Button from '@/components/ui/Button';
 import Chip from '@/components/ui/Chip';
-import { draftFromMembers, type TeamDraft } from '@/lib/teamChanges';
+import { blockedText, draftFromMembers, type TeamBase, type TeamEdit, type TeamSave } from '@/lib/teamChanges';
 
 type EditTeamSheetProps = {
   members: ServiceMember[];
   profiles: Profile[];
   onClose: () => void;
-  /** Recibe el borrador. Devuelve false si no se pudo guardar. */
-  onSave: (draft: TeamDraft) => Promise<boolean>;
+  onSave: (edit: TeamEdit) => Promise<TeamSave>;
 };
 
 export default function EditTeamSheet({ members, profiles, onClose, onSave }: EditTeamSheetProps) {
@@ -21,7 +20,8 @@ export default function EditTeamSheet({ members, profiles, onClose, onSave }: Ed
   const [adoraciones, setAdoraciones] = useState<string[]>(initial.adoraciones);
   const [coro, setCoro] = useState<string[]>(initial.coro);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [base, setBase] = useState<TeamBase>({ seen: initial, unsure: [] });
 
   // Una persona no puede dirigir alabanzas y adoraciones a la vez: se la saca de las
   // opciones de un rol si está elegida para el otro, salvo que ya tenga este rol.
@@ -41,11 +41,14 @@ export default function EditTeamSheet({ members, profiles, onClose, onSave }: Ed
 
   async function handleSave() {
     setSaving(true);
-    setError(false);
-    const ok = await onSave({ alabanzas, adoraciones, coro });
+    setError(null);
+    const result = await onSave({ base, draft: { alabanzas, adoraciones, coro } });
     setSaving(false);
-    if (ok) onClose();
-    else setError(true);
+    setBase(result.base);
+    if (result.state !== 'saved') setError('No pudimos guardar el equipo. Probá de nuevo.');
+    else if (result.blocked.length > 0) {
+      setError(blockedText(result.blocked, (id) => profiles.find((p) => p.id === id)?.name));
+    } else onClose();
   }
 
   function renderOptions(options: Profile[], isPressed: (id: string) => boolean, onToggle: (id: string) => void) {
@@ -74,7 +77,7 @@ export default function EditTeamSheet({ members, profiles, onClose, onSave }: Ed
         <div className='flex flex-col gap-3'>
           {error && (
             <p role='alert' className='text-sm text-danger'>
-              No pudimos guardar el equipo. Probá de nuevo.
+              {error}
             </p>
           )}
           <div className='flex gap-3'>
