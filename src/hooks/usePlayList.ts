@@ -60,7 +60,25 @@ export function usePlayList(serviceId: string | null, songId: string | null, pro
     setAttempt((n) => n + 1);
   }
 
-  return { list, failed, retry };
+  /** Guarda el orden de una canción para este servicio; `null` es el habitual. Devuelve si se pudo. */
+  async function saveRoute(itemId: string, route: string | null): Promise<boolean> {
+    try {
+      const { data, error } = await supabase.from('service_songs').update({ route }).eq('id', itemId).select('id');
+      if (error || !data.length) return false;
+    } catch {
+      return false;
+    }
+    setList(
+      (current) =>
+        current && {
+          ...current,
+          items: current.items.map((item) => (item.id === itemId ? { ...item, route } : item)),
+        },
+    );
+    return true;
+  }
+
+  return { list, failed, retry, saveRoute };
 }
 
 /** El capo de cada canción para este perfil: primero el del teléfono, después el del servidor. */

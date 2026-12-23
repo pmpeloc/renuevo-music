@@ -14,12 +14,14 @@ import { parseChart } from '@/lib/chart';
 import { editHref, playHref } from '@/lib/chartLinks';
 import { displayKey, renderChord } from '@/lib/chords';
 import { followRoute, keyName, shownLines } from '@/lib/playView';
+import { resolveRoute } from '@/lib/route';
 import { loadPrefs, savePrefs, type ViewPrefs } from '@/lib/viewPrefs';
 import type { SongChart } from '@/types';
 import FullView, { type FullFit } from './FullView';
 import ListView, { type ViewHandle } from './ListView';
 import PlayHeader, { DetailChip } from './PlayHeader';
 import RouteBar from './RouteBar';
+import RouteSheet from './RouteSheet';
 import ViewSheet from './ViewSheet';
 
 const LINK =
@@ -47,7 +49,7 @@ export function PlayLoading() {
 }
 
 export default function PlayScreen({ profileId, serviceId, itemId, songId }: PlayScreenProps) {
-  const { list, failed, retry } = usePlayList(serviceId, songId, profileId);
+  const { list, failed, retry, saveRoute } = usePlayList(serviceId, songId, profileId);
   const { capoFor, changeCapo } = useCapos(profileId);
   const [prefs, setPrefs] = useState(() => loadPrefs());
   useWakeLock();
@@ -120,6 +122,7 @@ export default function PlayScreen({ profileId, serviceId, itemId, songId }: Pla
         onPrefs={changePrefs}
         capo={capoFor(item.song.id)}
         onCapo={(capo) => changeCapo(item.song.id, capo)}
+        onRoute={(route) => saveRoute(item.id, route)}
       />
     </PlayFrame>
   );
@@ -135,12 +138,25 @@ type PlayItemViewProps = {
   onPrefs: (change: Partial<ViewPrefs>) => void;
   capo: number;
   onCapo: (capo: number) => void;
+  onRoute: (route: string | null) => Promise<boolean>;
 };
 
 /** Una canción. No se vuelve a montar al pasar a otra, para que el foco siga en «Siguiente». */
-function PlayItemView({ item, chart, serviceId, backHref, step, prefs, onPrefs, capo, onCapo }: PlayItemViewProps) {
+function PlayItemView({
+  item,
+  chart,
+  serviceId,
+  backHref,
+  step,
+  prefs,
+  onPrefs,
+  capo,
+  onCapo,
+  onRoute,
+}: PlayItemViewProps) {
   const viewRef = useRef<ViewHandle>(null);
   const [viewOpen, setViewOpen] = useState(false);
+  const [routeOpen, setRouteOpen] = useState(false);
   const [fit, setFit] = useState<FullFit | null>(null);
   const [place, setPlace] = useState({ itemId: item.id, index: 0 });
   const wide = useMediaQuery('(min-width: 1024px)');
@@ -155,7 +171,7 @@ function PlayItemView({ item, chart, serviceId, backHref, step, prefs, onPrefs, 
 
   const parsed = useMemo(() => parseChart(chart?.body ?? '').chart, [chart]);
   // Entran las secciones del recorrido, una vez cada una y en el orden en que aparecen.
-  const route = parsed.route;
+  const route = useMemo(() => resolveRoute(parsed, item.route), [parsed, item.route]);
   const sections = useMemo(
     () =>
       [...new Set(route)].flatMap((id) => {
@@ -222,6 +238,7 @@ function PlayItemView({ item, chart, serviceId, backHref, step, prefs, onPrefs, 
               setPlace({ itemId: item.id, index });
               viewRef.current?.goTo(route[index]);
             }}
+            onEdit={serviceId ? () => setRouteOpen(true) : undefined}
           />
         )}
       </PlayHeader>
@@ -262,6 +279,18 @@ function PlayItemView({ item, chart, serviceId, backHref, step, prefs, onPrefs, 
           capo={capo}
           onCapo={onCapo}
           editHref={editHref(address)}
+        />
+      )}
+      {routeOpen && (
+        <RouteSheet
+          chart={parsed}
+          override={item.route}
+          onSave={async (next) => {
+            const saved = await onRoute(next);
+            if (saved) setPlace({ itemId: item.id, index: 0 });
+            return saved;
+          }}
+          onClose={() => setRouteOpen(false)}
         />
       )}
     </>
