@@ -17,15 +17,16 @@ type Mark = { column: number; chord: string | null; before: string; after: strin
 
 /** Las marcas de una palabra de un renglón de acordes, o `null` si la palabra es letra. */
 function readMarks(word: string, column: number): Mark[] | null {
-  if (IS_REPEAT.test(word) || /^(?:\|+|[-–:/%]+)$/.test(word)) return [{ column, chord: null, before: word, after: '' }];
+  if (IS_REPEAT.test(word) || /^(?:\|+|[-–:/%()]+)$/.test(word)) return [{ column, chord: null, before: word, after: '' }];
   const [, open, inside] = word.match(/^(\(*)(.*)$/)!;
   // El paréntesis final es del acorde en «C7(9)» y del grupo en «(G D)».
   for (let end = inside.length; end > 0; end--) {
     const chord = inside.slice(0, end);
     if (parseChord(chord)) {
-      return [{ column: column + open.length, chord: toAmerican(chord), before: open, after: inside.slice(end) }];
+      return [{ column: column + open.length, chord: toAmerican(chord), before: open, after: inside.slice(end).replaceAll('*', '') }];
     }
-    if (inside[end - 1] !== ')') break;
+    // «G*» lleva a una nota al pie: el acorde es G.
+    if (!/[)*]/.test(inside[end - 1])) break;
   }
   // «G-D-Em»
   const parts = word.split('-');
@@ -109,6 +110,13 @@ function readTitle(line: string): Title | null {
   }
   const colon = text.match(/^([^:]+):\s*(.*)$/);
   if (colon && sectionName(clean(colon[1]).name)) return build(colon[1], colon[2]);
+
+  // «Intro D - A»: hacen falta dos acordes, porque «Coro A» o «Solo La» pueden ser otra cosa.
+  const followed = text.match(/^(\p{L}[\p{L}-]*(?:\s+\d+)?)\s+(.+)$/u);
+  if (followed && sectionName(followed[1])) {
+    const chords = readChordLine(followed[2])?.filter((m) => m.chord) ?? [];
+    if (chords.length > 1) return build(followed[1], followed[2]);
+  }
 
   const bare = text.replace(/^\((.*)\)$/, '$1');
   const known = sectionName(clean(bare).name);

@@ -250,3 +250,21 @@ G  A  D`;
     issues: [],
   });
 });
+
+test('reconoce los acordes entre paréntesis separados por espacios', () => {
+  assert.equal(song('( G  D/F#  Em )'), '( [G] [D/F#] [Em] )');
+  assert.equal(song('( D           A )\nLuz de mi camino'), 'Lu[D]z de mi cami[A]no');
+});
+
+test('un acorde con asterisco es el mismo acorde', () => {
+  assert.equal(song('D*          A/C#*\nLuz de mi camino'), '[D]Luz de mi ca[A/C#]mino');
+  assert.equal(song('G* D*'), '[G] [D]');
+});
+
+test('un título sin dos puntos seguido de acordes abre la sección', () => {
+  assert.equal(body('Intro D - A  (2 veces)'), '{Intro}\n[D] - [A] (2 veces)');
+  assert.equal(body('Verso 2 G D'), '{Verso 2}\n[G] [D]');
+  // Con un solo acorde o con letra, no alcanza para decirlo.
+  assert.equal(song('Coro de mi casa'), 'Coro de mi casa');
+  assert.equal(song('Solo La'), 'Solo La');
+});
