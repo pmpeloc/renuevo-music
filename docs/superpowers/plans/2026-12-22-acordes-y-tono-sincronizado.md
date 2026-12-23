@@ -109,7 +109,7 @@ Formato de `body`: `{Coro}` abre una sección, `[G]letra` ubica el acorde, y `{o
 - [ ] Tests de `chart`: `serializeChart(parseChart(x).chart)` conserva `x`; un id desconocido en `{orden}` queda en `issues` y se saltea; texto antes de la primera
   sección va a una llamada «Canción»; un cuerpo vacío no falla; `wordGroups` de `[D]ma[A]ñana azul` deja `ma` y `ñana` juntos y `azul` aparte.
 - [ ] Tests de `importChart`, con letra inventada:
-  - acordes sobre letra: `"D          A\nLuz de mi camino"` → `[D]Luz de mi ca[A]mino`; un acorde más allá del final agrega espacios; `\r\n`, tabulaciones y
+  - acordes sobre letra: `"D           A\nLuz de mi camino"` → `[D]Luz de mi ca[A]mino`; un acorde más allá del final agrega espacios; `\r\n`, tabulaciones y
     espacios duros se normalizan;
   - renglón solo de acordes → renglón instrumental; ChordPro entra igual; renglones Do-Re-Mi se guardan en americano;
   - «A mi Dios» y «La, la, la» son letra: un renglón es de acordes solo si **todas** sus palabras lo son (se aceptan `|`, `-`, `(2x)`, `x2`);
@@ -230,7 +230,8 @@ parseVersion(html: string): string | null                            // texto li
 - [ ] En `/acordes` de una canción sin acordes, busca sola y muestra las versiones con vista previa. Elegir una la guarda con `source = 'lacuerda'` y `reviewed = false`.
 - [ ] `scripts/importar-lacuerda.mjs`: por defecto solo informa; con `--guardar`, escribe. Agrupa por artista, respeta los 5 s, se puede retomar y corta al primer 403
   o 429. Usa la primera versión de la página que tenga acordes. Guarda solo con `insert`: si la canción ya tiene acordes, la saltea. El informe (encontradas, dudosas y
-  faltantes) va a la ruta de `--informe`, fuera del repo, sin letras. Las dudosas no se guardan.
+  faltantes) va a la ruta de `--informe`, fuera del repo, sin letras. Las dudosas no se guardan. Tampoco las que tienen un aviso «Parece un renglón de acordes»:
+  esos acordes quedaron como letra y no cambiarían de tono. Van a la lista para revisar a mano.
 - [ ] Commit: `feat: acordes de La Cuerda como respaldo`.
 
 ### Tarea 8: Enviar desde Cifra Club y «Completar acordes»
@@ -260,6 +261,9 @@ modificar `src/app/manifest.json/route.ts`, `public/sw.js`, `src/app/canciones/p
 ## Bloque D: tono en vivo y sin internet (Duet 006)
 
 ### Tarea 9: Tono sincronizado
+
+> `key_changed_by` no tiene clave foránea (rompería `profile:profiles(*)`): el nombre se busca entre los perfiles cargados y, si no está,
+> el aviso va sin nombre.
 
 **Files:** crear `src/lib/liveSongs.ts`, `src/hooks/useLiveService.ts`, `src/components/play/{KeySheet,KeyNotice,ConnectionBar}.tsx`, `tests/live-songs.test.mjs`;
 modificar `PlayScreen.tsx`, `AddSongModal.tsx`, `KeyPicker.tsx`.

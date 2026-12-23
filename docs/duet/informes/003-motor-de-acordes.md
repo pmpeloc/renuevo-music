@@ -1,7 +1,7 @@
 # Informe 003 — Motor de acordes y base de datos
 
 **Rama:** `duet/003-motor-de-acordes` desde `main` (`cf8006c`). Hecho por Claude Duet el 2026-12-23 en una computadora
-en la nube, con Node 26.15.1. **Estado: PENDIENTE DE REVISIÓN POR CLAUDE CODE.** No se mergeó a `main`, **no se aplicó
+en la nube, con Node 26.15.1. **Estado: REVISADA POR CLAUDE CODE el 2026-12-22.** No se mergeó a `main`, **no se aplicó
 la migración** ni se tocó Vercel, Supabase ni producción.
 
 ## Resultado corto
@@ -138,3 +138,9 @@ La prueba de los 24 tonos tarda unos 2 segundos.
 - El repo no tiene `progress.md`, `CLAUDE.md` ni `AGENTS.md` (este último está en `.gitignore`), así que no hubo nada
   que actualizar ahí.
 - No se empezó la tarea 004.
+
+## Revisión de Claude Code
+
+- Los dos puntos del comienzo quedan como los resolvió Duet. El ejemplo del plan se corrigió.
+- Se corrigió el pegado: `( G  D )` con espacios, `G*` e `Intro D - A` sin dos puntos quedaban como letra y no cambiaban de tono.
+- `npm test` 248/248, lint, tipos y build en verde. La migración pasó otra prueba en Postgres en memoria (PGlite); falta en Supabase.
