@@ -2,7 +2,7 @@
 import { useEffect, useId, useMemo, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { Song, SongCategory, SongKeyHistory, MusicalKey, ServiceSong } from '@/types';
-import { extractYoutubeId, getYoutubeThumbnail, searchSongs } from '@/lib/utils';
+import { extractYoutubeId, getActiveProfileId, getYoutubeThumbnail, searchSongs } from '@/lib/utils';
 import KeyPicker from './songs/KeyPicker';
 import CategoryPicker from './CategoryPicker';
 import { X, Search, Video, Info, Plus, RotateCw } from 'lucide-react';
@@ -414,7 +414,12 @@ export default function AddSongModal({
     if (editingSong) {
       const { data, error } = await supabase
         .from('service_songs')
-        .update({ key: selectedKey, starts_in: startsIn, notes: notes.trim() || null })
+        .update({
+          notes: notes.trim() || null,
+          // Lo que no se tocó no se manda: mientras tanto otro pudo cambiarlo desde «Tocar».
+          ...(startsIn !== editingSong.starts_in && { starts_in: startsIn }),
+          ...(selectedKey !== editingSong.key && { key: selectedKey, key_changed_by: getActiveProfileId() }),
+        })
         .eq('id', editingSong.id)
         .select('*, song:songs(*), profile:profiles(*)')
         .single();

@@ -70,6 +70,28 @@ export async function loadVersions(songId: string, client: Client = supabase): P
   return (data ?? []) as unknown as ChartVersion[];
 }
 
+/** Los acordes de esas canciones. De los que ya se tienen, solo baja los que cambiaron. */
+export async function loadCharts(
+  songIds: string[],
+  known: Map<string, SongChart> = new Map(),
+  client: Client = supabase,
+): Promise<Map<string, SongChart>> {
+  const read = async (columns: string, ids: string[]) => {
+    const { data, error } = await client.from('song_charts').select(columns).in('song_id', ids);
+    if (error) throw new Error(`No se pudieron leer los acordes: ${error.message}`);
+    return (data ?? []) as unknown as SongChart[];
+  };
+  if (!songIds.length) return new Map();
+  if (!known.size) return new Map((await read('*', songIds)).map((chart) => [chart.song_id, chart]));
+
+  const versions = await read('song_id, version', songIds);
+  const changed = versions.filter(({ song_id, version }) => known.get(song_id)?.version !== version);
+  const fresh = changed.length ? await read('*', changed.map(({ song_id }) => song_id)) : [];
+  const charts = new Map([...known, ...fresh.map((chart) => [chart.song_id, chart] as const)]);
+  const alive = new Set(versions.map(({ song_id }) => song_id));
+  return new Map([...charts].filter(([songId]) => alive.has(songId)));
+}
+
 /** Canciones que ya tienen acordes. `null` si no se sabe: sin red, o con la tabla todavía sin crear. */
 export async function loadChartedSongs(client: Client = supabase): Promise<Set<string> | null> {
   const { data, error } = await client.from('song_charts').select('song_id');

@@ -14,8 +14,9 @@ import {
   SERVICE_DAY,
   ROLE_LABELS,
 } from '@/types';
-import { formatDate, serviceDisplayName } from '@/lib/utils';
+import { formatDate, getActiveProfileId, serviceDisplayName } from '@/lib/utils';
 import { loadChartedSongs } from '@/lib/chartStore';
+import { keepPlayPage, keepService } from '@/lib/keepService';
 import { directorsInOrder } from '@/lib/serviceOrder';
 import { buildWhatsAppText } from '@/lib/shareText';
 import AddSongModal from '@/components/AddSongModal';
@@ -93,6 +94,11 @@ export default function ServiceDetailPage() {
     setSongs(songsRes.data ?? []);
     setAllProfiles(profilesRes.data ?? []);
     setChartedSongs(charted);
+    // Para tocar sin internet. No se espera, y si falla la pantalla sigue igual.
+    if (songsRes.data && membersRes.data) {
+      const names = Object.fromEntries((profilesRes.data ?? []).map(({ id, name }) => [id, name]));
+      void keepService(id, getActiveProfileId(), { songs: songsRes.data, members: membersRes.data, names });
+    }
 
     if (svcRes.data?.date) {
       const { data: siblings } = await supabase
@@ -112,6 +118,8 @@ export default function ServiceDetailPage() {
     setLoading(true);
     loadData();
   }, [loadData]);
+
+  useEffect(keepPlayPage, []);
 
   // ── Supabase Realtime ──
   useEffect(() => {

@@ -231,9 +231,9 @@ test('lo que viene en la dirección le gana a lo que quedó de antes', async () 
 
 test('actualizar el service worker no borra lo compartido', async () => {
   const { caches, dispatch } = serviceWorker();
-  for (const name of [SHARE_CACHE, 'renuevo-v2', 'renuevo-v3']) await caches.open(name);
+  for (const name of [SHARE_CACHE, 'renuevo-v2', 'renuevo-v3', 'renuevo-v4']) await caches.open(name);
   await dispatch('activate');
-  assert.deepEqual([...caches.stores.keys()].sort(), ['renuevo-v3', SHARE_CACHE].sort());
+  assert.deepEqual([...caches.stores.keys()].sort(), ['renuevo-v4', SHARE_CACHE].sort());
 });
 
 test('los demás POST pasan de largo y las respuestas de La Cuerda no quedan guardadas', async () => {
@@ -241,7 +241,7 @@ test('los demás POST pasan de largo y las respuestas de La Cuerda no quedan gua
   assert.equal(await send('/api/push', share({})), undefined);
   assert.equal(await send('/api/lacuerda?titulo=x'), undefined);
   await send('/canciones');
-  assert.deepEqual([...caches.stores.keys()], ['renuevo-v3']);
+  assert.deepEqual([...caches.stores.keys()], ['renuevo-v4']);
 });
 
 test('el manifest y el service worker hablan de lo mismo, y los avisos push no cambiaron', () => {

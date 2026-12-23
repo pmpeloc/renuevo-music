@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, SkipBack, SkipForward, SlidersHorizontal } from 'lucide-react';
+import { ArrowLeft, ChevronDown, SkipBack, SkipForward, SlidersHorizontal } from 'lucide-react';
 import IconButton from '@/components/ui/IconButton';
 
 type PlayHeaderProps = {
@@ -17,13 +17,31 @@ type PlayHeaderProps = {
 
 const CHIP = 'rounded-lg border px-2 text-[13px] leading-[22px] font-bold whitespace-nowrap';
 
-export function DetailChip({ children, tone = 'key' }: { children: ReactNode; tone?: 'key' | 'plain' | 'warning' }) {
+type DetailChipProps = {
+  children: ReactNode;
+  tone?: 'key' | 'plain' | 'warning';
+  /** Con esto es un botón que abre una hoja. */
+  onClick?: () => void;
+};
+
+export function DetailChip({ children, tone = 'key', onClick }: DetailChipProps) {
   const tones = {
     key: 'border-tint-border bg-tint text-accent-soft',
     plain: 'border-border bg-surface text-muted',
     warning: 'border-border bg-surface text-warning',
   };
-  return <span className={`${CHIP} ${tones[tone]}`}>{children}</span>;
+  if (!onClick) return <span className={`${CHIP} ${tones[tone]}`}>{children}</span>;
+  // El área táctil llega a 44 px con ::after: crece hacia el título, que no se toca, y no hacia el recorrido.
+  return (
+    <button
+      type='button'
+      aria-haspopup='dialog'
+      onClick={onClick}
+      className={`relative inline-flex items-center gap-1 after:absolute after:-top-4 after:-bottom-1 after:inset-x-0 after:content-[''] hover:brightness-110 ${CHIP} ${tones[tone]}`}>
+      {children}
+      <ChevronDown size={14} aria-hidden='true' />
+    </button>
+  );
 }
 
 export default function PlayHeader({ backHref, title, details, step, onView, children }: PlayHeaderProps) {
