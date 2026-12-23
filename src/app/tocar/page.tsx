@@ -38,12 +38,15 @@ function Tocar() {
       </PlayFrame>
     );
   }
+  const serviceId = params.get('servicio');
+  const songId = params.get('cancion');
   return (
     <PlayScreen
+      key={serviceId ?? songId} // al pasar de canción dentro del servicio sigue siendo la misma
       profileId={profileId}
-      serviceId={params.get('servicio')}
+      serviceId={serviceId}
       itemId={params.get('item')}
-      songId={params.get('cancion')}
+      songId={songId}
     />
   );
 }

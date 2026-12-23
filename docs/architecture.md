@@ -59,6 +59,8 @@ Lo que entra desde esas dos páginas queda «Sin revisar» hasta que alguien toc
 
 `/tocar` carga de una vez todas las canciones del servicio con sus acordes, y pasa de una a otra cambiando la dirección con `history.replaceState`. En Lista el texto se desplaza; en Entera, `src/lib/fitText.ts` elige la letra más grande con la que entra todo a partir de lo que mide el navegador, y si no entra lo reparte en páginas. Usa `service_songs.key` si es del mismo modo que `original_key`; si no, muestra los acordes en su tono original y avisa. `service_songs.route` reemplaza el recorrido solo en ese servicio (`src/lib/route.ts`).
 
+Dentro de un servicio, `/tocar` mantiene el tono y el recorrido al día con `useLiveService`; la posición en la pantalla no se comparte. `src/lib/liveSongs.ts` decide cuándo un tono está confirmado (`live`): solo cuando termina bien una lectura completa que empezó con los avisos ya andando y después de la última conexión, vuelta a la app o recuperación de la red. Mientras tanto la barra dice «Comprobando el tono…» o «Sin conexión, el tono puede haber cambiado», el tono pierde el color y no se puede cambiar. Con la pantalla a la vista se relee cada 20 segundos, con 5 de espera máxima: si se pierde un aviso, un tono viejo figura como confirmado 25 segundos a lo sumo. «Deshacer» manda la revisión que se está viendo, así que no pisa un cambio posterior.
+
 Las preferencias de vista quedan en cada dispositivo (`localStorage`, `renuevo:vista`). El capo se guarda primero ahí (`renuevo:capo`, por perfil) y después en `profile_song_capo`; lo que no se pudo mandar se reintenta al volver a abrir.
 
 Cada edición de `song_charts` sube `version` y guarda la anterior (`trg_keep_song_chart_version`). Cada cambio de una fila de `service_songs` sube `rev` (`trg_bump_service_song_rev`), que sirve para quedarse con el dato más nuevo cuando los avisos llegan desordenados. El tono de un servicio se cambia con `change_service_song_key`, que corre «comienza en» el mismo intervalo y, si recibe la revisión esperada, no pisa un cambio posterior.
@@ -67,7 +69,11 @@ Cada edición de `song_charts` sube `version` y guarda la anterior (`trg_keep_so
 
 ## Tiempo real, PWA y notificaciones
 
-Supabase Realtime publica cambios de `services`, `service_members`, `service_songs` y `song_charts`; la pantalla de servicio se suscribe a su canal. El manifest, los iconos, `ServiceWorkerRegister` y `/offline` sostienen la experiencia PWA. El manifest declara `share_target`: `public/sw.js` atiende ese `POST /recibir`, guarda el texto en la caché `renuevo-compartido` y redirige a `/recibir`, que lo lee una vez y lo borra. Web Push usa una suscripción del navegador y claves VAPID; el envío se realiza desde `/api/push`.
+Supabase Realtime publica cambios de `services`, `service_members`, `service_songs` y `song_charts`; la pantalla de servicio y `/tocar` se suscriben cada una a su canal. El manifest, los iconos, `ServiceWorkerRegister` y `/offline` sostienen la experiencia PWA. El manifest declara `share_target`: `public/sw.js` atiende ese `POST /recibir`, guarda el texto en la caché `renuevo-compartido` y redirige a `/recibir`, que lo lee una vez y lo borra. Web Push usa una suscripción del navegador y claves VAPID; el envío se realiza desde `/api/push`.
+
+**Tocar sin internet.** Al abrir un servicio, o `/tocar`, `src/lib/serviceCache.ts` guarda en `localStorage` las canciones, los acordes, los nombres y el equipo (`renuevo:servicio:<id>`); quedan los últimos 8 servicios y, si no hay lugar, se borra el más viejo. Los capos ya estaban en `renuevo:capo`. `/tocar` abre desde ahí, siempre sin confirmar. El service worker (caché `renuevo-v4`) guarda una copia de `/tocar` y de los archivos de `/_next/static/` que nombra su HTML, al instalarse y cuando la pantalla de servicio manda `GUARDAR_TOCAR`; la usa si no hay red, si el servidor falla o si no responde en 4 segundos, sin mirar los parámetros. Para que esa lista esté completa, `/tocar` no usa imports dinámicos. Los pedidos `_rsc` de `/tocar` y todo lo que va a Supabase no pasan por la caché.
+
+Cuando hay una versión nueva, `ServiceWorkerRegister` recarga la app, salvo en `/tocar`: ahí espera a que se salga de esa pantalla.
 
 ## Límite de seguridad
 

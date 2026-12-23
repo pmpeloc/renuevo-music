@@ -4,6 +4,7 @@ import { useLiveService } from '@/hooks/useLiveService';
 import { capoOf, loadCapos, mergeCapos, setCapo, syncCapos } from '@/lib/capo';
 import { loadCharts, markReviewed } from '@/lib/chartStore';
 import { songsInOrder } from '@/lib/serviceOrder';
+import { readSnapshot, saveSnapshot } from '@/lib/serviceCache';
 import { supabase } from '@/lib/supabase';
 import type { MusicalKey, ServiceMember, ServiceSong, Song, SongChart } from '@/types';
 
@@ -15,6 +16,8 @@ export type PlayItem = {
   startsIn: MusicalKey | null;
   route: string | null;
 };
+
+const EXTRAS_LIMIT = 10_000;
 
 /** Lo que acompaña a las canciones. */
 type Extras = {
@@ -41,15 +44,23 @@ async function loadSong(songId: string): Promise<Song | null> {
   return data;
 }
 
+/** Lo que quedó en el teléfono de la última vez. */
+function savedExtras(serviceId: string | null): Extras | null {
+  const saved = serviceId ? readSnapshot(serviceId) : null;
+  if (!saved) return null;
+  const { members, names, charts } = saved;
+  return { song: null, members, names, charts: new Map(charts.map((chart) => [chart.song_id, chart])) };
+}
+
 /**
  * Todas las canciones del servicio, con sus acordes, de una vez: pasar a la siguiente no espera a la red. El tono y la
- * lista se mantienen al día solos; `state` dice si están confirmados.
+ * lista se mantienen al día solos; `state` dice si están confirmados. Sin internet abre con lo último que se guardó.
  */
 export function usePlayList(serviceId: string | null, songId: string | null, profileId: string) {
-  const [extras, setExtras] = useState<Extras | null>(null);
+  const [extras, setExtras] = useState(() => savedExtras(serviceId));
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const known = useRef<Extras | null>(null);
+  const known = useRef(extras);
   const turn = useRef(0);
   const songIds = useRef<string[]>([]);
 
@@ -76,6 +87,8 @@ export function usePlayList(serviceId: string | null, songId: string | null, pro
     songIds.current = ids ? ids.split(',') : [];
     if (!ready) return;
     const mine = ++turn.current;
+    // Una red que ni anda ni avisa: después de un rato se puede reintentar. Si al final llega, sirve igual.
+    const limit = setTimeout(() => mine === turn.current && setFailed(true), EXTRAS_LIMIT);
     (async () => {
       const [around, song, charts] = await Promise.all([
         serviceId ? loadMembers(serviceId) : { members: [], names: {} },
@@ -85,10 +98,19 @@ export function usePlayList(serviceId: string | null, songId: string | null, pro
       if (mine !== turn.current) return;
       setFailed(false);
       update({ ...around, song, charts });
-    })().catch(() => {
-      if (mine === turn.current) setFailed(true); // con algo cargado se sigue con eso
-    });
+    })()
+      .catch(() => {
+        if (mine === turn.current) setFailed(true); // con algo cargado se sigue con eso
+      })
+      .finally(() => clearTimeout(limit));
+    return () => clearTimeout(limit);
   }, [serviceId, songId, ids, ready, confirmed, attempt, update]);
+
+  useEffect(() => {
+    if (!serviceId || !loaded || !extras) return;
+    const { members, names, charts } = extras;
+    saveSnapshot(serviceId, { songs, members, names, charts: [...charts.values()] });
+  }, [serviceId, loaded, songs, extras]);
 
   const items = useMemo<PlayItem[] | null>(() => {
     if (!extras || !ready) return null;

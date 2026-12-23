@@ -3,15 +3,21 @@
 // Estrategia: network-first + auto-reload al actualizar
 // ============================================================
 
-const CACHE_NAME = 'renuevo-v3';
+const CACHE_NAME = 'renuevo-v4';
 // Lo que llega por «Compartir», hasta que /recibir lo lee. Los mismos nombres están en src/lib/incoming.ts.
 const SHARE_CACHE = 'renuevo-compartido';
 const SHARE_KEY = '/recibir/compartido';
+// «Tocar» abre sin internet. La copia es una sola: la canción y el servicio van en la dirección y los lee la página.
+const PLAY_PAGE = '/tocar';
+const PLAY_WAIT = 4000;
 
 // Instalación: activar inmediatamente sin esperar tabs cerradas
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(['/offline'])),
+    Promise.all([
+      caches.open(CACHE_NAME).then((cache) => cache.addAll(['/offline'])),
+      savePlayPage().catch(() => {}), // si no se puede ahora, la pide la pantalla del servicio
+    ]),
   );
   // Forzar activación inmediata del nuevo SW sin esperar
   self.skipWaiting();
@@ -50,6 +56,58 @@ async function receiveShare(request) {
   return Response.redirect('/recibir', 303);
 }
 
+/** Guarda «Tocar» y los archivos que nombra. */
+async function savePlayPage() {
+  const cache = await caches.open(CACHE_NAME);
+  const page = await fetch(PLAY_PAGE, { cache: 'no-cache' });
+  if (!page.ok || page.redirected) return;
+  const html = await page.clone().text();
+  const files = new Set(html.match(/\/_next\/static\/[^"'\\\s<>)]+/g));
+  await Promise.all(
+    [...files].map(async (file) => {
+      if (await cache.match(file)) return;
+      const response = await fetch(file);
+      if (!response.ok) throw new Error(`No se pudo guardar ${file}`);
+      await cache.put(file, response);
+    }),
+  );
+  // Al final: si faltó algo, sigue valiendo la copia anterior, que está completa.
+  await cache.put(PLAY_PAGE, page);
+}
+
+/** La de la red. Sin red, o si tarda, la copia. */
+async function openPlayPage(request) {
+  const cache = await caches.open(CACHE_NAME);
+  const saved = await cache.match(PLAY_PAGE);
+  if (!saved) return fetch(request);
+  return Promise.race([
+    fetch(request).then(
+      (response) => (response.status >= 500 ? saved : response),
+      () => saved,
+    ),
+    new Promise((resolve) => setTimeout(resolve, PLAY_WAIT, saved)),
+  ]);
+}
+
+/** Los archivos de una versión no cambian nunca: el que ya está no se vuelve a pedir. */
+async function openStatic(request) {
+  const cache = await caches.open(CACHE_NAME);
+  const saved = await cache.match(request, { ignoreSearch: true });
+  if (saved && (saved.headers.get('cache-control') || '').includes('immutable')) return saved;
+  try {
+    const response = await fetch(request);
+    if (response.ok) cache.put(request, response.clone()).catch(() => {});
+    return response.ok || !saved ? response : saved;
+  } catch (error) {
+    if (saved) return saved;
+    throw error;
+  }
+}
+
+self.addEventListener('message', (event) => {
+  if (event.data?.type === 'GUARDAR_TOCAR') event.waitUntil(savePlayPage().catch(() => {}));
+});
+
 // Fetch: network-first para el mismo origen, dejar pasar lo externo
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
@@ -64,6 +122,18 @@ self.addEventListener('fetch', (event) => {
 
   // Las versiones de La Cuerda se eligen en el momento: no quedan guardadas en el teléfono.
   if (url.pathname === '/api/lacuerda') return;
+
+  if (url.pathname === PLAY_PAGE) {
+    // Los datos con los que Next pasa de una pantalla a otra no son la página. Van directo a la red, y si fallan Next
+    // abre la página entera.
+    if (url.searchParams.has('_rsc') || event.request.headers.get('RSC')) return;
+    event.respondWith(openPlayPage(event.request));
+    return;
+  }
+  if (url.pathname.startsWith('/_next/static/')) {
+    event.respondWith(openStatic(event.request));
+    return;
+  }
 
   // Para navegación (HTML), siempre red primero — offline muestra página vacante
   event.respondWith(

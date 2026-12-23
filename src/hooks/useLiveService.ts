@@ -8,6 +8,7 @@ import {
   type LiveSnapshot,
   type LiveWatch,
 } from '@/lib/liveSongs';
+import { readSnapshot } from '@/lib/serviceCache';
 import { supabase } from '@/lib/supabase';
 import { getActiveProfileId } from '@/lib/utils';
 import type { MusicalKey, ServiceSong } from '@/types';
@@ -72,6 +73,7 @@ export function useLiveService(serviceId: string | null, onChart?: (songId: stri
   useEffect(() => {
     if (!serviceId) return;
     const watch = createLiveWatch({
+      initial: readSnapshot(serviceId)?.songs,
       read: (signal) => readSongs(serviceId, signal),
       ping: pingRealtime,
       onChange(snapshot) {

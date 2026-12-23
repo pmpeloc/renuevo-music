@@ -1,14 +1,34 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
+import { usePathname } from 'next/navigation';
 
 export default function ServiceWorkerRegister() {
   const [updating, setUpdating] = useState(false);
   const pendingReload = useRef(false);
+  // En plena reunión no se recarga nada: la versión nueva espera a que se salga de «Tocar».
+  const playing = usePathname() === '/tocar';
+  const playingRef = useRef(playing);
 
-  function triggerReload() {
+  function reloadWhenPossible() {
+    if (playingRef.current || document.visibilityState !== 'visible') {
+      pendingReload.current = true;
+      return;
+    }
+    pendingReload.current = false;
     setUpdating(true);
-    setTimeout(() => window.location.reload(), 2000);
+    setTimeout(() => {
+      if (playingRef.current) {
+        // Entró a tocar mientras se avisaba.
+        pendingReload.current = true;
+        setUpdating(false);
+      } else window.location.reload();
+    }, 2000);
   }
+
+  useEffect(() => {
+    playingRef.current = playing;
+    if (pendingReload.current) reloadWhenPossible();
+  }, [playing]);
 
   useEffect(() => {
     if (!('serviceWorker' in navigator)) return;
@@ -21,10 +41,7 @@ export default function ServiceWorkerRegister() {
           if (document.visibilityState === 'visible') {
             reg.update();
             // Si había un reload pendiente (app estaba en background), ejecutarlo ahora
-            if (pendingReload.current) {
-              pendingReload.current = false;
-              triggerReload();
-            }
+            if (pendingReload.current) reloadWhenPossible();
           }
         });
       })
@@ -32,14 +49,7 @@ export default function ServiceWorkerRegister() {
 
     // Escuchar el mensaje SW_UPDATED que manda el SW al activarse
     const handleMessage = (event: MessageEvent) => {
-      if (event.data?.type !== 'SW_UPDATED') return;
-
-      if (document.visibilityState === 'visible') {
-        triggerReload();
-      } else {
-        // App en background: marcar para recargar cuando el usuario la abra
-        pendingReload.current = true;
-      }
+      if (event.data?.type === 'SW_UPDATED') reloadWhenPossible();
     };
 
     navigator.serviceWorker.addEventListener('message', handleMessage);
