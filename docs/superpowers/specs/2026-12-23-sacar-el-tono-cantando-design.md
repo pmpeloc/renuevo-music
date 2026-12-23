@@ -1,6 +1,6 @@
 # Sacar el tono cantando
 
-**Estado:** esperando la aprobación de Misael.
+**Estado:** diseño y maqueta aprobados por Misael el 23/12/2026.
 Lo marcado con **[propuesta]** lo decidió Claude Code.
 
 ## Para qué
