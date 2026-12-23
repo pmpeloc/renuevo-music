@@ -17,6 +17,9 @@ Con esto, quien dirige canta en su casa, con la voz sola, y sale con el tono pue
 
 - El audio no se sube: la app escucha y saca el tono en el celular.
 - Recomienda ajustar el tono según la voz de quien canta.
+- El rango de voz se guarda en la base (23/12/2026): son dos notas, no audio. Reemplaza, para este dato, lo de no guardar datos personales
+  nuevos hasta el ingreso con Google.
+- Se publica primero en prueba, para que la use el equipo, y se ajusta con esos usos.
 - La app propone opciones y la persona elige de oído, oyendo los acordes (enfoque B).
 
 ## Fuera de esta entrega
@@ -24,7 +27,7 @@ Con esto, quien dirige canta en su casa, con la voz sola, y sale con el tono pue
 - Letra y acordes desde un audio: es el pedido siguiente.
 - Analizar un archivo, un video de YouTube o la banda completa. Solo la voz de una persona, por el micrófono.
 - Afinador, corrección de afinación y puntajes. La app no opina sobre cómo canta nadie.
-- Guardar o compartir grabaciones y rangos de voz.
+- Guardar o compartir grabaciones.
 - Recordatorios de «falta el tono».
 
 ## Enfoques
@@ -58,7 +61,7 @@ coro, sin música.           ▶ G  el más probable         Las notas altas te 
 ```
 
 **1. Cantá.** Se pide la estrofa y el coro seguidos, porque las notas más bajas suelen estar en la estrofa y las más altas en el coro: con el
-coro solo, la app podría bajar el tono y dejar la estrofa imposible. **[propuesta]** Antes de pedir el micrófono dice «Se analiza en tu celular. No se guarda ni se envía». Muestra el tiempo y que está
+coro solo, la app podría bajar el tono y dejar la estrofa imposible. **[propuesta]** Antes de pedir el micrófono dice «Se analiza en tu celular. Tu voz no se guarda ni se envía». Muestra el tiempo y que está
 escuchando. Se puede tocar «Listo» cuando hay 10 segundos de voz clara; se corta sola a los 90. **[propuesta]**
 
 **2. Elegí.** Hasta tres tonos, ordenados. «El más probable» se muestra solo si le saca ventaja clara al segundo. Al tocar uno se oye
@@ -84,11 +87,11 @@ La recomendación nunca se aplica sola.
 
 - Una vez por persona, un minuto: «Cantá la nota más grave que te sale cómoda» y «la más aguda que te sale cómoda, sin forzar». Cada nota se sostiene
   2 segundos y se puede repetir. **[propuesta]**
-- Se guarda solo en ese celular (`localStorage`), por perfil: hasta el ingreso con Google no se guardan datos personales nuevos en
-  la base. Si cambia de celular, la repite.
+- Se guarda en el perfil, en la base: nota más grave y más aguda, como texto (por ejemplo `A2` y `E4`), y cuándo se midió. Sirve desde cualquier
+  dispositivo. Hasta el ingreso con Google queda con los mismos permisos abiertos que el resto del perfil.
 - En Perfil, una tarjeta «Mi voz» muestra las dos notas, con «Medir de nuevo» y «Borrar».
-- Se usa el rango del dueño de la lista donde está la canción, no el de quien tiene el celular. Si ese rango no está en el celular, es como no tener
-  rango, y no se ofrece medir la voz de otro.
+- Se usa el rango del dueño de la lista donde está la canción, no el de quien tiene el celular. Si esa persona no lo midió, es como no tener rango, y no se
+  ofrece medir la voz de otro.
 
 ### Cuando algo no sale
 
@@ -104,37 +107,43 @@ Al cerrar la hoja, en cualquier paso, se apaga el micrófono, se corta el sonido
 
 ## Cómo está hecho
 
-- **Sin servidor, sin migración y sin costo por uso.** Todo con lo que trae el navegador (micrófono y Web Audio).
+- **Sin servidor propio y sin costo por uso.** El análisis se hace todo con lo que trae el navegador (micrófono y Web Audio).
 - El micrófono se pide sin cancelación de eco, reducción de ruido ni volumen automático: deforman la voz cantada.
 - **Análisis, en módulos sin pantalla ni micrófono,** que reciben muestras y devuelven un resultado, así se prueban con archivos:
   notas cantadas → afinación general → cuánto dura cada nota → parecido con cada uno de los 24 tonos → hasta tres opciones con su puntaje.
 - Si la canción ya tiene acordes, solo se ofrecen tonos de su mismo modo, mayor o menor: con otro modo, `displayKey` no transporta y en
   «Tocar» se vería el tono original. Sin acordes, se consideran los 24. **[propuesta]**
 - Los acordes se sintetizan en el momento, sin archivos de audio.
+- Una migración: las dos notas y la fecha en `profiles`, y la tabla de intentos de la prueba.
 - La grabación vive en la memoria. No va a `localStorage`, a la caché, a los registros ni a la red.
 - Tonos y transporte salen de `src/lib/chords.ts` y `MUSICAL_KEYS`.
 
 ## Orden de trabajo
 
-1. **Prueba de precisión, antes de cualquier pantalla (Claude Code).** Al menos 10 grabaciones reales de 4 personas o más, con voces de varón
-   y de mujer, cantando sin música. Rodrigo, o alguien con teclado, dice el tono de cada una. **Se sigue si el tono correcto está entre las tres
-   opciones en 9 de cada 10, y primero en 7 de cada 10.** Se mide como va a funcionar: con el modo conocido si la canción tiene acordes.
-   **También se prueba el oído:** en una página descartable, 3 personas que no tocan eligen entre las tres opciones de cada grabación, y aciertan 8 de
-   cada 10. Sin eso, la B no sirve aunque el análisis ande bien. Si no llega a cualquiera de las dos metas, se vuelve a hablar con Misael para ir a la C. Las grabaciones se
-   usan solo para esto, no se versionan y se borran al terminar.
-2. **Maqueta** de los tres pasos a 360 px, para que la apruebe Misael.
-3. **Análisis y sonido**, con sus tests (Duet).
-4. **Pantallas**, según la maqueta (Duet).
-5. **Revisión en celulares reales, iPhone incluido** (Claude Code y el equipo), y publicación.
+1. **Maqueta** a 360 px, para que la apruebe Misael.
+2. **Análisis y sonido,** ajustados al principio con melodías sintéticas y con lo que haya de audios reales: los que mande el equipo y, si
+   Misael baja alguna transmisión propia, fragmentos donde la voz se oye casi sola. El tono de esas canciones sale de la lista de ese servicio.
+3. **Publicación en prueba:** una pantalla aparte, «Sacar el tono (en prueba)», con los tres pasos y «Medir mi voz». Se elige la canción y se canta.
+   No cambia ninguna lista: muestra el tono y, si la persona quiere, lo carga a mano. Dice «Está en prueba: confirmalo antes del ensayo».
+   - Cada intento guarda en la base, **solo como texto**: persona, canción, las notas detectadas con su duración, las opciones, la elegida y la
+     versión del análisis. Con eso se puede ajustar y volver a calcular sin tener el audio. La pantalla lo dice: «Guardamos las notas que
+     cantaste para mejorar la prueba, no tu voz».
+   - Después, quien sabe el tono real (Rodrigo, o la persona con un teclado) lo anota en el intento.
+   - Lo que esta prueba no puede ver son los errores al detectar cada nota: si las notas guardadas no tienen sentido, se pide un audio de ese caso.
+4. **Ajuste.** Con al menos 10 intentos con tono confirmado, de 4 personas o más: **el correcto está entre las tres opciones en 9 de cada
+   10, es el primero en 7 de cada 10, y quienes no tocan lo eligen de oído en 8 de cada 10.** Si no llega después de ajustar, se habla con Misael para ir a la C.
+5. **Integración** en «Agregar canción», «Editar canción» y Perfil. Se quita la pantalla de prueba y se borran los intentos.
+
+Programa Duet los pasos 2, 3 y 5; Claude Code hace la maqueta, la migración con respaldo y OK de Misael, la revisión y el ajuste.
 
 ## Cómo se prueba
 
 - Análisis: melodías sintéticas en los 24 tonos, desafinadas parejo, con vibrato, con silencios, con ruido y corriéndose de tono; y los casos de la tabla.
 - Recomendación: entra, no entra por arriba, por abajo, por los dos lados y sin rango.
-- Que ninguna parte de la grabación salga del celular: se revisan los pedidos de red mientras se usa.
+- Que ninguna parte de la grabación salga del celular, solo las notas como texto: se revisan los pedidos de red mientras se usa.
 - En celulares reales: permiso, bloqueo en medio de la grabación, y app instalada en iPhone y Android.
 
 ## Queda a criterio de quien programa
 
-El método para detectar notas, los umbrales (ajustados con las grabaciones del paso 1), los márgenes de comodidad y el timbre de los acordes. Una
+El método para detectar notas, los umbrales (ajustados con los intentos de la prueba), los márgenes de comodidad y el timbre de los acordes. Una
 librería solo si es chica, de licencia libre compatible y mejora la precisión medida.
