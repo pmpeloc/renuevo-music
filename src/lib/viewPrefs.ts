@@ -1,0 +1,58 @@
+import type { Notation } from './chords.ts';
+
+export type ViewPrefs = {
+  /** `null`: según el ancho de la pantalla. */
+  layout: 'list' | 'full' | null;
+  listSize: number;
+  /** `null`: la letra más grande con la que entra todo. */
+  fullSize: number | null;
+  content: 'both' | 'chords' | 'lyrics';
+  notation: Notation;
+  speed: number;
+};
+
+export const VIEW_KEY = 'renuevo:vista';
+export const DEFAULT_PREFS: ViewPrefs = {
+  layout: null,
+  listSize: 18,
+  fullSize: null,
+  content: 'both',
+  notation: 'american',
+  speed: 3,
+};
+export const SIZE_RANGE = { min: 12, max: 40 };
+export const SPEED_RANGE = { min: 1, max: 10 };
+
+type Range = { min: number; max: number };
+type Storage = Pick<globalThis.Storage, 'getItem' | 'setItem'>;
+
+const inRange = (value: unknown, { min, max }: Range): value is number =>
+  Number.isInteger(value) && (value as number) >= min && (value as number) <= max;
+const oneOf = <T extends string>(value: unknown, options: readonly T[]): value is T => options.includes(value as T);
+
+/** Las preferencias de este dispositivo. Lo dañado o de otra época vuelve a su valor inicial, campo por campo. */
+export function loadPrefs(storage: Storage = localStorage): ViewPrefs {
+  let saved: Partial<Record<keyof ViewPrefs, unknown>>;
+  try {
+    saved = Object(JSON.parse(storage.getItem(VIEW_KEY) ?? '{}'));
+  } catch {
+    return DEFAULT_PREFS;
+  }
+  const { layout, listSize, fullSize, content, notation, speed } = saved;
+  return {
+    layout: oneOf(layout, ['list', 'full']) ? layout : DEFAULT_PREFS.layout,
+    listSize: inRange(listSize, SIZE_RANGE) ? listSize : DEFAULT_PREFS.listSize,
+    fullSize: inRange(fullSize, SIZE_RANGE) ? fullSize : DEFAULT_PREFS.fullSize,
+    content: oneOf(content, ['both', 'chords', 'lyrics']) ? content : DEFAULT_PREFS.content,
+    notation: oneOf(notation, ['american', 'latin', 'degrees']) ? notation : DEFAULT_PREFS.notation,
+    speed: inRange(speed, SPEED_RANGE) ? speed : DEFAULT_PREFS.speed,
+  };
+}
+
+export function savePrefs(prefs: ViewPrefs, storage: Storage = localStorage): void {
+  try {
+    storage.setItem(VIEW_KEY, JSON.stringify(prefs));
+  } catch {
+    // Sin lugar o en modo privado: vale hasta cerrar.
+  }
+}

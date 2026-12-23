@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* Celular acostado: hay ancho de sobra y casi nada de alto. */
+@custom-variant short (@media (orientation: landscape) and (max-height: 540px));
+
 /* Tailwind v4 deja el cursor por defecto en los botones: se vuelve a la manito en todo lo que se puede tocar. */
 @layer base {
   button:not(:disabled),

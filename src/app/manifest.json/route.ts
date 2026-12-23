@@ -9,7 +9,7 @@ const manifest = {
   display: 'standalone',
   background_color: '#0D1117',
   theme_color: '#0D1117',
-  orientation: 'portrait',
+  orientation: 'any',
   icons: [
     { src: `/icons/icon-48.png?v=${PWA_ASSET_VERSION}`, sizes: '48x48', type: 'image/png' },
     { src: `/icons/icon-72.png?v=${PWA_ASSET_VERSION}`, sizes: '72x72', type: 'image/png' },

@@ -58,7 +58,9 @@ export default function ChartLine({ line, content, ...view }: ChartView & { line
         <span key={i} className='inline-block max-w-full align-bottom'>
           {group.map(({ chord, text }, j) => (
             <span key={j} className='inline-block max-w-full align-bottom [overflow-wrap:anywhere]'>
-              <span className='block min-h-[1.22em] pr-[0.35em]'>{chord && <Chord text={chord} {...view} />}</span>
+              <span className={`block min-h-[1.22em] ${hasText ? 'pr-[0.35em]' : 'pr-[1.1em]'}`}>
+                {chord && <Chord text={chord} {...view} />}
+              </span>
               {hasText && <span className='block min-h-[1.22em]'>{keepSpaces(text)}</span>}
             </span>
           ))}

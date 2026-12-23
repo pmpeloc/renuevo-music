@@ -16,6 +16,7 @@ import {
 } from '@/types';
 import { formatDate, serviceDisplayName } from '@/lib/utils';
 import { loadChartedSongs } from '@/lib/chartStore';
+import { directorsInOrder } from '@/lib/serviceOrder';
 import { buildWhatsAppText } from '@/lib/shareText';
 import AddSongModal from '@/components/AddSongModal';
 import AppShell from '@/components/AppShell';
@@ -41,13 +42,6 @@ function serviceRefOf(svc: Service | null | undefined): string {
     ? 'jueves'
     : `${SERVICE_DAY[svc.type].toLowerCase()} de ${SERVICE_LABELS[svc.type].toLowerCase()}`;
 }
-
-type DirectorMember = ServiceMember & {
-  role: 'director_alabanzas' | 'director_adoraciones';
-};
-
-const isDirector = (m: ServiceMember): m is DirectorMember =>
-  m.role === 'director_alabanzas' || m.role === 'director_adoraciones';
 
 type SongEditor = { profileId: string; song: ServiceSong | null };
 
@@ -394,13 +388,8 @@ export default function ServiceDetailPage() {
   const dateFormatted = formatDate(new Date(service.date + 'T12:00:00'));
 
   // ── Secciones de directores (la propia primero) ──
-  const directors = members.filter(isDirector);
+  const directors = directorsInOrder(members, profile.id);
   const coro = members.filter((m) => m.role === 'coro');
-  const sortedDirectors = [...directors].sort((a, b) => {
-    if (a.profile_id === profile.id) return -1;
-    if (b.profile_id === profile.id) return 1;
-    return 0;
-  });
   const directorIds = new Set(directors.map((m) => m.profile_id));
   // Canciones cargadas por alguien que ya no dirige: no desaparecen.
   const orphanSongs = songs.filter((s) => !directorIds.has(s.profile_id));
@@ -472,7 +461,7 @@ export default function ServiceDetailPage() {
                   />
                 </section>
               ) : (
-                sortedDirectors.map((member) => {
+                directors.map((member) => {
                   const isMe = member.profile_id === profile.id;
                   return (
                     <DirectorSongList
