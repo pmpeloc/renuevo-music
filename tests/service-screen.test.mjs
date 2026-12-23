@@ -65,9 +65,23 @@ test('cada rol de director admite varias personas, como el coro', () => {
   assert.match(editTeam, /adoraciones\.includes\(id\), toggle\(setAdoraciones\)/);
 });
 
-test('guardar equipo calcula altas y bajas contra lo asignado', () => {
-  assert.match(page, /computeTeamChanges\(members, draft\)/);
-  assert.match(editTeam, /onSave\(\{ alabanzas, adoraciones, coro \}\)/);
+test('guardar equipo manda lo que se vio al abrir y el borrador, y recuerda lo ya hecho', () => {
+  assert.match(editTeam, /onSave\(\{ base, draft: \{ alabanzas, adoraciones, coro \} \}\)/);
+  assert.match(editTeam, /useState<TeamBase>\(\{ seen: initial, unsure: \[\] \}\)/);
+  assert.match(editTeam, /setBase\(result\.base\)/);
+});
+
+test('guardar equipo no usa el equipo de la pantalla y avisa solo lo que hizo', () => {
+  const save = page.match(/async function saveTeam[\s\S]*?\n  \}\n/)[0];
+  assert.match(save, /saveTeamChanges\(edit, teamStore\(id\)\)/);
+  assert.doesNotMatch(save, /\bmembers\b/);
+  assert.match(save, /if \(result\.state === 'unread'\) return result;\s+watchRef\.current\?\.saved\(\);/);
+  assert.match(save, /of result\.added\) await notifyAssigned/);
+  assert.match(save, /of result\.removed\) await notifyRemoved/);
+});
+
+test('sumar a quien ya está no es un error de la base', () => {
+  assert.match(page, /onConflict: 'service_id,profile_id,role', ignoreDuplicates: true/);
 });
 
 test('sin perfil activo todavía se ve el skeleton, no «no existe»', () => {

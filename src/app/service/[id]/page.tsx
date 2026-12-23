@@ -31,7 +31,7 @@ import EmptyState from '@/components/ui/EmptyState';
 import Skeleton from '@/components/ui/Skeleton';
 import TeamPanel from '@/components/service/TeamPanel';
 import EditTeamSheet from '@/components/service/EditTeamSheet';
-import { computeTeamChanges, type TeamDraft } from '@/lib/teamChanges';
+import { saveTeamChanges, type TeamEdit, type TeamSave, type TeamStore } from '@/lib/teamChanges';
 import DirectorSongList from '@/components/service/DirectorSongList';
 import CopyListDialog from '@/components/service/CopyListDialog';
 import ServiceNotice from '@/components/service/ServiceNotice';
@@ -104,6 +104,40 @@ async function readService(id: string, signal: AbortSignal): Promise<ServiceData
     charted,
   };
 }
+
+/** El equipo en la base, para guardar solo lo que cambió cada uno (`teamChanges.ts`). */
+const teamStore = (id: string): TeamStore => ({
+  async read(signal) {
+    const { data, error } = await supabase
+      .from('service_members')
+      .select('*, profile:profiles(*)')
+      .eq('service_id', id)
+      .abortSignal(signal);
+    if (error) throw error;
+    return data;
+  },
+  async remove(members) {
+    const { data, error } = await supabase
+      .from('service_members')
+      .delete()
+      .in('id', members.map((m) => m.id))
+      .select('id');
+    if (error) throw error;
+    return data;
+  },
+  // Si otro sumó a la misma persona en este instante, esa fila se saltea y no vuelve en la respuesta.
+  async add(slots) {
+    const { data, error } = await supabase
+      .from('service_members')
+      .upsert(
+        slots.map((slot) => ({ service_id: id, ...slot })),
+        { onConflict: 'service_id,profile_id,role', ignoreDuplicates: true },
+      )
+      .select('profile_id, role');
+    if (error) throw error;
+    return data;
+  },
+});
 
 let channels = 0;
 
@@ -261,30 +295,18 @@ function ServiceDetail({ id }: { id: string }) {
     }
   }
 
-  // ── Guardar equipo (diferencia entre el borrador y lo asignado) ──
-  async function saveTeam(draft: TeamDraft): Promise<boolean> {
-    const { toRemove, toAdd } = computeTeamChanges(members, draft);
-
-    if (toRemove.length > 0) {
-      const { error } = await supabase
-        .from('service_members')
-        .delete()
-        .in('id', toRemove.map((m) => m.id));
-      if (error) return false;
-    }
-    if (toAdd.length > 0) {
-      const { error } = await supabase
-        .from('service_members')
-        .insert(toAdd.map((w) => ({ service_id: id, ...w })));
-      if (error) {
-        watchRef.current?.saved();
-        return false;
-      }
-    }
+  // ── Guardar equipo (solo lo que cambió esta persona, sobre lo que hay en la base) ──
+  async function saveTeam(edit: TeamEdit): Promise<TeamSave> {
+    const result = await saveTeamChanges(edit, teamStore(id));
+    if (result.state === 'unread') return result;
     watchRef.current?.saved();
-    for (const w of toAdd) await notifyAssigned(w.profile_id, w.role);
-    for (const m of toRemove) await notifyRemoved(m);
-    return true;
+    const notified = (async () => {
+      for (const s of result.added) await notifyAssigned(s.profile_id, s.role);
+      for (const m of result.removed) await notifyRemoved(m);
+    })();
+    // Si quedó a medias se avisa lo que sí se hizo, sin demorar el error en la hoja.
+    if (result.state === 'saved') await notified;
+    return result;
   }
 
   // ── Quitar miembro / canción (siempre confirmado) ──
