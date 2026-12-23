@@ -110,7 +110,7 @@ lecturas y escrituras de la base se probaron con un cliente de Supabase simulado
 
 ## Revisión de Claude Code (2026-12-23)
 
-**Aprobada con arreglos. Falta el OK de Misael para publicarla.** No lleva migraciones.
+**Aprobada con arreglos y publicada con el OK de Misael.** No lleva migraciones.
 
 - **La Cuerda real:** el lector funciona con páginas verdaderas (dos artistas, dos canciones, dos formatos distintos) y
   también desde la pantalla de acordes. Un artista con el nombre mal escrito en el catálogo da «no está», como corresponde.
