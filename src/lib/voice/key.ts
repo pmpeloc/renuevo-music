@@ -111,6 +111,17 @@ function weigh(heard: Heard[], key: MusicalKey, sung: number[], whole: boolean):
   return value;
 }
 
+/** Las tres notas de un acorde, contadas desde su raíz. Séptimas y agregados no cambian nada acá. */
+export function triad(quality: string): number[] {
+  const mode = chordMode(quality);
+  if (mode === 'open') return [0, quality.includes('sus2') ? 2 : quality.includes('sus') ? 5 : 0, 7];
+  return [
+    0,
+    mode === 'minor' || mode === 'diminished' ? 3 : 4,
+    mode === 'diminished' ? 6 : mode === 'augmented' ? 8 : 7,
+  ];
+}
+
 /** Las notas que piden los acordes de la canción, contadas desde su tónica. */
 function sungOver({ original, chords }: NonNullable<Hints>): number[] {
   const usual = SUNG[modeOf(original)];
@@ -120,10 +131,7 @@ function sungOver({ original, chords }: NonNullable<Hints>): number[] {
     const chord = parseChord(text);
     if (!chord) continue;
     count++;
-    const mode = chordMode(chord.quality);
-    const third = mode === 'open' ? 0 : mode === 'minor' || mode === 'diminished' ? 3 : 4;
-    const fifth = mode === 'diminished' ? 6 : mode === 'augmented' ? 8 : 7;
-    for (const step of [0, third, fifth]) table[mod12(chord.root + step + interval(original, 'C'))] += 1 / 3;
+    for (const step of triad(chord.quality)) table[mod12(chord.root + step + interval(original, 'C'))] += 1 / 3;
   }
   return count ? usual.map((chance, i) => (1 - FROM_CHORDS) * chance + (FROM_CHORDS * table[i]) / count) : usual;
 }
