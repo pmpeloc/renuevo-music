@@ -75,7 +75,8 @@ test('sin perfil activo todavía se ve el skeleton, no «no existe»', () => {
 });
 
 test('cambiar de servicio vuelve a mostrar el skeleton', () => {
-  assert.match(page, /setLoading\(true\);\s*loadData\(\);\s*\}, \[loadData\]\);/);
+  assert.match(page, /<ServiceDetail key=\{id\} id=\{id\} \/>/);
+  assert.match(page, /const loading = !loaded && !failed;/);
 });
 
 test('SongRow trunca título y artista y tiene dos layouts', () => {
