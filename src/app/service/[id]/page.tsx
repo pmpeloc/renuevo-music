@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
@@ -17,6 +17,8 @@ import {
 import { formatDate, getActiveProfileId, serviceDisplayName } from '@/lib/utils';
 import { loadChartedSongs } from '@/lib/chartStore';
 import { keepPlayPage, keepService } from '@/lib/keepService';
+import { READ_EVERY } from '@/lib/liveSongs';
+import { createServiceWatch, type ServiceStatus, type ServiceWatch } from '@/lib/serviceWatch';
 import { directorsInOrder } from '@/lib/serviceOrder';
 import { buildWhatsAppText } from '@/lib/shareText';
 import AddSongModal from '@/components/AddSongModal';
@@ -32,6 +34,7 @@ import EditTeamSheet from '@/components/service/EditTeamSheet';
 import { computeTeamChanges, type TeamDraft } from '@/lib/teamChanges';
 import DirectorSongList from '@/components/service/DirectorSongList';
 import CopyListDialog from '@/components/service/CopyListDialog';
+import ServiceNotice from '@/components/service/ServiceNotice';
 import { Copy, RotateCw, Share2, UserCog } from 'lucide-react';
 
 const firstName = (name?: string | null) => name?.split(' ')[0] ?? '';
@@ -46,8 +49,71 @@ function serviceRefOf(svc: Service | null | undefined): string {
 
 type SongEditor = { profileId: string; song: ServiceSong | null };
 
+type ServiceData = {
+  service: Service | null;
+  members: ServiceMember[];
+  songs: ServiceSong[];
+  profiles: Profile[];
+  /** `null` si no se pudieron leer: quedan los que ya estaban. */
+  siblings: Service[] | null;
+  charted: Set<string> | null;
+};
+
+/** Lee el servicio entero. Si falla el servicio, el equipo, las canciones o los perfiles, falla todo: no se usa a medias. */
+async function readService(id: string, signal: AbortSignal): Promise<ServiceData> {
+  const [svcRes, membersRes, songsRes, profilesRes, charted] = await Promise.all([
+    supabase.from('services').select('*').eq('id', id).abortSignal(signal).maybeSingle(),
+    supabase
+      .from('service_members')
+      .select('*, profile:profiles(*)')
+      .eq('service_id', id)
+      .abortSignal(signal),
+    supabase
+      .from('service_songs')
+      .select('*, song:songs(*), profile:profiles(*)')
+      .eq('service_id', id)
+      .order('order_index')
+      .abortSignal(signal),
+    supabase.from('profiles').select('*').order('name').abortSignal(signal),
+    loadChartedSongs(),
+  ]);
+  // 22P02: el id del link no es un uuid válido → es «no existe», no un error de red.
+  if (svcRes.error?.code === '22P02') {
+    return { service: null, members: [], songs: [], profiles: [], siblings: null, charted };
+  }
+  const error = svcRes.error ?? membersRes.error ?? songsRes.error ?? profilesRes.error;
+  if (error) throw error;
+
+  let siblings: Service[] | null = null;
+  if (svcRes.data?.date) {
+    const { data } = await supabase
+      .from('services')
+      .select('*')
+      .eq('date', svcRes.data.date)
+      .neq('id', id)
+      .order('type')
+      .abortSignal(signal);
+    siblings = data;
+  }
+  return {
+    service: svcRes.data,
+    members: membersRes.data ?? [],
+    songs: songsRes.data ?? [],
+    profiles: profilesRes.data ?? [],
+    siblings,
+    charted,
+  };
+}
+
+let channels = 0;
+
+// Con `key`, cada servicio arranca de cero: del anterior no quedan datos, avisos ni modales.
 export default function ServiceDetailPage() {
   const { id } = useParams<{ id: string }>();
+  return <ServiceDetail key={id} id={id} />;
+}
+
+function ServiceDetail({ id }: { id: string }) {
   const { profile, loading: profileLoading } = useActiveProfile();
 
   const [service, setService] = useState<Service | null>(null);
@@ -56,8 +122,9 @@ export default function ServiceDetailPage() {
   const [chartedSongs, setChartedSongs] = useState<Set<string> | null>(null);
   const [allProfiles, setAllProfiles] = useState<Profile[]>([]);
   const [siblingServices, setSiblingServices] = useState<Service[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState(false);
+  const [{ notice, loaded, failed }, setStatus] = useState<ServiceStatus>({ notice: null, loaded: false, failed: false });
+  const loading = !loaded && !failed;
+  const watchRef = useRef<ServiceWatch | null>(null);
 
   const [songEditor, setSongEditor] = useState<SongEditor | null>(null);
   const [showEditTeam, setShowEditTeam] = useState(false);
@@ -71,85 +138,77 @@ export default function ServiceDetailPage() {
   const [copying, setCopying] = useState(false);
   const [copyError, setCopyError] = useState<string | undefined>();
 
-  // ── Cargar datos ── (el skeleton solo aparece en la primera carga; realtime refresca sin parpadeo)
-  const loadData = useCallback(async () => {
-    const [svcRes, membersRes, songsRes, profilesRes, charted] = await Promise.all([
-      supabase.from('services').select('*').eq('id', id).maybeSingle(),
-      supabase
-        .from('service_members')
-        .select('*, profile:profiles(*)')
-        .eq('service_id', id),
-      supabase
-        .from('service_songs')
-        .select('*, song:songs(*), profile:profiles(*)')
-        .eq('service_id', id)
-        .order('order_index'),
-      supabase.from('profiles').select('*').order('name'),
-      loadChartedSongs(),
-    ]);
-    // 22P02: el id del link no es un uuid válido → es «no existe», no un error de red.
-    setLoadError(!!svcRes.error && svcRes.error.code !== '22P02');
-    setService(svcRes.data);
-    setMembers(membersRes.data ?? []);
-    setSongs(songsRes.data ?? []);
-    setAllProfiles(profilesRes.data ?? []);
-    setChartedSongs(charted);
-    // Para tocar sin internet. No se espera, y si falla la pantalla sigue igual.
-    if (songsRes.data && membersRes.data) {
-      const names = Object.fromEntries((profilesRes.data ?? []).map(({ id, name }) => [id, name]));
-      void keepService(id, getActiveProfileId(), { songs: songsRes.data, members: membersRes.data, names });
-    }
-
-    if (svcRes.data?.date) {
-      const { data: siblings } = await supabase
-        .from('services')
-        .select('*')
-        .eq('date', svcRes.data.date)
-        .neq('id', id)
-        .order('type');
-      setSiblingServices(siblings ?? []);
-    }
-    setLoading(false);
-  }, [id]);
-
-  // Corre al montar y cuando cambia el id (otro servicio): vuelve a mostrar el skeleton.
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setLoading(true);
-    loadData();
-  }, [loadData]);
-
   useEffect(keepPlayPage, []);
 
-  // ── Supabase Realtime ──
+  // ── Cargar datos y mantenerlos al día ── (cuándo se relee y cuándo se avisa está en `serviceWatch.ts`)
   useEffect(() => {
-    const channel = supabase
-      .channel(`service-${id}`)
-      .on(
-        'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'service_members',
-          filter: `service_id=eq.${id}`,
-        },
-        () => loadData(),
-      )
-      .on(
-        'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'service_songs',
-          filter: `service_id=eq.${id}`,
-        },
-        () => loadData(),
-      )
-      .subscribe();
+    const watch = createServiceWatch({
+      read: (signal) => readService(id, signal),
+      onData({ service, members, songs, profiles, siblings, charted }) {
+        setService(service);
+        setMembers(members);
+        setSongs(songs);
+        setAllProfiles(profiles);
+        if (siblings) setSiblingServices(siblings);
+        if (charted) setChartedSongs(charted);
+        if (!service) return;
+        // Para tocar sin internet. No se espera, y si falla la pantalla sigue igual.
+        const names = Object.fromEntries(profiles.map(({ id, name }) => [id, name]));
+        void keepService(id, getActiveProfileId(), { songs, members, names });
+      },
+      onChange: setStatus,
+    });
+    watchRef.current = watch;
+
+    let channel: ReturnType<typeof supabase.channel> | null = null;
+    let retry: ReturnType<typeof setTimeout> | undefined;
+
+    function connect() {
+      const filter = `service_id=eq.${id}`;
+      // Con otro nombre cada vez: si el anterior todavía se está cerrando, Supabase devuelve ese y no conecta.
+      const mine = supabase.channel(`service-${id}-${++channels}`);
+      channel = mine;
+      mine
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'service_members', filter }, watch.refresh)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'service_songs', filter }, watch.refresh)
+        // «SUBSCRIBED» puede llegar antes de que la base empiece a mandar los cambios: lo del medio se lee acá.
+        .on('system', {}, ({ extension, status }: { extension?: string; status?: string }) => {
+          if (mine !== channel || extension !== 'postgres_changes') return;
+          if (status === 'ok') watch.refresh();
+          else watch.dropped();
+        })
+        .subscribe((status) => {
+          if (mine !== channel) return;
+          if (status === 'SUBSCRIBED') return watch.subscribed();
+          watch.dropped();
+          // De los otros cortes se recupera solo; de este no.
+          if (status === 'CLOSED') {
+            channel = null;
+            retry = setTimeout(connect, READ_EVERY);
+          }
+        });
+    }
+
+    const onVisibility = () => (document.visibilityState === 'visible' ? watch.show() : watch.hide());
+    if (document.visibilityState !== 'visible') watch.hide();
+    watch.start();
+    connect();
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('online', watch.online);
+    window.addEventListener('offline', watch.offline);
+
     return () => {
-      supabase.removeChannel(channel);
+      watch.stop();
+      watchRef.current = null;
+      clearTimeout(retry);
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('online', watch.online);
+      window.removeEventListener('offline', watch.offline);
+      const closing = channel;
+      channel = null;
+      if (closing) void supabase.removeChannel(closing);
     };
-  }, [id, loadData]);
+  }, [id]);
 
   function getProfileIcon(): string {
     if (profile?.photo_url) return profile.photo_url;
@@ -218,11 +277,11 @@ export default function ServiceDetailPage() {
         .from('service_members')
         .insert(toAdd.map((w) => ({ service_id: id, ...w })));
       if (error) {
-        loadData();
+        watchRef.current?.saved();
         return false;
       }
     }
-    loadData();
+    watchRef.current?.saved();
     for (const w of toAdd) await notifyAssigned(w.profile_id, w.role);
     for (const m of toRemove) await notifyRemoved(m);
     return true;
@@ -241,7 +300,7 @@ export default function ServiceDetailPage() {
     }
     const removed = memberToRemove;
     setMemberToRemove(null);
-    loadData();
+    watchRef.current?.saved();
     await notifyRemoved(removed);
   }
 
@@ -258,7 +317,7 @@ export default function ServiceDetailPage() {
     const songTitle = songToRemove.song?.title ?? 'una canción';
     setSongToRemove(null);
     setSongs((prev) => prev.filter((s) => s.id !== songToRemove.id));
-    loadData();
+    watchRef.current?.saved();
     await notifyTeam(
       `${firstName(profile?.name)} quitó "${songTitle}" del listado del ${serviceRefOf(service)}`,
     );
@@ -359,7 +418,7 @@ export default function ServiceDetailPage() {
     return (
       <AppShell>
         <div className='flex h-full items-center justify-center px-4'>
-          {loadError ? (
+          {failed ? (
             <EmptyState
               title='No pudimos cargar el servicio'
               description='Revisá la conexión y probá de nuevo.'
@@ -367,10 +426,7 @@ export default function ServiceDetailPage() {
                 <Button
                   variant='primary'
                   icon={RotateCw}
-                  onClick={() => {
-                    setLoading(true);
-                    loadData();
-                  }}>
+                  onClick={() => watchRef.current?.retry()}>
                   Reintentar
                 </Button>
               }
@@ -456,6 +512,7 @@ export default function ServiceDetailPage() {
             />
 
             <div className='flex min-w-0 flex-col gap-5'>
+              <ServiceNotice notice={notice} onRetry={() => watchRef.current?.retry()} />
               {directors.length === 0 ? (
                 <section className='rounded-[20px] border border-border bg-surface'>
                   <EmptyState
@@ -578,6 +635,7 @@ export default function ServiceDetailPage() {
             setSongs((prev) =>
               editing ? prev.map((s) => (s.id === ss.id ? ss : s)) : [...prev, ss],
             );
+            watchRef.current?.saved();
             const songTitle = ss.song?.title ?? 'una canción';
             notifyTeam(
               editing
