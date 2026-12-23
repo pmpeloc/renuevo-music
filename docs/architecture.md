@@ -8,11 +8,13 @@ Renuevo Music es una aplicación Next.js con App Router. Las superficies interac
 - `/home`: calendario semanal y servicios del día.
 - `/service/[id]`: asignación de roles y lista de canciones del servicio.
 - `/canciones`: catálogo, búsqueda, métricas de uso, edición y eliminación.
+- `/acordes?cancion=<id>`: carga y edición de los acordes de una canción, con su recorrido y sus versiones anteriores.
+- `/tocar?servicio=<id>&item=<service_song_id>` o `/tocar?cancion=<id>`: letra y acordes a pantalla completa, para tocar.
 - `/metricas`: agregados de canciones, servicios y miembros.
 - `/perfil`: datos del perfil activo, historial, foto, notificaciones y baja.
 - `/offline`: fallback de la PWA cuando no hay conexión.
 
-`AppShell` comparte la navegación Inicio, Canciones, Métricas y Perfil entre sidebar y barra móvil.
+`AppShell` comparte la navegación Inicio, Canciones, Métricas y Perfil entre sidebar y barra móvil. `/tocar` no la usa: ocupa toda la pantalla y toma el perfil del teléfono, sin consultar la red.
 
 ## Componentes y estado
 
@@ -44,6 +46,10 @@ El trigger `trg_update_key_history` actualiza el historial al escribir `service_
 ### Acordes y tono
 
 `song_charts.body` es texto: `{Coro}` abre una sección, `[G]letra` ubica un acorde y `{orden: V1 C V2 C}` es el recorrido. `src/lib/chart.ts` lo lee y lo escribe, `src/lib/chartImport.ts` convierte un cifrado pegado a ese formato y `src/lib/chords.ts` transpone y escribe cada acorde según el tono, el capo y la notación. Son funciones puras, sin React ni Supabase. `original_key` es el tono de los acordes escritos, no el que suena con capo.
+
+`/tocar` carga de una vez todas las canciones del servicio con sus acordes, y pasa de una a otra cambiando la dirección con `history.replaceState`. En Lista el texto se desplaza; en Entera, `src/lib/fitText.ts` elige la letra más grande con la que entra todo a partir de lo que mide el navegador, y si no entra lo reparte en páginas. Usa `service_songs.key` si es del mismo modo que `original_key`; si no, muestra los acordes en su tono original y avisa. `service_songs.route` reemplaza el recorrido solo en ese servicio (`src/lib/route.ts`).
+
+Las preferencias de vista quedan en cada dispositivo (`localStorage`, `renuevo:vista`). El capo se guarda primero ahí (`renuevo:capo`, por perfil) y después en `profile_song_capo`; lo que no se pudo mandar se reintenta al volver a abrir.
 
 Cada edición de `song_charts` sube `version` y guarda la anterior (`trg_keep_song_chart_version`). Cada cambio de una fila de `service_songs` sube `rev` (`trg_bump_service_song_rev`), que sirve para quedarse con el dato más nuevo cuando los avisos llegan desordenados. El tono de un servicio se cambia con `change_service_song_key`, que corre «comienza en» el mismo intervalo y, si recibe la revisión esperada, no pisa un cambio posterior.
 
