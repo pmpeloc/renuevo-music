@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
-const read = (file) => readFileSync(file, 'utf8');
+// En Windows git deja los archivos con CRLF.
+const read = (file) => readFileSync(file, 'utf8').replaceAll('\r\n', '\n');
 const page = read('src/app/service/[id]/page.tsx');
 const DIR = 'src/components/service';
 const team = read(`${DIR}/TeamPanel.tsx`);
