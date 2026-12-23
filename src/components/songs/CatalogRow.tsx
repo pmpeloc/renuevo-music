@@ -3,6 +3,7 @@
 import { Pencil, Trash2, Video } from 'lucide-react';
 import { extractYoutubeId } from '@/lib/utils';
 import { formatLastUsed, type CatalogSong } from '@/lib/catalogFilters';
+import ChartAction from '@/components/chart/ChartAction';
 import KeyChip from '@/components/ui/KeyChip';
 import IconButton from '@/components/ui/IconButton';
 
@@ -11,6 +12,8 @@ type CatalogRowProps = {
   today: Date;
   onEdit: () => void;
   onDelete: () => void;
+  /** `null`: no se sabe si tiene acordes. */
+  hasChart: boolean | null;
   layout: 'row' | 'table';
 };
 
@@ -34,7 +37,7 @@ function usesLabel(uses: number) {
   return `${uses} ${uses === 1 ? 'vez' : 'veces'}`;
 }
 
-export default function CatalogRow({ song, today, onEdit, onDelete, layout }: CatalogRowProps) {
+export default function CatalogRow({ song, today, onEdit, onDelete, hasChart, layout }: CatalogRowProps) {
   const youtubeUrl = song.youtube_url && extractYoutubeId(song.youtube_url) ? song.youtube_url : null;
   const lastUsed = song.lastUsed ? formatLastUsed(song.lastUsed, today) : null;
 
@@ -45,24 +48,30 @@ export default function CatalogRow({ song, today, onEdit, onDelete, layout }: Ca
           <p className='truncate text-[15px] font-semibold text-text'>{song.title}</p>
           <p className='truncate text-[13px] text-muted'>{song.artist || 'Sin artista'}</p>
         </td>
-        <td className='w-32 py-3 pr-3 align-middle text-sm'>
+        <td className='w-28 py-3 pr-3 align-middle text-sm'>
           {song.category ? (
             <span className='text-text'>{CATEGORY_LABELS[song.category]}</span>
           ) : (
             <span className='text-warning'>Sin categoría</span>
           )}
         </td>
-        <td className='w-20 py-3 pr-3 align-middle text-sm whitespace-nowrap text-text tabular-nums'>
+        <td className='w-16 py-3 pr-3 align-middle text-sm whitespace-nowrap text-text tabular-nums'>
           {song.uses}
         </td>
-        <td className='w-32 py-3 pr-3 align-middle text-sm whitespace-nowrap'>
+        <td className='w-28 py-3 pr-3 align-middle text-sm whitespace-nowrap'>
           {lastUsed ? <span className='text-text'>{lastUsed}</span> : <span className='text-warning'>nunca</span>}
         </td>
-        <td className='w-32 py-3 pr-3 align-middle'>
+        <td className='w-28 py-3 pr-3 align-middle'>
           {song.topKey ? <KeyChip value={song.topKey} /> : <span className='text-sm text-muted'>—</span>}
         </td>
-        <td className='w-40 py-1.5 pr-2 align-middle'>
+        <td className='w-48 py-1.5 pr-2 align-middle xl:w-80'>
           <div className='flex items-center justify-end'>
+            <ChartAction
+              title={song.title}
+              place={{ songId: song.id }}
+              hasChart={hasChart}
+              labelClass='hidden pr-2 xl:inline'
+            />
             {youtubeUrl && <YouTubeLink url={youtubeUrl} title={song.title} />}
             <IconButton label={`Editar «${song.title}»`} icon={Pencil} onClick={onEdit} />
             <IconButton
@@ -109,6 +118,12 @@ export default function CatalogRow({ song, today, onEdit, onDelete, layout }: Ca
       ) : (
         <span aria-hidden='true' className='size-11 shrink-0' />
       )}
+      <ChartAction
+        title={song.title}
+        place={{ songId: song.id }}
+        hasChart={hasChart}
+        labelClass='hidden pr-2 sm:inline'
+      />
     </li>
   );
 }

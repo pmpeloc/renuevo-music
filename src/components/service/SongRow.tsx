@@ -3,6 +3,7 @@
 import { Pencil, Video } from 'lucide-react';
 import type { ServiceSong } from '@/types';
 import { extractYoutubeId } from '@/lib/utils';
+import ChartAction from '@/components/chart/ChartAction';
 import KeyChip from '@/components/ui/KeyChip';
 import IconButton from '@/components/ui/IconButton';
 
@@ -10,6 +11,8 @@ type SongRowProps = {
   song: ServiceSong;
   index: number;
   onEdit: () => void;
+  /** `null`: no se sabe si tiene acordes. */
+  hasChart: boolean | null;
   layout: 'row' | 'table';
 };
 
@@ -27,9 +30,10 @@ function YouTubeLink({ url, title }: { url: string; title: string }) {
   );
 }
 
-export default function SongRow({ song, index, onEdit, layout }: SongRowProps) {
+export default function SongRow({ song, index, onEdit, hasChart, layout }: SongRowProps) {
   const title = song.song?.title ?? 'Canción';
   const artist = song.song?.artist;
+  const place = { songId: song.song_id, serviceId: song.service_id, itemId: song.id };
   const youtubeUrl =
     song.song?.youtube_url && extractYoutubeId(song.song.youtube_url) ? song.song.youtube_url : null;
 
@@ -54,8 +58,9 @@ export default function SongRow({ song, index, onEdit, layout }: SongRowProps) {
             {song.notes ?? '—'}
           </p>
         </td>
-        <td className='w-28 py-1.5 pr-2 align-middle'>
+        <td className='w-40 py-1.5 pr-2 align-middle'>
           <div className='flex items-center justify-end'>
+            <ChartAction title={title} place={place} hasChart={hasChart} />
             {youtubeUrl && <YouTubeLink url={youtubeUrl} title={title} />}
             <IconButton label={`Editar «${title}»`} icon={Pencil} onClick={onEdit} />
           </div>
@@ -85,6 +90,7 @@ export default function SongRow({ song, index, onEdit, layout }: SongRowProps) {
         {song.key && <KeyChip value={song.key} />}
       </button>
       {youtubeUrl && <YouTubeLink url={youtubeUrl} title={title} />}
+      <ChartAction title={title} place={place} hasChart={hasChart} labelClass='hidden pr-2 sm:inline' />
     </li>
   );
 }

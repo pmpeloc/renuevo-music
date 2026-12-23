@@ -11,6 +11,8 @@ type DirectorSongListProps = {
   subtitle: string;
   profile?: Profile;
   songs: ServiceSong[];
+  /** Canciones con acordes; `null` si no se sabe. */
+  chartedSongs: Set<string> | null;
   emptyText: string;
   /** Sin onAdd la lista es de solo edición (canciones sin director asignado). */
   onAdd?: () => void;
@@ -23,6 +25,7 @@ export default function DirectorSongList({
   subtitle,
   profile,
   songs,
+  chartedSongs,
   emptyText,
   onAdd,
   onEdit,
@@ -49,12 +52,19 @@ export default function DirectorSongList({
         <p className='border-t border-border px-4 py-6 text-center text-[15px] text-muted'>{emptyText}</p>
       ) : (
         <>
-          <ol className='border-t border-border lg:hidden'>
+          <ol className='border-t border-border xl:hidden'>
             {songs.map((song, index) => (
-              <SongRow key={song.id} song={song} index={index} layout='row' onEdit={() => onEdit(song)} />
+              <SongRow
+                key={song.id}
+                song={song}
+                index={index}
+                layout='row'
+                hasChart={chartedSongs && chartedSongs.has(song.song_id)}
+                onEdit={() => onEdit(song)}
+              />
             ))}
           </ol>
-          <table className='hidden w-full table-fixed text-left lg:table'>
+          <table className='hidden w-full table-fixed text-left xl:table'>
             <thead>
               <tr className='border-t border-border text-xs font-semibold tracking-wide text-muted uppercase'>
                 <th scope='col' className='w-10 py-2 pl-4 font-semibold'>
@@ -72,14 +82,21 @@ export default function DirectorSongList({
                 <th scope='col' className='py-2 pr-3 font-semibold'>
                   Notas
                 </th>
-                <th scope='col' className='w-28 py-2 pr-4 font-semibold'>
+                <th scope='col' className='w-40 py-2 pr-4 font-semibold'>
                   <span className='sr-only'>Acciones</span>
                 </th>
               </tr>
             </thead>
             <tbody>
               {songs.map((song, index) => (
-                <SongRow key={song.id} song={song} index={index} layout='table' onEdit={() => onEdit(song)} />
+                <SongRow
+                  key={song.id}
+                  song={song}
+                  index={index}
+                  layout='table'
+                  hasChart={chartedSongs && chartedSongs.has(song.song_id)}
+                  onEdit={() => onEdit(song)}
+                />
               ))}
             </tbody>
           </table>

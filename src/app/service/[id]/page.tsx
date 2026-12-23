@@ -15,6 +15,7 @@ import {
   ROLE_LABELS,
 } from '@/types';
 import { formatDate, serviceDisplayName } from '@/lib/utils';
+import { loadChartedSongs } from '@/lib/chartStore';
 import { buildWhatsAppText } from '@/lib/shareText';
 import AddSongModal from '@/components/AddSongModal';
 import AppShell from '@/components/AppShell';
@@ -57,6 +58,7 @@ export default function ServiceDetailPage() {
   const [service, setService] = useState<Service | null>(null);
   const [members, setMembers] = useState<ServiceMember[]>([]);
   const [songs, setSongs] = useState<ServiceSong[]>([]);
+  const [chartedSongs, setChartedSongs] = useState<Set<string> | null>(null);
   const [allProfiles, setAllProfiles] = useState<Profile[]>([]);
   const [siblingServices, setSiblingServices] = useState<Service[]>([]);
   const [loading, setLoading] = useState(true);
@@ -76,7 +78,7 @@ export default function ServiceDetailPage() {
 
   // ── Cargar datos ── (el skeleton solo aparece en la primera carga; realtime refresca sin parpadeo)
   const loadData = useCallback(async () => {
-    const [svcRes, membersRes, songsRes, profilesRes] = await Promise.all([
+    const [svcRes, membersRes, songsRes, profilesRes, charted] = await Promise.all([
       supabase.from('services').select('*').eq('id', id).maybeSingle(),
       supabase
         .from('service_members')
@@ -88,6 +90,7 @@ export default function ServiceDetailPage() {
         .eq('service_id', id)
         .order('order_index'),
       supabase.from('profiles').select('*').order('name'),
+      loadChartedSongs(),
     ]);
     // 22P02: el id del link no es un uuid válido → es «no existe», no un error de red.
     setLoadError(!!svcRes.error && svcRes.error.code !== '22P02');
@@ -95,6 +98,7 @@ export default function ServiceDetailPage() {
     setMembers(membersRes.data ?? []);
     setSongs(songsRes.data ?? []);
     setAllProfiles(profilesRes.data ?? []);
+    setChartedSongs(charted);
 
     if (svcRes.data?.date) {
       const { data: siblings } = await supabase
@@ -477,6 +481,7 @@ export default function ServiceDetailPage() {
                       subtitle={ROLE_LABELS[member.role]}
                       profile={member.profile}
                       songs={songs.filter((s) => s.profile_id === member.profile_id)}
+                      chartedSongs={chartedSongs}
                       emptyText={isMe ? 'Todavía no cargaste canciones. Tocá «Agregar».' : 'Sin canciones todavía.'}
                       onAdd={() => setSongEditor({ profileId: member.profile_id, song: null })}
                       onEdit={(song) => setSongEditor({ profileId: member.profile_id, song })}
@@ -491,6 +496,7 @@ export default function ServiceDetailPage() {
                   subtitle='Las cargó alguien que ya no dirige este servicio'
                   warning
                   songs={orphanSongs}
+                  chartedSongs={chartedSongs}
                   emptyText=''
                   onEdit={(song) => setSongEditor({ profileId: song.profile_id, song })}
                 />

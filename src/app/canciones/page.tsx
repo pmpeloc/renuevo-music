@@ -4,6 +4,7 @@ import { useSearchParams } from 'next/navigation';
 import { Plus, RotateCw, Search } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import type { Song } from '@/types';
+import { loadChartedSongs } from '@/lib/chartStore';
 import {
   countByFilter,
   filterCatalog,
@@ -86,6 +87,7 @@ function CancionesScreen() {
   const [today] = useState(() => new Date());
   const [songs, setSongs] = useState<Song[] | null>(null);
   const [usages, setUsages] = useState<UsageRow[]>([]);
+  const [chartedSongs, setChartedSongs] = useState<Set<string> | null>(null);
   const [loadError, setLoadError] = useState(false);
   const [attempt, setAttempt] = useState(0);
   // Métricas enlaza con ?q=<título> para abrir el catálogo ya filtrado.
@@ -100,9 +102,10 @@ function CancionesScreen() {
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const [songsRes, usageRes] = await Promise.all([
+      const [songsRes, usageRes, charted] = await Promise.all([
         supabase.from('songs').select('*').order('title'),
         supabase.from('service_songs').select('song_id, key, service:services(date)'),
+        loadChartedSongs(),
       ]);
       if (cancelled) return;
       if (songsRes.error || usageRes.error) {
@@ -110,6 +113,7 @@ function CancionesScreen() {
         return;
       }
       setSongs(songsRes.data ?? []);
+      setChartedSongs(charted);
       setUsages((usageRes.data ?? []) as unknown as UsageRow[]);
     })();
     return () => {
@@ -287,6 +291,7 @@ function CancionesScreen() {
                     song={song}
                     today={today}
                     layout='row'
+                    hasChart={chartedSongs && chartedSongs.has(song.id)}
                     onEdit={() => setEditor({ mode: 'catalog-edit', song })}
                     onDelete={() => askDelete(song)}
                   />
@@ -297,11 +302,11 @@ function CancionesScreen() {
                   <thead>
                     <tr className='text-left text-[13px] font-semibold text-muted'>
                       <th className='py-3 pr-3 pl-4 font-semibold'>Canción</th>
-                      <th className='w-32 py-3 pr-3 font-semibold'>Categoría</th>
-                      <th className='w-20 py-3 pr-3 font-semibold'>Veces</th>
-                      <th className='w-32 py-3 pr-3 font-semibold'>Última vez</th>
-                      <th className='w-32 py-3 pr-3 font-semibold'>Tono habitual</th>
-                      <th className='w-40 py-3 pr-4 text-right font-semibold'>
+                      <th className='w-28 py-3 pr-3 font-semibold'>Categoría</th>
+                      <th className='w-16 py-3 pr-3 font-semibold'>Veces</th>
+                      <th className='w-28 py-3 pr-3 font-semibold'>Última vez</th>
+                      <th className='w-28 py-3 pr-3 font-semibold'>Tono habitual</th>
+                      <th className='w-48 py-3 pr-4 text-right font-semibold xl:w-80'>
                         <span className='sr-only'>Acciones</span>
                       </th>
                     </tr>
@@ -313,6 +318,7 @@ function CancionesScreen() {
                         song={song}
                         today={today}
                         layout='table'
+                        hasChart={chartedSongs && chartedSongs.has(song.id)}
                         onEdit={() => setEditor({ mode: 'catalog-edit', song })}
                         onDelete={() => askDelete(song)}
                       />

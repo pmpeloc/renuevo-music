@@ -12,7 +12,7 @@ interface AppShellProps {
 
 const NAV_ITEMS = [
   { label: 'Inicio', icon: Home, href: '/home', matchPrefixes: ['/home', '/service'] },
-  { label: 'Canciones', icon: Music2, href: '/canciones', matchPrefixes: ['/canciones'] },
+  { label: 'Canciones', icon: Music2, href: '/canciones', matchPrefixes: ['/canciones', '/acordes'] },
   { label: 'Métricas', icon: BarChart3, href: '/metricas', matchPrefixes: ['/metricas'] },
   { label: 'Perfil', icon: User, href: '/perfil', matchPrefixes: ['/perfil'] },
 ] as const;
