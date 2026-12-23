@@ -1,7 +1,8 @@
 'use client';
 import { Suspense, useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { Plus, RotateCw, Search } from 'lucide-react';
+import { ListChecks, Plus, RotateCw } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import type { Song } from '@/types';
 import { loadChartedSongs } from '@/lib/chartStore';
@@ -17,6 +18,7 @@ import AppShell from '@/components/AppShell';
 import AddSongModal from '@/components/AddSongModal';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import CatalogRow from '@/components/songs/CatalogRow';
+import SongSearch from '@/components/songs/SongSearch';
 import Button from '@/components/ui/Button';
 import Chip from '@/components/ui/Chip';
 import EmptyState from '@/components/ui/EmptyState';
@@ -191,24 +193,18 @@ function CancionesScreen() {
             }
           />
 
+          <Link
+            href='/completar'
+            className='inline-flex h-11 w-fit items-center gap-2 rounded-xl border border-border-strong px-4 text-[15px] font-semibold text-text hover:bg-surface-2'>
+            <ListChecks size={18} aria-hidden='true' />
+            Completar acordes
+          </Link>
+
           <div className='flex flex-col gap-3'>
             {/* Mobile: búsqueda a lo ancho y el orden debajo; desde lg, en una fila. */}
             <div className='flex flex-col gap-2 lg:flex-row'>
-              <div className='relative min-w-0 lg:flex-1'>
-                <Search
-                  size={18}
-                  aria-hidden='true'
-                  className='pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-muted'
-                />
-                <input
-                  type='search'
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder='Buscá por título o artista'
-                  aria-label='Buscar canciones'
-                  autoComplete='off'
-                  className='input-ring h-12 w-full rounded-xl border border-field-border bg-surface pr-3.5 pl-10 text-base text-text placeholder:text-muted'
-                />
+              <div className='min-w-0 lg:flex-1'>
+                <SongSearch value={search} onChange={setSearch} />
               </div>
               <div className='flex items-center gap-2 lg:shrink-0'>
                 <label className='text-sm font-semibold text-muted' htmlFor='orden-canciones'>

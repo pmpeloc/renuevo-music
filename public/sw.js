@@ -4,6 +4,9 @@
 // ============================================================
 
 const CACHE_NAME = 'renuevo-v3';
+// Lo que llega por «Compartir», hasta que /recibir lo lee. Los mismos nombres están en src/lib/incoming.ts.
+const SHARE_CACHE = 'renuevo-compartido';
+const SHARE_KEY = '/recibir/compartido';
 
 // Instalación: activar inmediatamente sin esperar tabs cerradas
 self.addEventListener('install', (event) => {
@@ -21,7 +24,7 @@ self.addEventListener('activate', (event) => {
       .keys()
       .then((keys) =>
         Promise.all(
-          keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)),
+          keys.filter((k) => k !== CACHE_NAME && k !== SHARE_CACHE).map((k) => caches.delete(k)),
         ),
       )
       .then(() => self.clients.claim()) // tomar control inmediato
@@ -38,13 +41,29 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+async function receiveShare(request) {
+  const form = await request.formData();
+  const field = (name) => String(form.get(name) || '');
+  const shared = { text: field('text'), url: field('url') || null, title: field('title') || null };
+  const cache = await caches.open(SHARE_CACHE);
+  await cache.put(SHARE_KEY, new Response(JSON.stringify(shared)));
+  return Response.redirect('/recibir', 303);
+}
+
 // Fetch: network-first para el mismo origen, dejar pasar lo externo
 self.addEventListener('fetch', (event) => {
-  if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
+  if (event.request.method === 'POST' && url.origin === self.location.origin && url.pathname === '/recibir') {
+    event.respondWith(receiveShare(event.request));
+    return;
+  }
+  if (event.request.method !== 'GET') return;
 
   // Dejar pasar Supabase, YouTube, APIs externas sin tocar
   if (url.origin !== self.location.origin) return;
+
+  // Las versiones de La Cuerda se eligen en el momento: no quedan guardadas en el teléfono.
+  if (url.pathname === '/api/lacuerda') return;
 
   // Para navegación (HTML), siempre red primero — offline muestra página vacante
   event.respondWith(

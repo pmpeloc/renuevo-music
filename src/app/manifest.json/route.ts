@@ -23,6 +23,13 @@ const manifest = {
     { src: `/icons/icon-512.png?v=${PWA_ASSET_VERSION}`, sizes: '512x512', type: 'image/png' },
     { src: `/icons/maskable-512.png?v=${PWA_ASSET_VERSION}`, sizes: '512x512', type: 'image/png', purpose: 'maskable' },
   ],
+  // Android: Compartir → Renuevo Music. Lo recibe public/sw.js, así que el texto no llega al servidor.
+  share_target: {
+    action: '/recibir',
+    method: 'POST',
+    enctype: 'application/x-www-form-urlencoded',
+    params: { title: 'title', text: 'text', url: 'url' },
+  },
   screenshots: [],
   categories: ['music', 'productivity'],
   lang: 'es',

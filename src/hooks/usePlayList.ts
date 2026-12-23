@@ -1,6 +1,7 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { capoOf, loadCapos, mergeCapos, setCapo, syncCapos } from '@/lib/capo';
+import { markReviewed } from '@/lib/chartStore';
 import { songsInOrder } from '@/lib/serviceOrder';
 import { supabase } from '@/lib/supabase';
 import type { MusicalKey, ServiceSong, Song, SongChart } from '@/types';
@@ -78,7 +79,18 @@ export function usePlayList(serviceId: string | null, songId: string | null, pro
     return true;
   }
 
-  return { list, failed, retry, saveRoute };
+  /** «Está bien». Si alguien guardó otros mientras tanto, los trae para que se vean. */
+  async function approve(chart: SongChart): Promise<'saved' | 'conflict' | 'error'> {
+    const marked = await markReviewed(chart, profileId).catch(() => null);
+    if (marked?.result === 'saved') {
+      setList((current) => current && { ...current, charts: new Map(current.charts).set(chart.song_id, marked.chart) });
+    } else if (marked?.result === 'conflict') {
+      retry();
+    }
+    return marked?.result ?? 'error';
+  }
+
+  return { list, failed, retry, saveRoute, approve };
 }
 
 /** El capo de cada canción para este perfil: primero el del teléfono, después el del servidor. */

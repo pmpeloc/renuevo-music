@@ -49,7 +49,7 @@ export function PlayLoading() {
 }
 
 export default function PlayScreen({ profileId, serviceId, itemId, songId }: PlayScreenProps) {
-  const { list, failed, retry, saveRoute } = usePlayList(serviceId, songId, profileId);
+  const { list, failed, retry, saveRoute, approve } = usePlayList(serviceId, songId, profileId);
   const { capoFor, changeCapo } = useCapos(profileId);
   const [prefs, setPrefs] = useState(() => loadPrefs());
   useWakeLock();
@@ -123,6 +123,7 @@ export default function PlayScreen({ profileId, serviceId, itemId, songId }: Pla
         capo={capoFor(item.song.id)}
         onCapo={(capo) => changeCapo(item.song.id, capo)}
         onRoute={(route) => saveRoute(item.id, route)}
+        onApprove={approve}
       />
     </PlayFrame>
   );
@@ -139,7 +140,31 @@ type PlayItemViewProps = {
   capo: number;
   onCapo: (capo: number) => void;
   onRoute: (route: string | null) => Promise<boolean>;
+  onApprove: (chart: SongChart) => Promise<'saved' | 'conflict' | 'error'>;
 };
+
+/** Aviso de que nadie miró estos acordes. Vive acá arriba, y no en una hoja, para que se vea al tocar. */
+function Unreviewed({ onApprove }: { onApprove: () => Promise<'saved' | 'conflict' | 'error'> }) {
+  const [saving, setSaving] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  async function approve() {
+    setSaving(true);
+    setFailed((await onApprove()) === 'error');
+    setSaving(false);
+  }
+
+  return (
+    <div className='flex shrink-0 items-center justify-between gap-3 border-b border-border pr-2 pl-4'>
+      <p role='status' className='text-[13px] text-warning'>
+        {failed ? 'No se pudo marcar. Probá de nuevo.' : 'Sin revisar'}
+      </p>
+      <Button variant='ghost' loading={saving} onClick={approve}>
+        Está bien
+      </Button>
+    </div>
+  );
+}
 
 /** Una canción. No se vuelve a montar al pasar a otra, para que el foco siga en «Siguiente». */
 function PlayItemView({
@@ -153,6 +178,7 @@ function PlayItemView({
   capo,
   onCapo,
   onRoute,
+  onApprove,
 }: PlayItemViewProps) {
   const viewRef = useRef<ViewHandle>(null);
   const [viewOpen, setViewOpen] = useState(false);
@@ -256,6 +282,8 @@ function PlayItemView({
           La lista dice {keyName(itemKey, notation)} y los acordes están en {keyName(original, notation)}. Revisalo.
         </p>
       )}
+
+      {chart && !chart.reviewed && <Unreviewed key={`${item.id}-${chart.version}`} onApprove={() => onApprove(chart)} />}
 
       <main className='min-h-0 flex-1'>
         {!shared ? (

@@ -16,7 +16,7 @@ import { needsImport, placeNotes, prepareInsert, withRoute } from '@/lib/chartEd
 import { importChart } from '@/lib/chartImport';
 import { playHref, type ChartPlace } from '@/lib/chartLinks';
 import { searchLinks, sourceOf, webUrl } from '@/lib/chartSources';
-import { loadAuthorName, loadChart, saveChart, type ChartDraft, type ChartVersion } from '@/lib/chartStore';
+import { loadAuthorName, loadChart, markReviewed, saveChart, type ChartDraft, type ChartVersion } from '@/lib/chartStore';
 import { getActiveProfileId } from '@/lib/utils';
 import type { MusicalKey, Song, SongChart } from '@/types';
 import ChartPreview from './ChartPreview';
@@ -36,6 +36,7 @@ type ChartEditorProps = {
 type Conflict = { theirs: SongChart; author: string | null; mine: ChartDraft; showing: boolean };
 
 const CARD = 'rounded-[18px] border border-border bg-surface p-4 lg:p-5';
+const CHANGED = 'Alguien guardó otros acordes mientras tanto. Volvé a abrir la pantalla para verlos.';
 const NO_CONNECTION = 'No se pudo guardar. Lo que escribiste sigue acá: revisá la conexión y probá de nuevo.';
 
 export default function ChartEditor({ song, initial, place, suggestions }: ChartEditorProps) {
@@ -138,6 +139,18 @@ export default function ChartEditor({ song, initial, place, suggestions }: Chart
     }
   }
 
+  /** «Está bien»: lo guardado queda revisado, sin cambiarle nada. */
+  async function approve() {
+    if (!base) return;
+    setSaving(true);
+    setError('');
+    const { result, chart: marked } = await markReviewed(base, getActiveProfileId());
+    setBase(marked);
+    if (result === 'saved') setSaved(true);
+    else setError(result === 'conflict' ? CHANGED : 'No se pudo marcar. Revisá la conexión y probá de nuevo.');
+    setSaving(false);
+  }
+
   function save() {
     if (empty || missing || !originalKey) return;
     const url = sourceUrl.trim();
@@ -206,6 +219,22 @@ export default function ChartEditor({ song, initial, place, suggestions }: Chart
             </div>
             <p className='text-[13px] text-muted'>Se abre en otra pestaña. Copiá la canción y pegala acá abajo.</p>
           </div>
+
+          {base && !base.reviewed && (
+            <div className={`flex flex-wrap items-center justify-between gap-3 ${CARD}`}>
+              <div className='min-w-0'>
+                <p className='text-sm font-semibold text-warning'>Sin revisar</p>
+                <p className='text-[13px] text-muted'>
+                  {dirty ? 'Al guardar tus cambios, quedan revisados.' : 'Todavía nadie se fijó si estos acordes están bien.'}
+                </p>
+              </div>
+              {!dirty && (
+                <Button variant='secondary' disabled={saving} onClick={approve}>
+                  Está bien
+                </Button>
+              )}
+            </div>
+          )}
 
           {!base && suggestions && <div hidden={!empty}>{suggestions}</div>}
 
