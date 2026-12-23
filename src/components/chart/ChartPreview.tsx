@@ -18,7 +18,7 @@ export default function ChartPreview({ body, originalKey }: ChartPreviewProps) {
   return (
     <div className='flex flex-col gap-3'>
       <p className='text-[13px] text-muted'>
-        Recorrido: <span className='text-text'>{route.join(' · ')}</span>
+        Recorrido: <span className='text-text'>{route.map((id) => sections.find((section) => section.id === id)?.title ?? id).join(' · ')}</span>
       </p>
       {sections.map((section) => (
         <section key={section.id} className='text-[15px] leading-[1.22] whitespace-pre-wrap text-text'>

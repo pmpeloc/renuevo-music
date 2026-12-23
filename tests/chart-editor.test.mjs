@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { parseChart } from '../src/lib/chart.ts';
-import { moveInRoute, needsImport, placeNotes, prepareInsert, withRoute } from '../src/lib/chartEdit.ts';
+import { markSection, moveInRoute, needsImport, placeNotes, prepareInsert, withRoute } from '../src/lib/chartEdit.ts';
 import { importChart } from '../src/lib/chartImport.ts';
 import { searchLinks, sourceOf } from '../src/lib/chartSources.ts';
 
@@ -229,4 +229,28 @@ test('el editor pide el tono, avisa antes de pisar y antes de salir', () => {
   assert.match(editor, /Guardar los míos igual/);
   assert.match(editor, /useLeaveGuard\(/);
   assert.match(read('src/components/chart/VersionsSheet.tsx'), /Volver a esta/);
+});
+
+test('marcar una parte la abre en el renglón del cursor o renombra la que ya empieza ahí', () => {
+  const mark = (text, near, name) => {
+    const { start, end, text: added } = markSection(text, text.indexOf(near) + 1, name);
+    return text.slice(0, start) + added + text.slice(end);
+  };
+  assert.equal(mark('{Canción}\nuno\ndos\ntres', 'dos', 'Coro'), '{Canción}\nuno\n{Coro}\ndos\ntres');
+  assert.equal(mark('{Canción}\nuno\ndos', 'uno', 'Verso'), '{Verso 1}\nuno\ndos');
+  assert.equal(mark('{Verso 1}\nuno\n{Coro}\ndos', 'Coro', 'Puente'), '{Verso 1}\nuno\n{Puente}\ndos');
+  assert.equal(mark('{Verso 1}\nuno\n{Coro}\ndos\ntres', 'tres', 'Coro'), '{Verso 1}\nuno\n{Coro}\ndos\n{Coro 2}\ntres');
+  assert.equal(mark('{Verso 1}\nuno\ndos', 'dos', 'Verso'), '{Verso 1}\nuno\n{Verso 2}\ndos');
+  assert.equal(mark('uno', 'uno', 'Intro'), '{Intro}\nuno');
+});
+
+test('al marcar una parte, el recorrido la acompaña', () => {
+  const text = '{orden: V1 C V2 C}\n{Verso 1}\nuno\n{Coro}\ndos\n{Verso 2}\ntres\ncuatro';
+  const mark = (near, name) => {
+    const { start, end, text: added } = markSection(text, text.indexOf(near) + 1, name);
+    return text.slice(0, start) + added + text.slice(end);
+  };
+  assert.equal(mark('tres', 'Puente'), text.replace('V2', 'Pu').replace('Verso 2', 'Puente'));
+  assert.equal(mark('cuatro', 'Puente'), text.replace('V2', 'V2 Pu').replace('cuatro', '{Puente}\ncuatro'));
+  assert.deepEqual(parseChart(mark('dos', 'Final')).chart.route, ['V1', 'F', 'V2', 'F']);
 });

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-const { coverChords, parseChart, serializeChart, wordGroups } = await import('../src/lib/chart.ts');
+const { coverChords, parseChart, serializeChart, shortTitle, wordGroups } = await import('../src/lib/chart.ts');
 
 const BODY = [
   '{orden: In V1 P C V2 C C2 Pu C F}',
@@ -135,4 +135,12 @@ test('coverChords tapa un acorde largo con las palabras que siguen, hasta el pr�
   // El siguiente ya tiene su acorde encima: no se pueden pisar.
   assert.deepEqual(cover('[A/C#]mi [D]camino'), ['[A/C#]mi ', '[D]camino']);
   assert.deepEqual(cover('Luz [D]de mi'), ['Luz ', '[D]de ', 'mi']);
+});
+
+test('las siglas son las de secuencias.com', () => {
+  const short = (titles) => titles.map(shortTitle).join(' ');
+  assert.equal(short(['Intro', 'Verso', 'Verso 1', 'Pre-coro', 'Pre-coro 2', 'Coro', 'Coro 2']), 'I V V1 Pr PC2 C C2');
+  assert.equal(short(['Puente', 'Puente 2', 'Interludio', 'Instrumental', 'Solo', 'Outro', 'Final']), 'P P2 It In S O F');
+  assert.equal(short(['Tag', 'Tag 2', 'Vamp', 'Refrain', 'Repetir']), 'T T2 Vp Rf Rp');
+  assert.equal(short(['Primera Parte', 'Canción', 'Presentación', '¡!']), '1ª Can Pre S');
 });

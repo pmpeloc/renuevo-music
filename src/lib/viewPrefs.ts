@@ -8,6 +8,8 @@ export type ViewPrefs = {
   fullSize: number | null;
   content: 'both' | 'chords' | 'lyrics';
   notation: Notation;
+  /** Cómo se nombran las partes en el recorrido: «Coro» o C. */
+  sections: 'full' | 'short';
   speed: number;
 };
 
@@ -18,6 +20,7 @@ export const DEFAULT_PREFS: ViewPrefs = {
   fullSize: null,
   content: 'both',
   notation: 'american',
+  sections: 'full',
   speed: 3,
 };
 export const SIZE_RANGE = { min: 12, max: 40 };
@@ -38,13 +41,14 @@ export function loadPrefs(storage: Storage = localStorage): ViewPrefs {
   } catch {
     return DEFAULT_PREFS;
   }
-  const { layout, listSize, fullSize, content, notation, speed } = saved;
+  const { layout, listSize, fullSize, content, notation, sections, speed } = saved;
   return {
     layout: oneOf(layout, ['list', 'full']) ? layout : DEFAULT_PREFS.layout,
     listSize: inRange(listSize, SIZE_RANGE) ? listSize : DEFAULT_PREFS.listSize,
     fullSize: inRange(fullSize, SIZE_RANGE) ? fullSize : DEFAULT_PREFS.fullSize,
     content: oneOf(content, ['both', 'chords', 'lyrics']) ? content : DEFAULT_PREFS.content,
     notation: oneOf(notation, ['american', 'latin', 'degrees']) ? notation : DEFAULT_PREFS.notation,
+    sections: oneOf(sections, ['full', 'short']) ? sections : DEFAULT_PREFS.sections,
     speed: inRange(speed, SPEED_RANGE) ? speed : DEFAULT_PREFS.speed,
   };
 }

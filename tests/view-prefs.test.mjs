@@ -9,13 +9,13 @@ const fakeStorage = (initial = {}) => {
 
 test('sin nada guardado: lista de 18 px, letra y acordes, notación americana', () => {
   assert.deepEqual(loadPrefs(fakeStorage()), {
-    layout: null, listSize: 18, fullSize: null, content: 'both', notation: 'american', speed: 3,
+    layout: null, listSize: 18, fullSize: null, content: 'both', notation: 'american', sections: 'full', speed: 3,
   });
 });
 
 test('lo que se guarda se vuelve a leer igual, bajo renuevo:vista', () => {
   const storage = fakeStorage();
-  const prefs = { layout: 'full', listSize: 24, fullSize: 20, content: 'chords', notation: 'degrees', speed: 7 };
+  const prefs = { layout: 'full', listSize: 24, fullSize: 20, content: 'chords', notation: 'degrees', sections: 'short', speed: 7 };
   savePrefs(prefs, storage);
   assert.equal(VIEW_KEY, 'renuevo:vista');
   assert.deepEqual([...storage.data.keys()], ['renuevo:vista']);
@@ -30,7 +30,7 @@ test('con datos dañados vuelve a lo de siempre', () => {
 
 test('un campo inválido no arrastra a los demás', () => {
   const raw = JSON.stringify({
-    layout: 'mosaico', listSize: 400, fullSize: 'grande', content: 'lyrics', notation: 'latin', speed: 0, otro: 1,
+    layout: 'mosaico', listSize: 400, fullSize: 'grande', content: 'lyrics', notation: 'latin', sections: 'siglas', speed: 0, otro: 1,
   });
   assert.deepEqual(loadPrefs(fakeStorage({ [VIEW_KEY]: raw })), { ...DEFAULT_PREFS, content: 'lyrics', notation: 'latin' });
 });

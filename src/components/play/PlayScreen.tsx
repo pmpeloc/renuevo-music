@@ -267,6 +267,7 @@ function PlayItemView({
             key={item.id}
             sections={parsed.sections}
             route={route}
+            names={prefs.sections}
             active={active}
             onGo={(index) => {
               setPlace({ itemId: item.id, index });

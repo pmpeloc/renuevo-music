@@ -12,7 +12,7 @@ import PageHeader from '@/components/ui/PageHeader';
 import Sheet from '@/components/ui/Sheet';
 import { useLeaveGuard } from '@/hooks/useLeaveGuard';
 import { parseChart, type ChartIssue } from '@/lib/chart';
-import { needsImport, placeNotes, prepareInsert, withRoute } from '@/lib/chartEdit';
+import { SECTION_NAMES, needsImport, placeNotes, prepareInsert, withRoute } from '@/lib/chartEdit';
 import { importChart } from '@/lib/chartImport';
 import { playHref, type ChartPlace } from '@/lib/chartLinks';
 import { searchLinks, sourceOf, webUrl } from '@/lib/chartSources';
@@ -253,6 +253,28 @@ export default function ChartEditor({ song, initial, place, suggestions }: Chart
                 <label htmlFor='chart-body' className='text-sm font-semibold text-text'>
                   Letra y acordes
                 </label>
+                {!empty && (
+                  <>
+                    <p id='marcar-title' className='text-[13px] text-muted'>
+                      Tocá el renglón donde empieza una parte y elegí cuál es:
+                    </p>
+                    {/* Fijos arriba: en una canción larga, el renglón que se toca queda lejos del principio. */}
+                    <div
+                      role='group'
+                      aria-labelledby='marcar-title'
+                      className='no-scrollbar sticky top-0 z-10 flex gap-1.5 overflow-x-auto bg-bg py-1.5'>
+                      {SECTION_NAMES.map((name) => (
+                        <button
+                          key={name}
+                          type='button'
+                          onClick={() => field.current?.mark(name)}
+                          className='relative h-9 shrink-0 rounded-full border border-field-border px-3.5 text-sm font-medium text-text after:absolute after:inset-x-0 after:-inset-y-1 hover:bg-surface-2'>
+                          {name}
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                )}
                 <ChartTextarea
                   ref={field}
                   id='chart-body'

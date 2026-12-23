@@ -64,6 +64,48 @@ export function withRoute(body: string, route: string[]): string {
   return order && order !== written ? `{orden: ${order}}\n${rest}` : rest;
 }
 
+export const SECTION_NAMES = ['Intro', 'Verso', 'Pre-coro', 'Coro', 'Puente', 'Instrumental', 'Final'];
+
+/**
+ * Qué cambiar para que en el renglón del cursor empiece esa parte. Si ya empieza una ahí, le cambia el nombre. Los
+ * versos se numeran siempre; las demás, desde la segunda. El recorrido, si lo hay, acompaña el cambio.
+ */
+export function markSection(body: string, cursor: number, name: string): { start: number; end: number; text: string } {
+  const lineStart = body.lastIndexOf('\n', cursor - 1) + 1;
+  const own = body.slice(lineStart).match(/^[^\S\n]*\{[^{}:\n]+\}[^\S\n]*(?:\n|$)/)?.[0];
+  const above = own ? '' : (body.slice(0, lineStart).match(/(?:^|\n)([^\S\n]*\{[^{}:\n]+\}[^\S\n]*\n\s*)$/)?.[1] ?? '');
+  const start = lineStart - above.length;
+  const end = lineStart + (own?.length ?? 0);
+
+  const taken = new Set(parseChart(body.slice(0, start) + '\n' + body.slice(end)).chart.sections.map(({ title }) => title));
+  let number = name === 'Verso' ? 1 : 0;
+  const title = () => name + (number ? ` ${number}` : '');
+  while (taken.has(title())) number = Math.max(number, 1) + 1;
+  const changed = `${body.slice(0, start)}{${title()}}\n${body.slice(end)}`;
+  const next = body.split('\n').some((line) => ORDER_LINE.test(line)) ? followSections(body, changed, start) : changed;
+
+  // Solo el tramo que cambia, para que el cursor quede ahí.
+  let from = 0;
+  while (from < body.length && body[from] === next[from]) from++;
+  let same = 0;
+  while (same < Math.min(body.length, next.length) - from && body.at(-1 - same) === next.at(-1 - same)) same++;
+  return { start: from, end: body.length - same, text: next.slice(from, next.length - same) };
+}
+
+/** El recorrido de antes con los nombres nuevos. Una parte que se abrió dentro de otra se toca después de ella. */
+function followSections(before: string, after: string, at: number): string {
+  const old = parseChart(before).chart;
+  const now = parseChart(after).chart.sections.map(({ id }) => id);
+  const added = now.length > old.sections.length;
+  const index = parseChart(before.slice(0, at)).chart.sections.length; // lugar de la parte marcada
+  const route = old.route.flatMap((id) => {
+    const i = old.sections.findIndex((section) => section.id === id);
+    if (!added) return [now[i]];
+    return i === index - 1 ? [now[i], now[index]] : [now[i < index ? i : i + 1]];
+  });
+  return withRoute(after, added && index === 0 ? [now[0], ...route] : route);
+}
+
 export function moveInRoute(route: string[], index: number, by: -1 | 1): string[] {
   const to = index + by;
   if (to < 0 || to >= route.length) return route;

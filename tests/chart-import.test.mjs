@@ -279,3 +279,26 @@ test('un renglón entre guiones es un título aunque el nombre no sea conocido',
   assert.equal(body('-- Coro para terminar --\nD\nLuz'), '{Coro para terminar}\n[D]Luz');
   assert.equal(song('-- D - A --'), '-- [D] - [A] --');
 });
+
+// Como se copia de Cifra Club: un renglón vacío después de cada par y dos entre estrofas. Letras inventadas.
+const spaced = (stanzas) => stanzas.map((s) => s.map((l) => `D      A\n${l}`).join('\n\n')).join('\n\n\n');
+
+test('los renglones separados de a uno quedan juntos y las estrofas, separadas', () => {
+  const text = `[Verso 1]\n\n${spaced([['Luz de mi camino', 'Fuerza en la tarde'], ['Canta la mañana', 'Canta la ciudad']])}`;
+  assert.equal(body(text), '{Verso 1}\n[D]Luz de [A]mi camino\n[D]Fuerza [A]en la tarde\n\n[D]Canta l[A]a mañana\n[D]Canta l[A]a ciudad');
+});
+
+test('sin partes marcadas, propone versos y coro por las estrofas', () => {
+  const chorus = ['Todo el pueblo canta', 'Todo el pueblo ríe'];
+  const { body: text, issues } = importChart(
+    spaced([['Luz de mi camino', 'Fuerza en la tarde'], chorus, ['Nueva es la mañana', 'Clara la ciudad'], [...chorus, 'Todo el pueblo ríe']]),
+  );
+  const { chart } = parseChart(text);
+  assert.deepEqual(chart.sections.map((s) => s.title), ['Verso 1', 'Coro', 'Verso 2', 'Coro 2']);
+  assert.equal(issues.filter(({ text: what }) => what === 'Partes').length, 1);
+});
+
+test('no parte en secciones lo que no tiene estrofas ni lo que ya viene marcado', () => {
+  assert.equal(body('D\nLuz\n\nA\nFuerza\n\nG\nCanta'), '{Canción}\n[D]Luz\n\n[A]Fuerza\n\n[G]Canta');
+  assert.equal(body('Coro\nD\nLuz\nA\nFuerza\n\nG\nCanta\nD\nRíe').match(/\{/g).length, 1);
+});

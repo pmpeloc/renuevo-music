@@ -3,8 +3,14 @@
 import { useImperativeHandle, useRef, useState, type ClipboardEvent, type Ref } from 'react';
 import { TriangleAlert } from 'lucide-react';
 import type { ChartIssue } from '@/lib/chart';
+import { markSection } from '@/lib/chartEdit';
 
-export type ChartTextareaHandle = { insert: (text: string, all: boolean) => void; focusLine: (line: number) => void };
+export type ChartTextareaHandle = {
+  insert: (text: string, all: boolean) => void;
+  /** Marca que en el renglón del cursor empieza esa parte. */
+  mark: (name: string) => void;
+  focusLine: (line: number) => void;
+};
 
 type ChartTextareaProps = {
   ref: Ref<ChartTextareaHandle>;
@@ -25,17 +31,29 @@ export default function ChartTextarea({ ref, id, value, issues, onChange, onPast
   const field = useRef<HTMLTextAreaElement>(null);
   const [openLine, setOpenLine] = useState<number | null>(null);
 
+  function insertText(el: HTMLTextAreaElement, text: string) {
+    // Así «deshacer» sigue funcionando. Está en desuso pero no tiene reemplazo; si no anda, se cambia el valor.
+    if (!document.execCommand('insertText', false, text)) {
+      el.setRangeText(text, el.selectionStart, el.selectionEnd, 'end');
+      onChange(el.value);
+    }
+  }
+
   useImperativeHandle(ref, () => ({
     insert(text, all) {
       const el = field.current;
       if (!el) return;
       el.focus();
       if (all) el.select();
-      // Así «deshacer» sigue funcionando. Está en desuso pero no tiene reemplazo; si no anda, se cambia el valor.
-      if (!document.execCommand('insertText', false, text)) {
-        el.setRangeText(text, el.selectionStart, el.selectionEnd, 'end');
-        onChange(el.value);
-      }
+      insertText(el, text);
+    },
+    mark(name) {
+      const el = field.current;
+      if (!el) return;
+      const { start, end, text } = markSection(el.value, el.selectionStart, name);
+      el.focus({ preventScroll: true });
+      el.setSelectionRange(start, end);
+      insertText(el, text);
     },
     focusLine(line) {
       const el = field.current;

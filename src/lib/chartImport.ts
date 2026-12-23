@@ -197,11 +197,53 @@ function normalize(text: string): string[] {
     });
 }
 
+/**
+ * Lo copiado de Cifra Club trae un renglón vacío después de cada par de acordes y letra, y dos entre estrofas. Deja uno
+ * solo entre estrofas y ninguno adentro.
+ */
+function closeGaps(lines: string[]): string[] {
+  const text = lines.map((line) => line.trimEnd()).join('\n').replace(/^\n+|\n+$/g, '');
+  const pieces = text.split(/\n{2,}/);
+  const short = pieces.filter((piece) => piece.split('\n').length <= 2).length;
+  const spaced = /[^\n]\n\n[^\n]/.test(text) && /\n{3}/.test(text) && short >= pieces.length * 0.8;
+  return spaced ? text.replace(/\n{2,}/g, (gap) => (gap.length > 2 ? '\n\n' : '\n')).split('\n') : lines;
+}
+
 type Block = { title: string; line: number; lines: string[]; discarded: boolean };
 
 /** Quita los renglones vacíos de las puntas y deja uno solo donde había varios. */
 const tidy = (lines: string[]) =>
   lines.filter((l, i) => l || (lines[i - 1] && lines.slice(i).some(Boolean)));
+
+const lyricOf = (line: string) =>
+  line.replace(/\[[^[\]]*\]/g, '').normalize('NFD').toLowerCase().replace(/[^\p{L}\n]/gu, '');
+
+/**
+ * Un cifrado sin ninguna parte marcada, partido por estrofas. La que vuelve a empezar igual es el coro y las demás,
+ * versos: es una propuesta para revisar. `null` si no hay estrofas para distinguir.
+ */
+function proposeSections(block: Block): Block[] | null {
+  const stanzas = block.lines
+    .join('\n')
+    .split(/\n{2,}/)
+    .map((stanza) => stanza.split('\n'))
+    .filter((stanza) => stanza.some(Boolean));
+  if (stanzas.length < 2 || stanzas.flat().length < stanzas.length * 2) return null;
+
+  // Con dos renglones iguales alcanza: el final suele repetir el último.
+  const start = (stanza: string[]) => stanza.map(lyricOf).filter(Boolean).slice(0, 2).join('\n');
+  const times = new Map<string, number>();
+  for (const stanza of stanzas) times.set(start(stanza), (times.get(start(stanza)) ?? 0) + 1);
+  const chorus = [...times].filter(([text, n]) => text && n > 1).sort((a, b) => b[1] - a[1])[0]?.[0];
+
+  const verses = new Map<string, number>();
+  return stanzas.map((lines, i) => {
+    const text = start(lines);
+    if (text && text !== chorus && !verses.has(text)) verses.set(text, verses.size + 1);
+    const title = !text ? (i ? 'Instrumental' : 'Intro') : text === chorus ? 'Coro' : `Verso ${verses.get(text)}`;
+    return { ...block, title, lines };
+  });
+}
 
 const titleKey = (title: string) => {
   const known = sectionName(title);
@@ -254,7 +296,7 @@ function mergeRepeated(blocks: Block[]): { sections: Block[]; route: number[] } 
  * los acordes escritos y lo que haya que mirar. No borra acordes ni adivina los que no reconoce.
  */
 export function importChart(text: string): { body: string; suggestedKey: MusicalKey | null; issues: ChartIssue[] } {
-  const lines = normalize(text);
+  const lines = closeGaps(normalize(text));
   const issues: ChartIssue[] = [];
   const blocks: Block[] = [];
   let current: Block | null = null;
@@ -269,7 +311,11 @@ export function importChart(text: string): { body: string; suggestedKey: Musical
     blocks.push(current);
     return current;
   };
-  const block = (line: number) => current ?? open(blocks.length ? 'Verso' : 'Canción', line);
+  let untitled = false;
+  const block = (line: number) => {
+    if (!current && !blocks.length) untitled = true;
+    return current ?? open(blocks.length ? 'Verso' : 'Canción', line);
+  };
   const write = (content: string, line: number) => {
     if (content || current) block(line).lines.push(content);
   };
@@ -376,7 +422,11 @@ export function importChart(text: string): { body: string; suggestedKey: Musical
     .flatMap((b) => b.lines.flatMap((l) => [...l.matchAll(/\[([^[\]]+)\]/g)].map((m) => parseChord(m[1]))))
     .filter((c) => c !== null);
 
-  const { sections, route } = mergeRepeated(blocks);
+  const proposed = blocks.length === 1 && untitled ? proposeSections(blocks[0]) : null;
+  if (proposed) {
+    issue(blocks[0].line, 'No traía las partes marcadas: las propusimos por las estrofas. Revisá cuál es verso, coro o puente.', 'Partes');
+  }
+  const { sections, route } = mergeRepeated(proposed ?? blocks);
   for (const s of sections) {
     if (!s.lines.length) issue(s.line, 'La sección quedó vacía.');
   }

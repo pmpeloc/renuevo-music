@@ -1,7 +1,7 @@
 import { parseChord } from './chords.ts';
 
 export type Segment = { chord: string | null; text: string };
-/** `id` es corto y único dentro de la canción: In, V1, P, C, C2, Pu, F. */
+/** `id` es interno, corto y único dentro de la canción: In, V1, P, C, C2, Pu, F. Lo que se ve es `title` o `shortTitle`. */
 export type Section = { id: string; title: string; lines: Segment[][] };
 export type Chart = { sections: Section[]; route: string[] };
 export type ChartIssue = { line: number; text: string; reason: string };
@@ -35,6 +35,26 @@ export function sectionName(text: string): { kind: string; title: string; number
   const number = mark ? (ROMAN[mark] ?? Number(mark)) : null;
   if (number !== null && !(number > 0)) return null;
   return { kind: kind.id, title: kind.title + (number ? ` ${number}` : ''), number };
+}
+
+// Las siglas de los mapas de secuencias.com, que es lo que el equipo ya conoce.
+const SHORT: Record<string, string> = { In: 'I', V: 'V', P: 'Pr', C: 'C', Pu: 'P', It: 'It', Is: 'In', So: 'S', F: 'F' };
+const SHORT_OTHERS: Record<string, string> = { tag: 'T', vamp: 'Vp', refrain: 'Rf', repetir: 'Rp' };
+const PARTS = ['primera', 'segunda', 'tercera', 'cuarta', 'quinta'];
+
+/** La sigla de una sección: «Verso 1» → V1, «Pre-coro» → Pr. Las que no son habituales llevan tres letras. */
+export function shortTitle(title: string): string {
+  const plain = withoutAccents(title).toLowerCase().trim();
+  if (plain === 'outro') return 'O'; // para sectionName también es un final
+  const known = sectionName(title);
+  // Con número, allá «Pre Coro 1» es PC y no Pr.
+  if (known) return (known.kind === 'P' && known.number ? 'PC' : SHORT[known.kind]) + (known.number ?? '');
+  const part = PARTS.indexOf(plain.match(/^(\p{L}+) parte$/u)?.[1] ?? '');
+  if (part >= 0) return `${part + 1}ª`; // así llama Cifra Club a las estrofas
+  const number = plain.match(/\d+/)?.[0] ?? '';
+  const name = plain.replace(/[^\p{L}]/gu, '');
+  const other = SHORT_OTHERS[name];
+  return (other ?? (name ? name[0].toUpperCase() + name.slice(1, 3) : 'S')) + number;
 }
 
 function sectionId(title: string, used: Set<string>): string {

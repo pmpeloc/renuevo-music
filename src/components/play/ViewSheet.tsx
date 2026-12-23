@@ -36,6 +36,10 @@ const NOTATION = [
   ['latin', 'Latino (Do Re Mi)'],
   ['degrees', 'Grados (I II III)'],
 ] as const;
+const SECTIONS = [
+  ['full', 'Nombre completo'],
+  ['short', 'Abreviatura'],
+] as const;
 const LAYOUT = [
   ['list', 'Lista'],
   ['full', 'Entera'],
@@ -161,6 +165,9 @@ export default function ViewSheet({
         </Group>
         <Group title='Acordes'>
           <Choice options={NOTATION} value={prefs.notation} onPick={(notation) => onChange({ notation })} />
+        </Group>
+        <Group title='Partes de la canción'>
+          <Choice options={SECTIONS} value={prefs.sections} onPick={(sections) => onChange({ sections })} />
         </Group>
         {!full && (
           <Group title='Velocidad al bajar solo'>
