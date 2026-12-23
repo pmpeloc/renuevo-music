@@ -37,3 +37,4 @@ hacer o no está claro, anotalo en el informe en vez de inventar.
 | 004 | [Cargar acordes y vista para tocar](tareas/004-cargar-y-tocar.md) | Grande | Hecha; revisada por Claude Code en el navegador (cuatro ajustes) y en producción |
 | 005 | [Fuentes de acordes: La Cuerda y Cifra Club](tareas/005-fuentes-de-acordes.md) | Grande | Hecha; revisada por Claude Code con páginas reales de La Cuerda (tres ajustes) y en producción |
 | 006 | [Tono sincronizado y uso sin internet](tareas/006-tono-en-vivo.md) | Mediana a grande | Hecha; revisada por Claude Code con dos celulares simulados y el canal real de Supabase (sin cambios) y en producción |
+| 007 | [Pantalla del servicio al día](tareas/007-servicio-al-dia.md) | Chica | Lista para lanzar |
