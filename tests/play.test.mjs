@@ -150,3 +150,9 @@ test('/tocar no depende del menú ni del perfil de la red, y se puede girar', ()
   assert.match(read('src/components/play/PlayScreen.tsx'), /history\.replaceState/);
   assert.match(read('src/app/manifest.json/route.ts'), /orientation: 'any'/);
 });
+
+test('los paréntesis entre acordes no cuentan como letra', () => {
+  const { lines } = parseChart('{Coro}\n( [G] [D] )\n[G]Luz (x2)').chart.sections[0];
+  assert.equal(shownLines(lines, 'lyrics').length, 1);
+  assert.equal(shownLines(lines, 'both').length, 2);
+});

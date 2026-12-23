@@ -1,7 +1,7 @@
 # Informe 004 — Cargar acordes y vista para tocar
 
 **Rama:** `duet/004-cargar-y-tocar` desde `main` (`8a72228`). Hecho por Claude Duet el 2026-12-23 en una computadora
-en la nube, con Node 26.15.1. **Estado: PENDIENTE DE REVISIÓN POR CLAUDE CODE.** No se mergeó a `main`, no se
+en la nube, con Node 26.15.1. **Estado: REVISADA POR CLAUDE CODE el 2026-12-22.** No se mergeó a `main`, no se
 aplicaron migraciones ni se tocó Vercel, Supabase ni producción.
 
 ## Resultado corto
@@ -114,3 +114,18 @@ Las lecturas y escrituras de acordes y del capo se probaron con un cliente de Su
 - La tabla de `docs/duet/README.md` no se tocó: la actualiza Claude Code al revisar.
 - El repo no tiene `progress.md`, `CLAUDE.md` ni `AGENTS.md`, así que no hubo nada que actualizar ahí.
 - No se empezó la tarea 005.
+
+## Revisión de Claude Code
+
+Probada en Chromium contra una base en memoria con la migración aplicada: 360, 390, 820 y 1440 px, y acostado. La vista Entera
+no corta nada, tampoco al girar, en latino, en grados ni con letra grande. También el capo, el orden por servicio, el pegado, salir sin
+guardar, el conflicto entre dos personas y volver a una versión.
+
+Se corrigió:
+
+- Un recorrido largo ensanchaba la fila y dejaba «Cambiar el orden» fuera de la pantalla del celular.
+- Los acordes más anchos que su palabra abrían huecos en la letra (`coverChords`). Acostado, la canción de prueba pasó de 5 páginas a 3.
+- Al volver a una canción quedaba marcada la sección de antes, con la vista ya en el comienzo.
+- Un renglón de acordes entre paréntesis ocupaba dos líneas.
+
+Falta: Safari en iPhone, celulares reales, cifrados reales y Supabase real.

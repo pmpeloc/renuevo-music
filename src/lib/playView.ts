@@ -1,4 +1,4 @@
-import type { Segment } from './chart.ts';
+import { hasWords, type Segment } from './chart.ts';
 import { renderChord, shiftKey, type Notation } from './chords.ts';
 import type { MusicalKey } from '../types/index.ts';
 import type { ViewPrefs } from './viewPrefs.ts';
@@ -7,7 +7,7 @@ import type { ViewPrefs } from './viewPrefs.ts';
 export function shownLines(lines: Segment[][], content: ViewPrefs['content']): Segment[][] {
   const shown = lines.filter((line) => {
     if (content === 'chords') return line.some(({ chord }) => chord);
-    if (content === 'lyrics') return line.some(({ text }) => text.trim());
+    if (content === 'lyrics') return hasWords(line);
     return true;
   });
   let end = shown.length;

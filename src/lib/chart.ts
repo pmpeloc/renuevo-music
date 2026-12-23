@@ -136,6 +136,9 @@ export function serializeChart({ sections, route }: Chart): string {
   ].join('\n');
 }
 
+/** Si el renglón tiene letra. Paréntesis, guiones y barras entre acordes no lo son. */
+export const hasWords = (line: Segment[]) => line.some(({ text }) => /[\p{L}\p{N}]/u.test(text));
+
 /**
  * Parte un renglón en los grupos que no se pueden separar al pasar de línea: una palabra con sus acordes y el
  * espacio que le sigue. Juntos dan el renglón entero.
@@ -152,4 +155,23 @@ export function wordGroups(line: Segment[]): Segment[][] {
     });
   }
   return groups;
+}
+
+/**
+ * Suma a un acorde más ancho que su palabra las que le siguen sin acorde, para que no abra un hueco en la letra.
+ * `needed`: cuántas letras hacen falta para taparlo.
+ */
+export function coverChords(groups: Segment[][], needed: (chord: string) => number): Segment[][] {
+  const covered: Segment[][] = [];
+  for (const group of groups) {
+    const previous = covered.at(-1);
+    const last = previous?.at(-1);
+    const [first, ...rest] = group;
+    if (previous && last?.chord && first && !first.chord && last.text.length < needed(last.chord)) {
+      previous.splice(-1, 1, { ...last, text: last.text + first.text }, ...rest);
+    } else {
+      covered.push([...group]);
+    }
+  }
+  return covered;
 }

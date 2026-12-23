@@ -210,7 +210,15 @@ function PlayItemView({
       <PlayHeader
         backHref={backHref}
         title={song.title}
-        step={step}
+        step={
+          step && {
+            ...step,
+            onStep: (by) => {
+              setPlace({ itemId: '', index: 0 }); // al volver a esta canción, empieza de nuevo
+              step.onStep(by);
+            },
+          }
+        }
         onView={shared ? () => setViewOpen(true) : undefined}
         details={
           <>

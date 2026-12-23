@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-const { parseChart, serializeChart, wordGroups } = await import('../src/lib/chart.ts');
+const { coverChords, parseChart, serializeChart, wordGroups } = await import('../src/lib/chart.ts');
 
 const BODY = [
   '{orden: In V1 P C V2 C C2 Pu C F}',
@@ -125,4 +125,14 @@ test('wordGroups corta solo en los espacios y no pierde nada', () => {
   for (const line of BODY.split('\n').filter((l) => l && !l.startsWith('{'))) {
     assert.equal(show(groups(line)).join(''), line);
   }
+});
+
+test('coverChords tapa un acorde largo con las palabras que siguen, hasta el próximo acorde', () => {
+  const cover = (body) =>
+    coverChords(groups(body), (chord) => chord.length).map((g) => g.map(({ chord, text }) => (chord ? `[${chord}]` : '') + text).join(''));
+  assert.deepEqual(cover('[A/C#]mi camino fiel'), ['[A/C#]mi camino ', 'fiel']);
+  assert.deepEqual(cover('[A/C#]mi ca[D]mino fiel'), ['[A/C#]mi ca[D]mino ', 'fiel']);
+  // El siguiente ya tiene su acorde encima: no se pueden pisar.
+  assert.deepEqual(cover('[A/C#]mi [D]camino'), ['[A/C#]mi ', '[D]camino']);
+  assert.deepEqual(cover('Luz [D]de mi'), ['Luz ', '[D]de ', 'mi']);
 });

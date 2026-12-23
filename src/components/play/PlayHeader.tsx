@@ -41,7 +41,7 @@ export default function PlayHeader({ backHref, title, details, step, onView, chi
         {details && <div className='flex flex-wrap gap-1 short:shrink-0 short:flex-nowrap lg:shrink-0'>{details}</div>}
       </div>
       {children && (
-        <div className='order-last flex basis-full items-center px-2 short:order-none short:min-w-0 short:flex-1 short:basis-0'>
+        <div className='order-last flex min-w-0 basis-full items-center px-2 short:order-none short:flex-1 short:basis-0'>
           {children}
         </div>
       )}

@@ -1,4 +1,4 @@
-import { wordGroups, type Segment } from '@/lib/chart';
+import { coverChords, hasWords, wordGroups, type Segment } from '@/lib/chart';
 import { parseChord, renderChord, type Notation } from '@/lib/chords';
 import type { MusicalKey } from '@/types';
 
@@ -30,7 +30,7 @@ const keepSpaces = (text: string) => text.replace(/ /g, '\u00a0');
  * suya. Todas las medidas van en `em`: se agranda cambiando el tamaño de letra del contenedor.
  */
 export default function ChartLine({ line, content, ...view }: ChartView & { line: Segment[] }) {
-  const hasText = line.some(({ text }) => text.trim());
+  const hasText = hasWords(line);
   const chords = line.flatMap(({ chord }) => chord ?? []);
 
   if (content === 'chords') {
@@ -52,9 +52,13 @@ export default function ChartLine({ line, content, ...view }: ChartView & { line
     return <p className='[overflow-wrap:anywhere]'>{line.map(({ text }) => text).join('')}</p>;
   }
 
+  // Letras de texto que ocupa un acorde, que va en negrita, con su separación.
+  const needed = (chord: string) => renderChord(chord, view).length * 1.35 + 1;
+  const groups = hasText ? coverChords(wordGroups(line), needed) : wordGroups(line);
+
   return (
     <p>
-      {wordGroups(line).map((group, i) => (
+      {groups.map((group, i) => (
         <span key={i} className='inline-block max-w-full align-bottom'>
           {group.map(({ chord, text }, j) => (
             <span key={j} className='inline-block max-w-full align-bottom [overflow-wrap:anywhere]'>
