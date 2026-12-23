@@ -140,7 +140,16 @@ function spell(tonic: Note, minor: boolean, semitones: number): Note {
 
 // «m», «min» o «-», pero no «maj», «ma7» ni la quinta bemol «-5».
 const MINOR_MARK = /^(?:min|m(?!aj|a\d)|-(?!5))/;
-const DIMINISHED = /^(?:dim|°|º|ø)/;
+const DIMINISHED = /^(?:dim|°|º|ø)|^(?:m|min|-)7?\/?\(?(?:b5|5-|-5)/;
+
+/** Qué clase de acorde es según su calidad. `open` no tiene tercera (5, sus). */
+export function chordMode(quality: string): 'major' | 'minor' | 'diminished' | 'augmented' | 'open' {
+  if (DIMINISHED.test(quality)) return 'diminished';
+  if (MINOR_MARK.test(quality)) return 'minor';
+  if (/^(?:aug|\+|5\+)/.test(quality)) return 'augmented';
+  if (/^5$|sus/.test(quality)) return 'open';
+  return 'major';
+}
 
 /**
  * Escribe un acorde para quien lo va a tocar: en el tono que suena, menos los trastes del capo.
@@ -155,12 +164,13 @@ export function renderChord(
 
   const originalTonic = notePitch(keyNote(o.original));
   const fromTonic = mod12(chord.root - originalTonic);
-  const minorChord = MINOR_MARK.test(chord.quality);
+  const mode = chordMode(chord.quality);
+  const minorChord = mode === 'minor' || mode === 'diminished';
 
   if (o.notation === 'degrees') {
     const degrees = isMinor(o.original) ? MINOR_DEGREES : MAJOR_DEGREES;
     const degree = degrees[fromTonic];
-    const root = minorChord || DIMINISHED.test(chord.quality) ? degree.toLowerCase() : degree;
+    const root = minorChord ? degree.toLowerCase() : degree;
     const bass = chord.bass === null ? '' : `/${degrees[mod12(chord.bass - originalTonic)]}`;
     return root + chord.quality.replace(MINOR_MARK, '') + bass;
   }
