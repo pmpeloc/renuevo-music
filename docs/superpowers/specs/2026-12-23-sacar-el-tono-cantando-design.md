@@ -120,7 +120,7 @@ Al cerrar la hoja, en cualquier paso, se apaga el micrófono, se corta el sonido
 
 ## Orden de trabajo
 
-1. **Maqueta** a 360 px, para que la apruebe Misael.
+1. **Maqueta** a 360 px, para que la apruebe Misael: `docs/duet/maquetas/tono-cantando.html`.
 2. **Análisis y sonido,** ajustados al principio con melodías sintéticas y con lo que haya de audios reales: los que mande el equipo y, si
    Misael baja alguna transmisión propia, fragmentos donde la voz se oye casi sola. El tono de esas canciones sale de la lista de ese servicio.
 3. **Publicación en prueba:** una pantalla aparte, «Sacar el tono (en prueba)», con los tres pasos y «Medir mi voz». Se elige la canción y se canta.
@@ -128,7 +128,8 @@ Al cerrar la hoja, en cualquier paso, se apaga el micrófono, se corta el sonido
    - Cada intento guarda en la base, **solo como texto**: persona, canción, las notas detectadas con su duración, las opciones, la elegida y la
      versión del análisis. Con eso se puede ajustar y volver a calcular sin tener el audio. La pantalla lo dice: «Guardamos las notas que
      cantaste para mejorar la prueba, no tu voz».
-   - Después, quien sabe el tono real (Rodrigo, o la persona con un teclado) lo anota en el intento.
+   - El tono real se anota en el momento, con alguien que tenga un teclado al lado: como no hay audio, después no se puede comprobar. Lo más práctico es
+     hacerlo en un ensayo: cada uno canta frente al celular y Rodrigo saca el tono.
    - Lo que esta prueba no puede ver son los errores al detectar cada nota: si las notas guardadas no tienen sentido, se pide un audio de ese caso.
 4. **Ajuste.** Con al menos 10 intentos con tono confirmado, de 4 personas o más: **el correcto está entre las tres opciones en 9 de cada
    10, es el primero en 7 de cada 10, y quienes no tocan lo eligen de oído en 8 de cada 10.** Si no llega después de ajustar, se habla con Misael para ir a la C.

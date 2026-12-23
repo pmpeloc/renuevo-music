@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Maqueta: sacar el tono cantando</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0D1117;--surface:#151B24;--surface2:#11161E;--border:#222B37;--strong:#3A4554;--text:#F2F4F7;--muted:#9AA4B2;--brand:#4C7DFF;--button:#2F5FE0;--accent:#7FA2FF;--soft:#A9C0FF;--tint:#16224A;--tintb:#2A3E78;--warning:#E7B65D}
+*{box-sizing:border-box}html,body{height:100%}
+body{margin:0;background:#07090D;color:var(--text);font:15px/1.55 Inter,system-ui,sans-serif;display:flex;gap:40px;justify-content:center;align-items:flex-start;padding:28px}
+h1,h2,.key,.time{font-family:Sora,Inter,sans-serif}h1,h2,p{margin:0}
+nav{width:270px;display:flex;flex-direction:column;gap:4px}nav h1{font-size:19px;margin-bottom:4px}nav p{color:var(--muted);font-size:13px;margin-bottom:12px}
+nav button{all:unset;cursor:pointer;padding:9px 12px;border-radius:12px;font-size:14px;color:var(--muted)}nav button:hover{background:var(--surface2)}nav button[aria-current=true]{background:var(--tint);color:var(--soft);font-weight:600}
+.phone{width:360px;height:740px;flex:none;background:var(--bg);border-radius:30px;outline:8px solid #232A34;overflow:hidden;display:flex;flex-direction:column}
+.top{display:flex;align-items:center;gap:6px;padding:12px 8px 8px;flex:none}.top h2{font-size:18px;flex:1;min-width:0}
+.tag{font-size:12px;font-weight:600;color:var(--warning);border:1px solid #5b4a2a;border-radius:99px;padding:3px 10px;margin-right:8px;white-space:nowrap}
+.icon{all:unset;cursor:pointer;width:44px;height:44px;display:grid;place-items:center;border-radius:12px;color:var(--muted);flex:none}.icon:hover{background:var(--surface2)}
+main{flex:1;overflow:auto;padding:8px 16px 16px;display:flex;flex-direction:column;gap:16px}
+footer{flex:none;padding:12px 16px 20px;border-top:1px solid var(--border);display:flex;flex-direction:column;gap:10px}footer:empty{display:none}
+.b{all:unset;box-sizing:border-box;cursor:pointer;height:52px;border-radius:12px;font-weight:600;font-size:16px;text-align:center;padding:0 16px;display:flex;align-items:center;justify-content:center;gap:9px}
+.p{background:var(--button);color:#fff}.p:hover{filter:brightness(1.1)}.s{border:1px solid var(--strong)}.s:hover{background:var(--surface2)}.g{color:var(--accent);height:44px;font-size:15px}.g:hover{background:var(--tint)}.b[disabled]{opacity:.5;cursor:not-allowed}
+.row{display:flex;gap:10px}.row .b{flex:1;padding:0 8px}
+button:focus-visible{outline:2px solid var(--brand)!important;outline-offset:2px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:6px}
+.big{font:600 22px/1.3 Sora,Inter,sans-serif}.m{color:var(--muted)}.sm{font-size:13px}
+.key{display:inline-grid;place-items:center;background:var(--tint);color:var(--soft);font-weight:600;border-radius:8px;min-width:34px;height:28px;padding:0 8px;font-size:14px}
+.key.x{min-width:56px;height:52px;font-size:24px;border-radius:12px}
+.opt{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:14px;border:1px solid var(--strong);border-radius:18px;padding:12px 14px;min-height:78px}.opt:hover{background:var(--surface2)}.opt[aria-pressed=true]{border-color:var(--brand);background:var(--tint)}.opt[aria-pressed=true] .key{background:var(--button);color:#fff}
+.opt span.t{flex:1;font-weight:600}.opt small{display:block;color:var(--muted);font-weight:400;font-size:13px}
+.item{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:12px;min-height:60px;border-top:1px solid var(--border);padding:6px 0}.item:first-of-type{border:0}.item span{flex:1}.item small{display:block;color:var(--muted);font-size:13px}
+.mid{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;text-align:center}
+.time{font-size:52px;font-weight:600;line-height:1;font-variant-numeric:tabular-nums}
+.wave{display:flex;align-items:center;gap:5px;height:84px}.wave i{width:6px;border-radius:4px;background:var(--brand);height:12px;transition:height .12s}
+.range{position:relative;height:74px;margin:4px 0}.range .t{position:absolute;left:0;right:0;height:12px;border-radius:9px;background:var(--surface2);border:1px solid var(--border)}
+.range .v{position:absolute;height:12px;border-radius:9px}.range label{position:absolute;font-size:12px;color:var(--muted)}
+ol{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:8px}
+.step{font-size:13px;color:var(--muted)}
+@media(max-width:760px){body{padding:0;display:block}nav{display:none}.phone{width:100%;height:100dvh;border-radius:0;outline:0}}
+@media(prefers-reduced-motion:reduce){.wave i{transition:none}}
+</style></head><body>
+<nav aria-label="Pantallas"><h1>Sacar el tono cantando</h1><p>Tocá los botones del celular, o saltá a una pantalla desde acá. Los acordes suenan de verdad; la voz es de mentira.</p></nav>
+<div class="phone"><div class="top"></div><main aria-live="polite"></main><footer></footer></div>
+<script>
+const $=s=>document.querySelector(s),N=['C','C#','D','Eb','E','F','F#','G','Ab','A','Bb','B'];
+const S={mic:'<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1M12 18v4"/>',play:'<path d="M7 4l13 8-13 8z"/>',stop:'<rect x="6" y="6" width="12" height="12" rx="2"/>',back:'<path d="M19 12H5M12 19l-7-7 7-7"/>',x:'<path d="M18 6 6 18M6 6l12 12"/>',go:'<path d="M9 18l6-6-6-6"/>',ok:'<path d="M20 6 9 17l-5-5"/>'};
+const I=(n,z=20)=>`<svg width="${z}" height="${z}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${S[n]}</svg>`;
+const B=(t,go,c='p',i='')=>`<button class="b ${c}" data-go="${go}">${i?I(i):''}${t}</button>`;
+/* ── sonido: melodía inventada en G (semitonos desde C4, tiempos) ── */
+const MEL=[[7,1],[11,1],[14,2],[12,1],[11,1],[9,2],[7,1],[9,1],[11,1],[12,1],[14,3],[11,1],[16,2],[14,1],[12,1],[11,2],[9,2],[7,4]];
+let ac,nodes=[],end;
+function hush(){clearTimeout(end);nodes.forEach(n=>{try{n.stop()}catch{}});nodes=[]}
+function tone(st,at,len,vol,type,vib){const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=261.63*2**(st/12);if(vib){const l=ac.createOscillator(),d=ac.createGain();l.frequency.value=5.3;d.gain.value=o.frequency.value*.009;l.connect(d).connect(o.frequency);l.start(at);l.stop(at+len);nodes.push(l)}g.gain.setValueAtTime(0,at);g.gain.linearRampToValueAtTime(vol,at+.04);g.gain.setValueAtTime(vol,at+len*.75);g.gain.linearRampToValueAtTime(0,at+len);o.connect(g).connect(ac.destination);o.start(at);o.stop(at+len);nodes.push(o)}
+function play(key,voice,done){hush();ac??=new AudioContext();ac.resume();const b=.48,t0=ac.currentTime+.08,r=N.indexOf(key);let t=0;const sung=[];
+ for(const [n,d] of MEL){if(voice)tone(n,t0+t*b,d*b,.2,'triangle',1);for(let i=0;i<d;i++)sung.push(n%12);t+=d}
+ const ch=[[0,4,7],[5,9,12],[7,11,14],[9,12,16]].map(c=>c.map(x=>x+r));
+ for(let i=0;i<t;i+=4){const part=sung.slice(i,i+4);let c=i===0||i+4>=t?ch[0]:ch.map(c=>[part.filter(p=>c.some(x=>x%12===p)).length,c]).sort((a,z)=>z[0]-a[0])[0][1];if(!voice)c=ch[[0,1,2,0,3,1,2,0][(i/4)%8]];for(const x of [...c,c[0]-12])tone(x-12,t0+i*b,4*b,.075,'sine');for(const x of c)tone(x,t0+i*b,4*b,.02,'triangle')}
+ end=setTimeout(done,t*b*1000+200)}
+/* ── pantallas ── */
+let cur,pick,heard,timer,playing;const song='Hermoso Nombre';
+const range=(lo,hi)=>`<div class="range" role="img" aria-label="Tu voz y lo que cantaste"><label style="top:0;left:0">Tu voz</label><div class="t" style="top:20px"></div><div class="v" style="top:20px;left:14%;width:62%;background:var(--strong)"></div><div class="t" style="top:38px"></div><div class="v" style="top:38px;left:${lo}%;width:${hi-lo}%;background:var(--brand)"></div>${hi>76?`<div class="v" style="top:38px;left:76%;width:${hi-76}%;background:var(--warning)"></div>`:''}<label style="top:54px;left:0">Lo que cantaste</label><label style="top:0;right:0">agudo →</label></div>`;
+const P={
+inicio:{n:'1. Elegir la canción',t:'Sacar el tono',tag:1,m:()=>`<p class="m">Cantás, y la app te dice en qué tono estás y si te queda cómodo. Está en prueba: confirmalo antes del ensayo.</p>
+<div class="card"><b>Mi voz</b><p class="m sm">Todavía no la mediste. Es un minuto, una sola vez, y sirve para recomendarte un tono.</p>${B('Medir mi voz','grave','s')}</div>
+<div class="card" style="gap:0"><b style="margin-bottom:4px">Tus próximas canciones</b>${[['Hermoso Nombre','Jueves 24 · sin tono'],['Grande y Fuerte','Jueves 24 · sin tono'],['Hossana','Domingo 27 · en D']].map(([a,b])=>`<button class="item" data-go="antes"><span><b>${a}</b><small>${b}</small></span>${I('go')}</button>`).join('')}</div>${B('Buscar otra canción','antes','g')}`},
+antes:{n:'2. Antes de cantar',t:song,back:'inicio',m:()=>`<div class="mid" style="align-items:stretch;text-align:left"><p class="big">Cantá una estrofa y el coro, sin música</p><ol class="m"><li>Buscá un lugar tranquilo.</li><li>Cantá como te salga cómodo.</li><li>Con 30 segundos suele alcanzar.</li></ol><p class="m sm">Se analiza en tu celular. Guardamos las notas que cantaste para mejorar la prueba, no tu voz.</p></div>`,f:()=>B('Empezar a cantar','canta','p','mic')},
+canta:{n:'3. Cantando',t:song,back:'antes',m:()=>`<div class="mid"><p class="m">Te estamos escuchando</p><div class="wave" aria-hidden="true">${'<i></i>'.repeat(17)}</div><div class="time">0:00</div><p class="m sm hint">Seguí cantando un poco más</p></div>`,f:()=>`<button class="b p" data-go="elegi" disabled>${I('stop')}Listo</button>`,on(){let s=0;timer=setInterval(()=>{s+=.12;document.querySelectorAll('.wave i').forEach(i=>i.style.height=10+Math.random()*66+'px');$('.time').textContent='0:'+String(Math.floor(s*3)).padStart(2,'0');if(s*3>10&&$('footer .b')?.disabled){$('footer .b').disabled=false;$('.hint').textContent='Ya alcanza. Podés seguir o tocar «Listo».'}if(s*3>58)go('elegi')},120)}},
+elegi:{n:'4. Elegir de oído',t:song,back:'antes',m:()=>`<div><p class="big">¿Cuál acompaña bien tu voz?</p><p class="m" style="margin-top:4px">Escuchá cada una y elegí la que suena bien con lo que cantaste.</p></div>${[['G','El más probable'],['D',''],['C','']].map(([k,s])=>`<button class="opt" data-key="${k}" aria-pressed="${pick===k}"><span class="key x">${k}</span><span class="t">${playing===k?'Sonando…':heard.has(k)?'Escuchar de nuevo':'Escuchar'}<small>${s}</small></span>${I(playing===k?'stop':'play',24)}</button>`).join('')}${B('Ninguna suena bien','ninguno','g')}`,f:()=>`<button class="b p" data-go="alto" ${pick?'':'disabled'}>${pick?'Es '+pick:'Escuchá al menos una'}</button>`},
+alto:{n:'5. Te queda alto',t:song,back:'elegi',m:()=>`<div><p class="step">Cantaste en ${pick||'G'}</p><p class="big">Las notas altas te quedan justas</p></div>${range(30,86)}<div class="card" style="flex-direction:row;align-items:center;gap:14px"><span class="key x">F</span><div><b>Te quedaría más cómodo en F</b><p class="m sm">Un tono más abajo. Las notas graves también te entran.</p></div></div><button class="b s" data-try="F">${I(playing==='try'?'stop':'play')}${playing==='try'?'Parar':'Probar en F, cantando encima'}</button>`,f:()=>`<div class="row">${B('Dejar '+(pick||'G'),'finG','s')}${B('Usar F','finF')}</div>`},
+bien:{n:'6. Te queda bien',t:song,back:'elegi',m:()=>`<div><p class="step">Cantaste en G</p><p class="big">Te queda bien en G</p></div>${range(24,70)}<p class="m">Lo que cantaste entra cómodo en tu voz, arriba y abajo.</p>`,f:()=>B('Usar G','finG')},
+sin:{n:'7. Sin medir la voz',t:song,back:'elegi',m:()=>`<div class="mid" style="align-items:stretch;text-align:left"><p class="step">Cantaste en G</p><p class="big">¿Querés saber si te queda cómodo?</p><p class="m">Para recomendarte un tono hace falta medir tu voz. Es un minuto y se hace una sola vez.</p></div>`,f:()=>B('Medir mi voz','grave')+B('Usar G sin medir','finG','g')},
+fin:{n:'8. Resultado',t:song,back:'inicio',m:()=>`<div class="mid"><span class="key x" style="min-width:104px;height:92px;font-size:44px">${fin}</span><p class="big">Tu tono es ${fin}</p><p class="m">Cargalo en la canción del servicio. Como está en prueba, confirmalo antes del ensayo.</p></div><div class="card"><b>¿Hay alguien con un teclado?</b><p class="m sm">Anotá en qué tono cantaste de verdad. Así sabemos si la app acierta.</p>${B('Anotar el tono real','real','s')}</div>`,f:()=>B('Sacar el tono de otra','inicio')},
+real:{n:'9. Anotar el tono real',t:'Tono real',back:'fin',m:()=>`<div><p class="big">¿En qué tono cantaste?</p><p class="m">El que dice el teclado para lo que cantaste recién, aunque la app haya dicho otro.</p></div><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px">${N.map(k=>`<button class="b s" style="height:48px;padding:0;${k==='G'?'border-color:var(--brand);background:var(--tint);color:var(--soft)':''}">${k}</button>`).join('')}</div><div class="row"><button class="b s" style="height:44px;border-color:var(--brand);background:var(--tint);color:var(--soft)">Mayor</button><button class="b s" style="height:44px">Menor</button></div>`,f:()=>B('Guardar','inicio')},
+grave:{n:'10. Medir: la más grave',t:'Mi voz',back:'inicio',m:()=>`<div class="mid"><p class="step">1 de 2</p><p class="big">Cantá la nota más grave que te sale cómoda</p><p class="m">Sostenela 2 segundos con una «a».</p><div class="wave" aria-hidden="true">${'<i></i>'.repeat(17)}</div></div>`,f:()=>B('Ya la canté','aguda')+B('Repetir','grave','g'),on:wave},
+aguda:{n:'11. Medir: la más aguda',t:'Mi voz',back:'grave',m:()=>`<div class="mid"><p class="step">2 de 2</p><p class="big">Ahora la más aguda que te sale cómoda</p><p class="m">Sin forzar ni gritar. Sostenela 2 segundos.</p><div class="wave" aria-hidden="true">${'<i></i>'.repeat(17)}</div></div>`,f:()=>B('Ya la canté','voz')+B('Repetir','aguda','g'),on:wave},
+voz:{n:'12. Mi voz medida',t:'Mi voz',back:'inicio',m:()=>`<div class="mid"><p class="big">Tu voz cómoda va de A2 a E4</p>${''}<p class="m">La guardamos en tu perfil. Podés medirla de nuevo cuando quieras.</p></div>`,f:()=>B('Seguir','inicio')+B('Medir de nuevo','grave','g')},
+oir:{n:'13. No se escuchó bien',t:song,back:'antes',m:()=>`<div class="mid"><p class="big">No te escuchamos bien</p><p class="m">Probá en un lugar más silencioso y con el celular más cerca.</p></div>`,f:()=>B('Cantar de nuevo','antes','p','mic')},
+ninguno:{n:'14. Ninguna suena bien',t:song,back:'elegi',m:()=>`<div class="mid"><p class="big">No pudimos sacar el tono</p><p class="m">Cantá de nuevo, con una parte más corta y sin cambiar de tono. Si vuelve a pasar, pedile ayuda a alguien con un teclado.</p></div>`,f:()=>B('Cantar de nuevo','antes','p','mic')+B('Dejarlo para después','inicio','g')},
+};
+let fin='F';heard=new Set();
+function wave(){timer=setInterval(()=>document.querySelectorAll('.wave i').forEach(i=>i.style.height=10+Math.random()*60+'px'),120)}
+function draw(){const s=P[cur];$('.top').innerHTML=(s.back?`<button class="icon" data-go="${s.back}" aria-label="Volver">${I('back')}</button>`:'<span style="width:8px"></span>')+`<h2>${s.t}</h2>${s.tag?'<span class="tag">En prueba</span>':''}`;$('main').innerHTML=s.m();$('footer').innerHTML=s.f?.()??'';document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-current',b.dataset.go===cur))}
+function go(n){clearInterval(timer);hush();playing=null;if(n==='finG'){fin=pick||'G';n='fin'}if(n==='finF'){fin='F';n='fin'}if(n==='antes'||n==='inicio'){pick=null;heard=new Set()}cur=n;draw();P[n].on?.();$('main').scrollTop=0}
+$('nav').insertAdjacentHTML('beforeend',Object.entries(P).map(([k,s])=>`<button data-go="${k}">${s.n}</button>`).join(''));
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;const k=b.dataset.key,t=b.dataset.try;
+ if(k||t){const id=k||'try';if(playing===id){hush();playing=null}else{playing=id;if(k){pick=k;heard.add(k)}play(k||t,!!k,()=>{playing=null;draw()})}return draw()}
+ if(b.dataset.go)go(b.dataset.go)});
+go(location.hash.slice(1)in P?location.hash.slice(1):'inicio');
+</script></body></html>
