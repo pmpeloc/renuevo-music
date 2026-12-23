@@ -16,8 +16,12 @@ import { displayKey, renderChord } from '@/lib/chords';
 import { followRoute, keyName, shownLines } from '@/lib/playView';
 import { resolveRoute } from '@/lib/route';
 import { loadPrefs, savePrefs, type ViewPrefs } from '@/lib/viewPrefs';
-import type { SongChart } from '@/types';
+import type { LiveState } from '@/lib/liveSongs';
+import type { MusicalKey, SongChart } from '@/types';
+import ConnectionBar from './ConnectionBar';
 import FullView, { type FullFit } from './FullView';
+import KeyNotice from './KeyNotice';
+import KeySheet from './KeySheet';
 import ListView, { type ViewHandle } from './ListView';
 import PlayHeader, { DetailChip } from './PlayHeader';
 import RouteBar from './RouteBar';
@@ -49,9 +53,11 @@ export function PlayLoading() {
 }
 
 export default function PlayScreen({ profileId, serviceId, itemId, songId }: PlayScreenProps) {
-  const { list, failed, retry, saveRoute, approve } = usePlayList(serviceId, songId, profileId);
+  const { list, failed, retry, saveRoute, approve, live } = usePlayList(serviceId, songId, profileId);
   const { capoFor, changeCapo } = useCapos(profileId);
   const [prefs, setPrefs] = useState(() => loadPrefs());
+  // El aviso que no se pudo deshacer porque hubo otro cambio después.
+  const [late, setLate] = useState<{ id: string; n: number } | null>(null);
   useWakeLock();
 
   const backHref = serviceId ? `/service/${serviceId}` : '/canciones';
@@ -102,6 +108,26 @@ export default function PlayScreen({ profileId, serviceId, itemId, songId }: Pla
     );
   }
 
+  // Uno por vez, y primero el de la canción que se está tocando. Si ya no es el tono de ahora, no se muestra.
+  const pending = live.changes.filter(({ id, key }) => items.some((other) => other.id === id && other.key === key));
+  const change = live.state === 'live' ? (pending.find(({ id }) => id === item.id) ?? pending.at(-1)) : undefined;
+
+  function changeText({ id, key, by, n }: NonNullable<typeof change>): string {
+    const title = id === item.id ? null : items.find((other) => other.id === id)?.song.title;
+    const now = `ahora en ${keyName(key, prefs.notation)}`;
+    const name = by && list?.names[by]?.trim().split(/\s+/)[0];
+    const who = by === profileId ? ' · lo cambiaste vos' : name ? ` · lo cambió ${name}` : '';
+    const before = late?.id === id && n > late.n ? 'Ya lo cambiaron de nuevo' : title;
+    return (before ? `${before}: ${now}` : `A${now.slice(1)}`) + who;
+  }
+
+  async function undoChange(): Promise<boolean> {
+    if (!change) return false;
+    const undone = await live.undo(change.id);
+    if (!undone) setLate(change);
+    return undone;
+  }
+
   return (
     <PlayFrame>
       <PlayItemView
@@ -124,7 +150,16 @@ export default function PlayScreen({ profileId, serviceId, itemId, songId }: Pla
         onCapo={(capo) => changeCapo(item.song.id, capo)}
         onRoute={(route) => saveRoute(item.id, route)}
         onApprove={approve}
+        liveState={live.state}
+        onKey={(key) => live.changeKey(item.id, key)}
       />
+      {serviceId && (
+        <KeyNotice
+          change={change ? { n: change.n, text: changeText(change) } : null}
+          onUndo={undoChange}
+          onDone={live.dismissChanges}
+        />
+      )}
     </PlayFrame>
   );
 }
@@ -141,6 +176,8 @@ type PlayItemViewProps = {
   onCapo: (capo: number) => void;
   onRoute: (route: string | null) => Promise<boolean>;
   onApprove: (chart: SongChart) => Promise<'saved' | 'conflict' | 'error'>;
+  liveState: LiveState;
+  onKey: (key: MusicalKey) => Promise<boolean>;
 };
 
 /** Aviso de que nadie miró estos acordes. Vive acá arriba, y no en una hoja, para que se vea al tocar. */
@@ -179,10 +216,13 @@ function PlayItemView({
   onCapo,
   onRoute,
   onApprove,
+  liveState,
+  onKey,
 }: PlayItemViewProps) {
   const viewRef = useRef<ViewHandle>(null);
   const [viewOpen, setViewOpen] = useState(false);
   const [routeOpen, setRouteOpen] = useState(false);
+  const [keyOpen, setKeyOpen] = useState(false);
   const [fit, setFit] = useState<FullFit | null>(null);
   const [place, setPlace] = useState({ itemId: item.id, index: 0 });
   const wide = useMediaQuery('(min-width: 1024px)');
@@ -249,9 +289,18 @@ function PlayItemView({
         details={
           <>
             {serviceId && status === 'unset' ? (
-              <DetailChip tone='warning'>Tono sin definir</DetailChip>
+              <DetailChip tone='warning' onClick={() => setKeyOpen(true)}>
+                Tono sin definir
+              </DetailChip>
             ) : (
-              sounding && <DetailChip>Suena en {keyName(sounding, notation)}</DetailChip>
+              sounding && (
+                // Sin confirmar pierde el color: de un vistazo se distingue del que vale para todos.
+                <DetailChip
+                  tone={!serviceId || liveState === 'live' ? 'key' : 'plain'}
+                  onClick={serviceId ? () => setKeyOpen(true) : undefined}>
+                  Suena en {keyName(sounding, notation)}
+                </DetailChip>
+              )
             )}
             {capo > 0 && shared && <DetailChip>Capo {capo}</DetailChip>}
             {item.startsIn && startKey && (
@@ -276,6 +325,8 @@ function PlayItemView({
           />
         )}
       </PlayHeader>
+
+      {serviceId && <ConnectionBar state={liveState} />}
 
       {status === 'mode-mismatch' && itemKey && original && (
         <p role='status' className='shrink-0 border-b border-border px-4 py-2 text-[13px] text-warning'>
@@ -315,6 +366,16 @@ function PlayItemView({
           capo={capo}
           onCapo={onCapo}
           editHref={editHref(address)}
+        />
+      )}
+      {keyOpen && (
+        <KeySheet
+          current={itemKey}
+          original={original}
+          notation={notation}
+          state={liveState}
+          onChange={onKey}
+          onClose={() => setKeyOpen(false)}
         />
       )}
       {routeOpen && (
