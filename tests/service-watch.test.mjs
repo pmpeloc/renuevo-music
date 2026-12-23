@@ -182,6 +182,21 @@ test('falla una actualización de las que no muestran nada: también se avisa', 
   assert.equal(net.screen.notice, 'offline');
 });
 
+test('si falla con el canal andando, se vuelve a leer solo a los 20 segundos y el aviso se va', async (t) => {
+  const net = await open(t);
+  net.refresh();
+  await net.fail();
+  assert.equal(net.screen.notice, 'offline');
+  const count = net.reads.length;
+  await net.tick(READ_EVERY);
+  assert.equal(net.reads.length, count + 1, 'nadie tuvo que tocar «Reintentar»');
+  await net.answer('A');
+  assert.equal(net.screen.notice, null);
+  assert.equal(net.screen.list, 'A');
+  await net.tick(READ_EVERY * 3);
+  assert.equal(net.reads.length, count + 1, 'ya al día, no sigue leyendo');
+});
+
 test('la primera carga fallida es un error, y «Reintentar» vuelve a cargar', async (t) => {
   const net = watching(t);
   net.watch.start();

@@ -57,10 +57,10 @@ export function createServiceWatch<T>({ read, onData, onChange }: ServiceWatchOp
     update({ notice: why });
   }
 
-  /** Sin el canal no llegan los cambios: hasta que vuelva, se relee cada tanto. */
+  /** Sin el canal no llegan los cambios, y tras una lectura fallida nadie más vuelve a leer: se relee cada tanto. */
   function schedule() {
     clearTimeout(next);
-    if (channel !== 'on' && visible && !stopped) next = setTimeout(start, READ_EVERY);
+    if ((channel !== 'on' || notice === 'offline') && visible && !stopped) next = setTimeout(start, READ_EVERY);
   }
 
   function cancel() {
@@ -92,12 +92,14 @@ export function createServiceWatch<T>({ read, onData, onChange }: ServiceWatchOp
         if (mine !== started) return; // decide la más nueva
         doubt('offline');
         update({ failed: !loaded });
+        schedule();
         return;
       }
       if (mine <= used) return;
       used = mine;
       onData(answer.data);
       update({ loaded: true, failed: false, notice: mine > doubted ? null : notice });
+      if (channel === 'on' && !notice) clearTimeout(next);
     }
 
     read(controller.signal).then(
