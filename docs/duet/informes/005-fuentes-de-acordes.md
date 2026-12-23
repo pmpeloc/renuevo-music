@@ -1,15 +1,14 @@
 # Informe 005 — Fuentes de acordes: La Cuerda y Cifra Club
 
 **Rama:** `duet/005-fuentes-de-acordes` desde `main` (`c99918c`). Hecho por Claude Duet el 2026-12-23 en una computadora
-en la nube, con Node 22. **Estado: PENDIENTE DE REVISIÓN POR CLAUDE CODE.** No se mergeó a `main`, no se aplicaron
+en la nube, con Node 26.15.1. **Estado: PENDIENTE DE REVISIÓN POR CLAUDE CODE.** No se mergeó a `main`, no se aplicaron
 migraciones, no se corrió la carga y no se tocó Vercel, Supabase ni producción.
 
 ## Resultado corto
 
 - Tareas 7 y 8 del plan (Bloque C) programadas, un commit por tarea. Sin dependencias nuevas.
-- **Los criterios de cierre no están cumplidos todavía: `npm ci`, `npm run lint`, `npx tsc --noEmit` y `npm run build` no
-  se corrieron.** Faltaba el visto bueno para instalar Node 26 y las dependencias en esa computadora.
-- Las pruebas se corrieron en Node 22 sin dependencias: 347 bien y 2 archivos que no arrancan porque les falta un paquete.
+- `npm ci`, `npm test` (365/365; 298 en la 004), `npm run lint`, `npx tsc --noEmit` y `npm run build` en verde.
+- **Ninguna pantalla se vio en un navegador.**
 - **La lectura de La Cuerda está sin confirmar contra una página real.** La red de la nube no deja llegar al sitio.
 - Pedidos a La Cuerda: **1 de 5**, a `robots.txt`, y no llegó: lo frenó el proxy de la nube. Pedidos a Cifra Club: **0**.
 
@@ -19,32 +18,29 @@ migraciones, no se corrió la carga y no se tocó Vercel, Supabase ni producció
 | :- | :- |
 | `bfd7954` | `feat: acordes de La Cuerda como respaldo` |
 | `2f4b841` | `feat: enviar acordes desde Cifra Club y completar el catálogo` |
-| (este) | `docs: informe de la tarea 005 de Duet` |
+| `74f47b4` | `docs: informe de la tarea 005 de Duet` |
+| (este) | `docs: resultados con Node 26 en el informe de la 005` |
 
 Todos llevan el trailer `Made-by: Claude Duet`.
 
 ## Para mirar primero
 
-### 1. Correr los cuatro comandos con Node 26
-
-Es lo primero que puede fallar. `next build` y el lint nunca vieron estas pantallas. Los `.tsx` se revisaron con
-TypeScript y tipos de mentira de React y Next: sirve para la lógica, no reemplaza a `tsc` de verdad.
-
-### 2. Leer una página real de La Cuerda antes de cualquier carga
+### 1. Leer una página real de La Cuerda antes de cualquier carga
 
 `parseArtistIndex`, `parseVersions` y `parseVersion` (`src/lib/lacuerda.ts`) salen de la forma que describe el plan. Las
 páginas de los tests son inventadas. Alcanza con tres pedidos: un artista, una canción y una versión. Si el formato es
 otro, el resultado va a ser «no está» en todas, no un error. Mirar también su `robots.txt`, que no se pudo leer.
 
-### 3. El botón en Cifra Club
+### 2. El botón en Cifra Club
 
 Se probó en una página de mentira. Hay que ver, tocándolo una persona, que tome la canción entera, que el sitio no lo
 bloquee y que el título de la página coincida como para guardar solo.
 
-### 4. «Compartir» en Android
+### 3. «Compartir» en Android
 
 Hay que tener la app instalada, y Android puede tardar en tomar el manifest nuevo o pedir reinstalarla. Si el service
-worker no está activo, ese `POST` sí iría al servidor, que no tiene quien lo atienda.
+worker no está activo, ese `POST` llega al servidor: responde la página con 200, el texto se pierde y se ve «No hay nada
+para recibir».
 
 ## Decisiones
 
@@ -78,18 +74,19 @@ worker no está activo, ese `POST` sí iría al servidor, que no tiene quien lo 
 - El buscador de Canciones salió a `SongSearch` para usarlo en las tres pantallas. El de Canciones se ve igual.
 - `completion.ts`, `SongSearch` y `LaCuerdaPicker` no están en la lista de archivos del plan.
 
-## Salida de los comandos
+## Salida de los comandos (Node 26.15.1)
 
 | Comando | Resultado |
 | :- | :- |
-| `npm ci` | **No se corrió** |
-| `node --test` (Node 22, sin dependencias) | 349 pruebas, 347 bien. `brand-identity` no arranca sin `sharp` ni `push-route` sin `web-push` |
-| `npm run lint` | **No se corrió** |
-| `npx tsc --noEmit` | **No se corrió.** Los archivos nuevos de `src/lib` pasan `tsc --strict` por separado |
-| `npm run build` | **No se corrió** |
+| `npm ci` | Sin errores, 0 vulnerabilidades |
+| `npm test` | 365 pruebas, 365 bien, 0 mal |
+| `npm run lint` | Sin errores ni avisos |
+| `npx tsc --noEmit` | Sin errores |
+| `npm run build` | Compiló, 18 páginas; `/completar` y `/recibir` son estáticas. Valores de prueba, sin secretos |
 
-Para correr las pruebas, `@supabase/supabase-js` se reemplazó por un módulo vacío que no está en el repo. Las que leen y
-escriben usan un cliente simulado.
+Con esa build en `next start`, `/completar`, `/recibir`, `/canciones`, `/acordes` y `/sw.js` responden 200, el manifest trae
+`share_target` y `/api/lacuerda` sin título responde 400. No se la llamó con una canción, para no gastar pedidos. Las
+lecturas y escrituras de la base se probaron con un cliente de Supabase simulado.
 
 ## Lo que no se pudo probar
 
