@@ -100,8 +100,48 @@ export interface ServiceSong {
   starts_in: MusicalKey | null;
   notes: string | null;
   created_at: string;
+  key_changed_by: string | null;
+  key_changed_at: string | null;
+  previous_key: MusicalKey | null;
+  /** Recorrido solo para este servicio (`V1 C V2 C`). Vacío: el habitual de la canción. */
+  route: string | null;
+  /** Sube con cada cambio de la fila; gana la más alta. */
+  rev: number;
   song?: Song;
   profile?: Profile;
+}
+
+export interface SongChart {
+  song_id: string;
+  /** En el formato de `src/lib/chart.ts`. */
+  body: string;
+  /** Tono de los acordes escritos, no el que suena con capo. */
+  original_key: MusicalKey;
+  source: 'cifraclub' | 'lacuerda' | 'manual';
+  source_url: string | null;
+  reviewed: boolean;
+  version: number;
+  updated_by: string | null;
+  updated_at: string;
+}
+
+/** Una versión anterior de `SongChart`; se guardan las últimas 10. */
+export interface SongChartVersion {
+  song_id: string;
+  version: number;
+  body: string;
+  original_key: MusicalKey;
+  source: SongChart['source'];
+  source_url: string | null;
+  reviewed: boolean;
+  updated_by: string | null;
+  updated_at: string;
+}
+
+export interface ProfileSongCapo {
+  profile_id: string;
+  song_id: string;
+  capo: number;
 }
 
 export interface PushSubscription {

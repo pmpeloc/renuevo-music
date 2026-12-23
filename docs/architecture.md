@@ -26,19 +26,32 @@ Tablas públicas definidas en `supabase/schema.sql`:
 
 | Tabla | Responsabilidad | Borrado en cascada |
 | --- | --- | --- |
-| `profiles` | Integrantes y preferencias visibles | Elimina `service_members`, `song_key_history`, `service_songs` y `push_subscriptions` relacionados |
+| `profiles` | Integrantes y preferencias visibles | Elimina `service_members`, `song_key_history`, `service_songs`, `push_subscriptions` y `profile_song_capo` relacionados; en `song_charts` y sus versiones queda vacío quién editó |
 | `services` | Reuniones por fecha y tipo | Elimina `service_members` y `service_songs` relacionados |
 | `service_members` | Perfil y rol dentro de un servicio | Depende de `services` y `profiles` |
-| `songs` | Catálogo de canciones | Elimina `song_key_history` y `service_songs` relacionados |
+| `songs` | Catálogo de canciones | Elimina `song_key_history`, `service_songs`, `song_charts` y `profile_song_capo` relacionados |
 | `song_key_history` | Último tono/comienzo por perfil y canción | Depende de `profiles` y `songs` |
 | `service_songs` | Canción, director, orden y ejecución por servicio | Depende de `services`, `profiles` y `songs` |
 | `push_subscriptions` | Suscripción Web Push de un perfil | Depende de `profiles` |
+| `song_charts` | Acordes de una canción, su tono original, de dónde salieron y si están revisados | Depende de `songs`; elimina sus `song_chart_versions` |
+| `song_chart_versions` | Las 10 versiones anteriores de cada `song_charts` | Depende de `song_charts` |
+| `profile_song_capo` | Traste del capo por perfil y canción | Depende de `profiles` y `songs` |
+
+`song_charts`, `song_chart_versions`, `profile_song_capo` y las columnas `key_changed_by`, `key_changed_at`, `previous_key`, `route` y `rev` de `service_songs` salen de `supabase/migrations/20261223000000_song_charts.sql`.
 
 El trigger `trg_update_key_history` actualiza el historial al escribir `service_songs`. `generate_weekly_services` crea los servicios semanales previstos.
 
+### Acordes y tono
+
+`song_charts.body` es texto: `{Coro}` abre una sección, `[G]letra` ubica un acorde y `{orden: V1 C V2 C}` es el recorrido. `src/lib/chart.ts` lo lee y lo escribe, `src/lib/chartImport.ts` convierte un cifrado pegado a ese formato y `src/lib/chords.ts` transpone y escribe cada acorde según el tono, el capo y la notación. Son funciones puras, sin React ni Supabase. `original_key` es el tono de los acordes escritos, no el que suena con capo.
+
+Cada edición de `song_charts` sube `version` y guarda la anterior (`trg_keep_song_chart_version`). Cada cambio de una fila de `service_songs` sube `rev` (`trg_bump_service_song_rev`), que sirve para quedarse con el dato más nuevo cuando los avisos llegan desordenados. El tono de un servicio se cambia con `change_service_song_key`, que corre «comienza en» el mismo intervalo y, si recibe la revisión esperada, no pisa un cambio posterior.
+
+`service_songs.key_changed_by` guarda un perfil sin clave foránea: una segunda relación con `profiles` volvería ambiguas las consultas `profile:profiles(*)`.
+
 ## Tiempo real, PWA y notificaciones
 
-Supabase Realtime publica cambios de `services`, `service_members` y `service_songs`; la pantalla de servicio se suscribe a su canal. El manifest, los iconos, `ServiceWorkerRegister` y `/offline` sostienen la experiencia PWA. Web Push usa una suscripción del navegador y claves VAPID; el envío se realiza desde `/api/push`.
+Supabase Realtime publica cambios de `services`, `service_members`, `service_songs` y `song_charts`; la pantalla de servicio se suscribe a su canal. El manifest, los iconos, `ServiceWorkerRegister` y `/offline` sostienen la experiencia PWA. Web Push usa una suscripción del navegador y claves VAPID; el envío se realiza desde `/api/push`.
 
 ## Límite de seguridad
 
