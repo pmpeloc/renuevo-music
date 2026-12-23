@@ -5,6 +5,7 @@ import { useSearchParams } from 'next/navigation';
 import { RotateCw } from 'lucide-react';
 import AppShell from '@/components/AppShell';
 import ChartEditor from '@/components/chart/ChartEditor';
+import LaCuerdaPicker from '@/components/chart/LaCuerdaPicker';
 import Button from '@/components/ui/Button';
 import EmptyState from '@/components/ui/EmptyState';
 import Skeleton from '@/components/ui/Skeleton';
@@ -47,6 +48,11 @@ function AcordesScreen() {
     };
   }, [songId, attempt]);
 
+  function reload() {
+    setLoaded(null);
+    setAttempt((n) => n + 1);
+  }
+
   if (!songId || loaded === 'missing') {
     return (
       <EmptyState
@@ -68,13 +74,7 @@ function AcordesScreen() {
         title='No se pudo cargar'
         description='Revisá la conexión y probá de nuevo.'
         action={
-          <Button
-            variant='primary'
-            icon={RotateCw}
-            onClick={() => {
-              setLoaded(null);
-              setAttempt((n) => n + 1);
-            }}>
+          <Button variant='primary' icon={RotateCw} onClick={reload}>
             Reintentar
           </Button>
         }
@@ -88,6 +88,7 @@ function AcordesScreen() {
       song={loaded.song}
       initial={loaded.chart}
       place={{ songId, serviceId: params.get('servicio'), itemId: params.get('item') }}
+      suggestions={!loaded.chart && <LaCuerdaPicker song={loaded.song} onSaved={reload} />}
     />
   );
 }

@@ -5,7 +5,8 @@ const SITES = [
   { label: 'Buscar en La Cuerda', site: 'lacuerda.net' },
 ];
 
-/** Búsquedas para que una persona abra en otra pestaña. La app nunca les pide nada a esos sitios. */
+/** Búsquedas para que una persona abra en otra pestaña. La app no le pide nada a Cifra Club; a La Cuerda, solo
+ * por `/api/lacuerda`. */
 export function searchLinks(title: string, artist: string | null): { label: string; url: string }[] {
   const words = [title, artist].map((text) => text?.trim()).filter(Boolean).join(' ');
   return SITES.map(({ label, site }) => ({

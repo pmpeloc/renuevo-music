@@ -172,6 +172,10 @@ function guessKey(chords: Chord[]): MusicalKey | null {
   return tonicIs(chords[0]) ?? tonicIs(chords[chords.length - 1]) ?? tied[0];
 }
 
+/** Cuántos acordes reconocidos tiene un texto en nuestro formato. */
+export const chordCount = (body: string) =>
+  [...body.matchAll(/\[([^[\]]+)\]/g)].filter(([, chord]) => parseChord(chord)).length;
+
 // ------------------------------------------------------------
 // Lectura completa
 // ------------------------------------------------------------

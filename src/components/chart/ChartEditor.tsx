@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { ExternalLink, History, Play, X } from 'lucide-react';
 import KeyPicker from '@/components/songs/KeyPicker';
@@ -29,6 +29,8 @@ type ChartEditorProps = {
   /** Lo guardado al abrir; `null` si la canción todavía no tiene acordes. */
   initial: SongChart | null;
   place: ChartPlace;
+  /** Para elegir en vez de escribir. Se ve mientras no haya nada escrito ni guardado, porque elegir lo reemplaza. */
+  suggestions?: ReactNode;
 };
 
 type Conflict = { theirs: SongChart; author: string | null; mine: ChartDraft; showing: boolean };
@@ -36,7 +38,7 @@ type Conflict = { theirs: SongChart; author: string | null; mine: ChartDraft; sh
 const CARD = 'rounded-[18px] border border-border bg-surface p-4 lg:p-5';
 const NO_CONNECTION = 'No se pudo guardar. Lo que escribiste sigue acá: revisá la conexión y probá de nuevo.';
 
-export default function ChartEditor({ song, initial, place }: ChartEditorProps) {
+export default function ChartEditor({ song, initial, place, suggestions }: ChartEditorProps) {
   const [base, setBase] = useState<ChartDraft & { version: number } | null>(initial);
   const [body, setBody] = useState(initial?.body ?? '');
   const [originalKey, setOriginalKey] = useState<MusicalKey | null>(initial?.original_key ?? null);
@@ -204,6 +206,8 @@ export default function ChartEditor({ song, initial, place }: ChartEditorProps) 
             </div>
             <p className='text-[13px] text-muted'>Se abre en otra pestaña. Copiá la canción y pegala acá abajo.</p>
           </div>
+
+          {!base && suggestions && <div hidden={!empty}>{suggestions}</div>}
 
           <div role='group' aria-label='Qué ver' className='flex gap-2 lg:hidden'>
             <Chip size='lg' pressed={tab === 'text'} onClick={() => setTab('text')}>
