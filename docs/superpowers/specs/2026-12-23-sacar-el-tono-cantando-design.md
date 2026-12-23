@@ -41,34 +41,40 @@ Con esto, quien dirige canta en su casa, con la voz sola, y sale con el tono pue
 - En «Agregar canción» y «Editar canción» de un servicio, un botón «Sacar el tono cantando» arriba del selector «Tono». Al terminar, el
   tono queda elegido en ese selector; se guarda con el botón de siempre, así que historial, lista y aviso a los demás no cambian.
 - «Comienza en» no se toca. **[propuesta]**
-- En una canción del servicio sin tono, la fila dice «Sin tono» donde va la etiqueta del tono. Tocarla abre la edición, como hoy. **[propuesta]**
+- En una canción del servicio sin tono, la fila dice «Sin tono» donde va la etiqueta del tono. En el celular, tocar la fila abre la edición, como hoy; en la
+  tabla de la compu, donde hoy hay una raya, «Sin tono» es un botón que la abre. **[propuesta]**
 - No está en «Tocar» ni en el catálogo. **[propuesta]**
 
 ### Los pasos
 
 ```
 1. Cantá                    2. Elegí                     3. Ajustá
-Cantá la parte más alta     ¿Cuál acompaña bien?         Cantaste en G.
-de la canción, sin música.  ▶ G  el más probable         Las notas altas te quedan justas.
+Cantá la estrofa y el       ¿Cuál acompaña bien?         Cantaste en G.
+coro, sin música.           ▶ G  el más probable         Las notas altas te quedan justas.
                             ▶ D                          Te quedaría más cómodo en F.
       ● 0:24                ▶ C
 [ Listo ]                   [ Ninguno ]                  [ ▶ Probar en F ]
                             [ Cantar de nuevo ]          [ Usar F ]  [ Dejar G ]
 ```
 
-**1. Cantá.** Antes de pedir el micrófono dice «Se analiza en tu celular. No se guarda ni se envía». Muestra el tiempo y que está
-escuchando. Se puede tocar «Listo» cuando hay 10 segundos de voz clara; se corta sola a los 60. **[propuesta]**
+**1. Cantá.** Se pide la estrofa y el coro seguidos, porque las notas más bajas suelen estar en la estrofa y las más altas en el coro: con el
+coro solo, la app podría bajar el tono y dejar la estrofa imposible. **[propuesta]** Antes de pedir el micrófono dice «Se analiza en tu celular. No se guarda ni se envía». Muestra el tiempo y que está
+escuchando. Se puede tocar «Listo» cuando hay 10 segundos de voz clara; se corta sola a los 90. **[propuesta]**
 
 **2. Elegí.** Hasta tres tonos, ordenados. «El más probable» se muestra solo si le saca ventaja clara al segundo. Al tocar uno se oye
-la propia grabación con los acordes de ese tono por debajo. Si la persona cantó un poco arriba o abajo de la afinación normal, los acordes se
+la propia grabación con acordes de ese tono por debajo. Esos acordes los arma la app siguiendo las notas que cantó, solo con los básicos de
+cada tono: los cifrados no dicen cuánto dura cada acorde, así que los de la canción no se pueden poner a tiempo. Si la persona cantó un poco arriba o abajo de la afinación normal, los acordes se
 corren igual para que no choquen. «Ninguno» ofrece cantar de nuevo o elegir a mano en el selector. No se puede elegir sin haber oído
 al menos uno. **[propuesta]**
 
 **3. Ajustá.** Compara la nota más grave y la más aguda de lo que cantó con el rango de esa persona:
 
 - Si entra cómodo: «Te queda bien en G», y se usa ese.
-- Si no: propone el tono más cercano en el que entra, hasta 6 semitonos para arriba o para abajo. «Probar en F» toca los acordes en F para
-  cantar encima.
+- Si no: propone el tono más cercano en el que entra, hasta 6 semitonos para arriba o para abajo. «Probar en F» toca acordes en F, en vuelta, para
+  cantar encima: los primeros de la canción si ya están cargados, o una progresión básica.
+- Si hay dos tonos igual de cómodos, propone el que el equipo ya usa más: G, D, A, E, C y sus relativos menores antes que C#, Ab o Eb. Nunca
+  cambia comodidad por facilidad para los instrumentos. **[propuesta]**
+- Lo que dice vale para lo que cantó. Si cantó solo una parte, el texto lo aclara: «en lo que cantaste».
 - Si no entra en ninguno: lo dice, y propone el que menos se pasa, cuidando primero las notas altas.
 - Sin rango guardado: ofrece «Medir mi voz», y también «Usar G» sin medir nada.
 
@@ -102,9 +108,9 @@ Al cerrar la hoja, en cualquier paso, se apaga el micrófono, se corta el sonido
 - El micrófono se pide sin cancelación de eco, reducción de ruido ni volumen automático: deforman la voz cantada.
 - **Análisis, en módulos sin pantalla ni micrófono,** que reciben muestras y devuelven un resultado, así se prueban con archivos:
   notas cantadas → afinación general → cuánto dura cada nota → parecido con cada uno de los 24 tonos → hasta tres opciones con su puntaje.
-- Si la canción ya tiene acordes, su modo (mayor o menor) y sus acordes ayudan a ordenar las opciones. **[propuesta]**
-- Los acordes se sintetizan en el momento, sin archivos de audio. Con acordes cargados suenan los de la canción; sin ellos, una
-  progresión básica del tono. **[propuesta]**
+- Si la canción ya tiene acordes, solo se ofrecen tonos de su mismo modo, mayor o menor: con otro modo, `displayKey` no transporta y en
+  «Tocar» se vería el tono original. Sin acordes, se consideran los 24. **[propuesta]**
+- Los acordes se sintetizan en el momento, sin archivos de audio.
 - La grabación vive en la memoria. No va a `localStorage`, a la caché, a los registros ni a la red.
 - Tonos y transporte salen de `src/lib/chords.ts` y `MUSICAL_KEYS`.
 
@@ -112,7 +118,9 @@ Al cerrar la hoja, en cualquier paso, se apaga el micrófono, se corta el sonido
 
 1. **Prueba de precisión, antes de cualquier pantalla (Claude Code).** Al menos 10 grabaciones reales de 4 personas o más, con voces de varón
    y de mujer, cantando sin música. Rodrigo, o alguien con teclado, dice el tono de cada una. **Se sigue si el tono correcto está entre las tres
-   opciones en 9 de cada 10, y primero en 7 de cada 10.** Si no llega, se vuelve a hablar con Misael para ir a la C. Las grabaciones se
+   opciones en 9 de cada 10, y primero en 7 de cada 10.** Se mide como va a funcionar: con el modo conocido si la canción tiene acordes.
+   **También se prueba el oído:** en una página descartable, 3 personas que no tocan eligen entre las tres opciones de cada grabación, y aciertan 8 de
+   cada 10. Sin eso, la B no sirve aunque el análisis ande bien. Si no llega a cualquiera de las dos metas, se vuelve a hablar con Misael para ir a la C. Las grabaciones se
    usan solo para esto, no se versionan y se borran al terminar.
 2. **Maqueta** de los tres pasos a 360 px, para que la apruebe Misael.
 3. **Análisis y sonido**, con sus tests (Duet).
