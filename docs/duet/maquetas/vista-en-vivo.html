@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maquetas: vista en vivo</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0D1117;--surface:#151B24;--border:#222B37;--strong:#3A4554;--text:#F2F4F7;--muted:#9AA4B2;--brand:#4C7DFF;--button:#2F5FE0;--chord:#A9C0FF;--tint:#16224A;--tintb:#2A3E78}
+*{box-sizing:border-box}
+body{margin:0;background:#07090D;color:var(--text);font:16px/1.5 Inter,system-ui,sans-serif;padding-bottom:64px}
+h1,h2,h3{font-family:Sora,Inter,sans-serif;font-weight:600;margin:0}
+h1{font-size:26px} h2{font-size:20px} h3{font-size:17px}
+p{margin:0;color:var(--muted);max-width:70ch}
+header,section.block{padding:32px 32px 0;max-width:1360px;margin:auto}
+header p,section.block>p{margin-top:6px}
+.bar{position:sticky;top:0;z-index:5;background:#0D1117;border-bottom:1px solid var(--border);margin-top:24px}
+.bar>div{max-width:1360px;margin:auto;padding:12px 32px;display:flex;flex-wrap:wrap;gap:12px 20px;align-items:end}
+.bar label{font-size:13px;color:var(--muted);display:grid;gap:4px}
+select,button{font:600 15px Inter,sans-serif;height:40px;border-radius:10px;border:1px solid var(--strong);background:var(--surface);color:var(--text);padding:0 12px;cursor:pointer}
+button.main{background:var(--button);border-color:var(--button)}
+:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.phones{display:flex;flex-wrap:wrap;gap:40px;margin-top:24px}
+.opt{width:376px}
+.opt>p{font-size:14px;margin:4px 0 14px;min-height:63px}
+.fs{font-size:13px;color:var(--muted);margin-top:10px}
+.dev{background:var(--bg);border:8px solid #232A34;border-radius:34px;overflow:hidden;display:flex;flex-direction:column}
+.portrait{width:376px;height:756px}
+.land{width:796px;height:376px;margin-top:20px}
+.desk{width:100%;height:700px;border-radius:14px;margin-top:20px}
+.top{display:flex;align-items:center;gap:8px;padding:10px 12px 6px;flex:none}
+.top b{font:600 16px Sora,sans-serif;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chip{font-size:13px;font-weight:700;border-radius:8px;padding:3px 8px;background:var(--tint);color:var(--chord);border:1px solid var(--tintb);white-space:nowrap}
+.map{display:flex;gap:4px;padding:0 12px 8px;flex:none}
+.map button{height:28px;flex:1;min-width:0;padding:0;font-size:12px;border-radius:7px;color:var(--muted);border-color:var(--border)}
+.map button.on{background:var(--button);border-color:var(--button);color:#fff}
+.body{flex:1;min-height:0;margin:0 12px;overflow:hidden}
+.scroll{overflow-y:auto;scrollbar-width:none;position:relative}
+.foot{flex:none;padding:7px 14px 10px;font-size:13px;color:var(--muted);display:flex;gap:8px;align-items:center}
+.foot i{width:8px;height:8px;border-radius:50%;background:var(--brand)}
+.sec{break-inside:avoid;padding:.3em .45em .4em;border-radius:.5em;border:1px solid transparent;margin-bottom:.3em}
+.sec.on{background:#131D38;border-color:var(--tintb)}
+.sec h4{margin:0;font:700 .8em/1.4 Inter,sans-serif;color:var(--muted)}
+.sec.on h4{color:var(--chord)}
+.ln{line-height:1.22;break-inside:avoid;white-space:nowrap}
+.land{position:relative}.land .top{padding-right:12px}.land .map{position:absolute;left:190px;right:180px;top:10px;padding:0}.land .foot{padding:3px 14px 6px}
+.seg{display:inline-block;vertical-align:bottom;white-space:pre}
+.seg b{display:block;color:var(--chord);font-weight:700;min-height:1.22em;padding-right:.35em}
+.chords .ln{display:flex;flex-wrap:wrap;gap:0 1.1em}.chords .seg b{font-size:1.15em}
+.next{opacity:.62}
+</style>
+</head>
+<body>
+<header>
+  <h1>Vista en vivo: ¿cómo la quieren ver en el celular?</h1>
+  <p>Las cinco pantallas están conectadas entre sí. Tocá «Avanzar» o una sección de cualquiera y todas la siguen, como pasaría con el equipo. La letra es inventada, solo para probar.</p>
+</header>
+<div class="bar"><div>
+  <button class="main" id="next">Avanzar sección</button>
+  <button id="prev">Volver</button>
+  <label>Tono (lo cambia el director)<select id="key"></select></label>
+  <label>Mostrar<select id="view"><option value="both">Letra y acordes</option><option value="chords">Solo acordes</option><option value="lyrics">Solo letra</option></select></label>
+  <label>Acordes<select id="nota"><option value="am">Americano (C, D, E)</option><option value="lat">Do, Re, Mi</option><option value="deg">Grados (I, IV, V)</option></select></label>
+  <label>Capo (solo guitarra)<select id="capo"></select></label>
+</div></div>
+
+<section class="block">
+  <h2>Celular vertical</h2>
+  <div class="phones">
+    <div class="opt"><h3>A. Canción entera</h3><p>Entra toda en la pantalla y nadie desplaza nada. La letra se achica lo necesario para que entre.</p><div class="dev portrait" data-mode="fit" data-cols="1,2"></div><div class="fs"></div></div>
+    <div class="opt"><h3>B. Sección actual en grande</h3><p>Se lee de lejos: la sección que suena y la que viene. No se ve el resto de la canción.</p><div class="dev portrait" data-mode="focus"></div><div class="fs"></div></div>
+    <div class="opt"><h3>C. Lista que avanza sola</h3><p>Letra de tamaño cómodo. La pantalla se acomoda sola en la sección que suena.</p><div class="dev portrait" data-mode="scroll"></div><div class="fs"></div></div>
+  </div>
+</section>
+<section class="block"><h2>Celular acostado</h2><p>La canción entera, repartida en columnas.</p><div class="dev land" data-mode="fit" data-cols="2,3,4"></div><div class="fs"></div></section>
+<section class="block"><h2>Compu</h2><p>La canción entera en columnas, con la letra más grande que entre.</p><div class="dev desk" data-mode="fit" data-cols="2,3,4"></div><div class="fs"></div></section>
+
+<script>
+const S={
+ i:['Intro','[D] [A] [Bm] [G]'],
+ v1:['Verso 1','[D]Cuando llega la ma[A]ñana\n[Bm]abro el alma a tu can[G]ción\n[D]cada paso que me [A]guía\n[Bm]nace de tu cora[G]zón'],
+ p:['Pre-coro','[Em]Y si el viento sopla [G]fuerte\n[A]yo no dejo de can[A7]tar'],
+ c:['Coro','[D]Luz de mi ca[A]mino\n[Bm]fuerza en mi pe[G]lear\n[D]todo lo que [A]tengo\n[G]te lo vengo a [A]dar'],
+ v2:['Verso 2','[D]Cuando cae la no[A]che oscura\n[Bm]no me falta tu ca[G]lor\n[D]sos la casa que me [A]espera\n[Bm]sos abrigo y sos a[G]mor'],
+ b:['Puente','[G]Alto, más [A]alto\n[Bm]suena nuestra [D/F#]voz\n[G]juntos canta[A]mos\n[Bm]una sola [A]voz']};
+const ORDER=['i','v1','p','c','v2','p','c','b','c'], SHORT={i:'In',v1:'V1',p:'P',c:'C',v2:'V2',b:'Pu'};
+const SH=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'],FL=['C','Db','D','Eb','E','F','Gb','G','Ab','A','Bb','B'];
+const LS=['Do','Do#','Re','Re#','Mi','Fa','Fa#','Sol','Sol#','La','La#','Si'],LF=['Do','Reb','Re','Mib','Mi','Fa','Solb','Sol','Lab','La','Sib','Si'];
+const DG=['I','bII','II','bIII','III','IV','#IV','V','bVI','VI','bVII','VII'];
+const KEYS=['C','Db','D','Eb','E','F','F#','G','Ab','A','Bb','B'];
+const st={at:3,key:2,view:'both',nota:'am',capo:0};
+const $=q=>document.querySelector(q), idx=n=>Math.max(SH.indexOf(n),FL.indexOf(n));
+const flat=k=>[1,3,5,8,10].includes(k);
+function chord(c){return c.split('/').map(p=>{const m=p.match(/^([A-G][#b]?)(.*)$/);const rel=(idx(m[1])-2+12)%12;
+  if(st.nota==='deg'){const min=/^m(?!aj)/.test(m[2]);const d=DG[rel];return (min?d.toLowerCase():d)+m[2].replace(/^m(?!aj)/,'')}
+  const k=(st.key-st.capo+12)%12,n=(rel+k)%12;return (st.nota==='lat'?(flat(k)?LF:LS):(flat(k)?FL:SH))[n]+m[2]}).join('/')}
+function sec(id,on,extra=''){const [t,b]=S[id];
+  const words=/[a-z]/i.test(b.replace(/\[[^\]]+\]/g,''));const lines=b.split('\n').map(l=>{const parts=l.split(/\[([^\]]+)\]/);let h='';
+    if(st.view==='lyrics'){const x=parts.filter((_,i)=>i%2===0).join('').trim();return x?`<div class="ln">${x}</div>`:''}
+    if(parts[0]&&st.view==='both')h+=`<span class="seg"><b></b>${parts[0]}</span>`;
+    for(let i=1;i<parts.length;i+=2)h+=`<span class="seg"><b>${chord(parts[i])}</b>${st.view==='both'&&words?(parts[i+1]||' '):''}</span>`;
+    return `<div class="ln">${h}</div>`}).join('');
+  return `<div class="sec ${on?'on':''} ${extra}" data-s="${id}"><h4>${t}</h4>${lines}</div>`}
+function fits(b){return b.scrollWidth<=b.clientWidth+1&&b.scrollHeight<=b.clientHeight+1&&[...b.querySelectorAll('.ln')].every(l=>l.scrollWidth<=l.clientWidth+1)}
+function draw(){
+ const cur=ORDER[st.at],uniq=[...new Set(ORDER)];
+ document.querySelectorAll('.dev').forEach(d=>{
+  const keyName=st.nota==='lat'?(flat(st.key)?LF:LS)[st.key]:KEYS[st.key];
+  const old=d.querySelector('.body')?.scrollTop||0;
+  d.innerHTML=`<div class="top"><b>Luz de mi camino</b>${st.capo?`<span class="chip">Capo ${st.capo}</span>`:''}<span class="chip">Tono ${keyName}</span></div>
+  <div class="map">${ORDER.map((s,i)=>`<button data-i="${i}" class="${i===st.at?'on':''}" aria-label="${S[s][0]}">${SHORT[s]}</button>`).join('')}</div>
+  <div class="body ${st.view}"></div><div class="foot"><i></i>Siguiendo al director</div>`;
+  const b=d.querySelector('.body'),m=d.dataset.mode;let px,cols=1;
+  if(m==='fit'){b.innerHTML=uniq.map(s=>sec(s,s===cur)).join('');let best=[0,1];
+    for(const c of d.dataset.cols.split(',').map(Number)){b.style.columns=c;b.style.columnGap='10px';b.style.columnFill='auto';
+      for(let f=30;f>=8;f-=.5){b.style.fontSize=f+'px';if(fits(b)){if(f>best[0])best=[f,c];break}}}
+    [px,cols]=best;b.style.columns=cols;b.style.fontSize=px+'px'}
+  else if(m==='focus'){const n=ORDER[st.at+1];b.innerHTML=sec(cur,true)+(n?sec(n,false,'next'):'');
+    for(px=30;px>=10;px-=.5){b.style.fontSize=px+'px';if(fits(b))break}}
+  else{px=18;b.classList.add('scroll');b.style.fontSize=px+'px';b.innerHTML=uniq.map(s=>sec(s,s===cur)).join('')+'<div style="height:45%"></div>';
+    b.scrollTop=old;b.scrollTo({top:Math.max(0,b.querySelector('.on').offsetTop-60),behavior:d.dataset.seen?'smooth':'instant'})}
+  d.dataset.seen=1;d.nextElementSibling.textContent=`Letra de ${String(px).replace('.',',')} px${m==='fit'?`, ${cols} ${cols>1?'columnas':'columna'}`:''}`;
+ })}
+KEYS.forEach((k,i)=>$('#key').add(new Option(k,i,i===2,i===2)));
+for(let i=0;i<8;i++)$('#capo').add(new Option(i?`Traste ${i}`:'Sin capo',i));
+$('#next').onclick=()=>{st.at=(st.at+1)%ORDER.length;draw()};
+$('#prev').onclick=()=>{st.at=Math.max(0,st.at-1);draw()};
+for(const k of['key','view','nota','capo'])$('#'+k).onchange=e=>{st[k]=['key','capo'].includes(k)?+e.target.value:e.target.value;draw()};
+document.addEventListener('click',e=>{const b=e.target.closest('.map button'),s=e.target.closest('.sec');
+  if(b){st.at=+b.dataset.i;draw()}else if(s){const i=ORDER.indexOf(s.dataset.s,st.at);st.at=i<0?ORDER.indexOf(s.dataset.s):i;draw()}});
+addEventListener('resize',draw);document.fonts.ready.then(draw);
+</script>
+</body>
+</html>
