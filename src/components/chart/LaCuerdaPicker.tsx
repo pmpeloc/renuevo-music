@@ -83,7 +83,7 @@ export default function LaCuerdaPicker({ song, onSaved }: LaCuerdaPickerProps) {
         <p className='text-[15px] text-muted'>Para buscarla ahí hace falta el artista. Agregalo desde Canciones.</p>
       ) : !answer ? (
         <div role='status' className='flex flex-col gap-2'>
-          <p className='text-[15px] text-muted'>Buscando… Puede tardar unos segundos.</p>
+          <p className='text-[15px] text-muted'>Buscando… Puede tardar hasta medio minuto. Mientras tanto podés pegarla acá abajo.</p>
           <Skeleton className='h-14 rounded-[14px]' />
         </div>
       ) : answer.result === 'missing' ? (

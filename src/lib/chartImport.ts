@@ -111,6 +111,9 @@ function readTitle(line: string): Title | null {
   const colon = text.match(/^([^:]+):\s*(.*)$/);
   if (colon && sectionName(clean(colon[1]).name)) return build(colon[1], colon[2]);
 
+  const framed = text.match(/^[-=*]{2,}\s*(\p{L}.{0,38}?)\s*[-=*]{2,}$/u)?.[1];
+  if (framed && !readChordLine(framed)) return build(framed, '');
+
   // «Intro D - A»: hacen falta dos acordes, porque «Coro A» o «Solo La» pueden ser otra cosa.
   const followed = text.match(/^(\p{L}[\p{L}-]*(?:\s+\d+)?)\s+(.+)$/u);
   if (followed && sectionName(followed[1])) {
@@ -118,14 +121,14 @@ function readTitle(line: string): Title | null {
     if (chords.length > 1) return build(followed[1], followed[2]);
   }
 
-  const bare = text.replace(/^\((.*)\)$/, '$1');
+  const bare = text.replace(/^\((.*)\)$/, '$1').replace(/^[-=*_~\s]+|[-=*_~\s]+$/g, '');
   const known = sectionName(clean(bare).name);
   // «Solo» sin corchetes ni dos puntos también es una palabra de la letra.
   return known && known.kind !== 'So' ? build(bare, '') : null;
 }
 
 function isTablature(line: string): boolean {
-  return /^\s*(?:[A-Ga-g][#b]?)?\s*[-|:\d\shpbrstvxX/\\~^()<>=*.]+$/.test(line) && line.includes('--') && /[|\d]/.test(line);
+  return /^\s*\|?\s*(?:[A-Ga-g][#b]?)?\s*[-|:\d\shpbrstvxX/\\~^()<>=*.]+$/.test(line) && line.includes('--') && /[|\d]/.test(line);
 }
 
 const KEY_LINE = /^(?:tom|tono|tonalidad|tonalidade|key)(?:\s+original)?\s*:\s*(.+)$/i;

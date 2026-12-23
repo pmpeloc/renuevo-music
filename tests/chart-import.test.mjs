@@ -268,3 +268,14 @@ test('un título sin dos puntos seguido de acordes abre la sección', () => {
   assert.equal(song('Coro de mi casa'), 'Coro de mi casa');
   assert.equal(song('Solo La'), 'Solo La');
 });
+
+test('descarta tablaturas con una barra adelante y lee títulos entre guiones, como en La Cuerda', () => {
+  const { body: text, issues } = importChart('-----INTRO-----\n|e-----2---|\n|B---3---3-|\n\n== CORO ==\nD           A\nLuz de mi camino');
+  assert.equal(text, '{Coro}\n[D]Luz de mi ca[A]mino');
+  assert.equal(issues.filter(({ reason }) => reason.startsWith('Es una tablatura')).length, 2);
+});
+
+test('un renglón entre guiones es un título aunque el nombre no sea conocido', () => {
+  assert.equal(body('-- Coro para terminar --\nD\nLuz'), '{Coro para terminar}\n[D]Luz');
+  assert.equal(song('-- D - A --'), '-- [D] - [A] --');
+});

@@ -107,3 +107,20 @@ lecturas y escrituras de la base se probaron con un cliente de Supabase simulado
 - La tabla de `docs/duet/README.md` no se tocó: la actualiza Claude Code al revisar.
 - El repo no tiene `progress.md`, `CLAUDE.md` ni `AGENTS.md`, así que no hubo nada que actualizar ahí.
 - No se empezó la tarea 006.
+
+## Revisión de Claude Code (2026-12-23)
+
+**Aprobada con arreglos. Falta el OK de Misael para publicarla.** No lleva migraciones.
+
+- **La Cuerda real:** el lector funciona con páginas verdaderas (dos artistas, dos canciones, dos formatos distintos) y
+  también desde la pantalla de acordes. Un artista con el nombre mal escrito en el catálogo da «no está», como corresponde.
+- **Arreglos en `chartImport.ts`:** descarta tablaturas que empiezan con `|`, y lee como sección los títulos entre guiones
+  (`-----INTRO-----`, `== CORO ==`, `-- CORO PARA TERMINAR --`). Con tests.
+- **Arreglo en `LaCuerdaPicker.tsx`:** el texto de espera dice que puede tardar hasta medio minuto.
+- **Navegador, con base de prueba:** «Completar acordes» en 360 px y en compu, el botón «Enviar a Music» en una página de
+  mentira, recibir, elegir la canción, reemplazar, «Compartir» con el service worker, «Sin revisar» y «Está bien».
+- 367/367 pruebas, tipos, lint y build en verde.
+
+Sin probar: el botón en Cifra Club de verdad (lo tiene que tocar una persona), «Compartir» en un Android real y la carga
+completa de La Cuerda, que primero se corre sin guardar. Queda un caso menor: una letra suelta arriba de una tablatura, que
+nombra la cuerda, se lee como acorde y puede cambiar el tono propuesto.
