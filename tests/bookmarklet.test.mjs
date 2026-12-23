@@ -79,5 +79,5 @@ test('no hace pedidos ni lee nada más', () => {
 test('el botón se pone con setAttribute, porque React bloquea javascript: en href', () => {
   const page = readFileSync('src/app/completar/page.tsx', 'utf8');
   assert.match(page, /setAttribute\('href', bookmarkletCode\(window\.location\.origin\)\)/);
-  assert.match(page, /Enviar a Music/);
+  assert.match(page, /Enviar a Renuevo Music/);
 });

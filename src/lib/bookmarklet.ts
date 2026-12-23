@@ -1,7 +1,7 @@
 import { MAX_INCOMING } from './incoming.ts';
 
 /**
- * El código del botón «Enviar a Music». Corre en la página que abrió la persona, cuando lo toca: lee lo que se ve y
+ * El código del botón «Enviar a Renuevo Music». Corre en la página que abrió la persona, cuando lo toca: lee lo que se ve y
  * abre `/recibir` con eso después del `#`, que no viaja a ningún servidor. No hace pedidos ni recorre otras páginas.
  */
 export function bookmarkletCode(origin: string): string {

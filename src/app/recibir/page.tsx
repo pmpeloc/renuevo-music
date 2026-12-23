@@ -77,7 +77,7 @@ function RecibirScreen() {
         ) : !incoming ? (
           <EmptyState
             title='No hay nada para recibir'
-            description='Abrí una canción en Cifra Club y mandala con «Enviar a Music» o con «Compartir».'
+            description='Abrí una canción en Cifra Club y mandala con «Enviar a Renuevo Music» o con «Compartir».'
             action={
               <Link href='/completar' className={PRIMARY}>
                 Ver qué falta

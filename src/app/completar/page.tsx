@@ -201,7 +201,7 @@ function SendHelp() {
           <ol className='flex list-decimal flex-col gap-1 pl-5 text-[15px] leading-relaxed text-muted'>
             <li>Arrastrá este botón a la barra de favoritos. Es una sola vez.</li>
             <li>Tocá una canción de la lista y abrila en Cifra Club.</li>
-            <li>Con la canción abierta, tocá «Enviar a Music» en tus favoritos.</li>
+            <li>Con la canción abierta, tocá «Enviar a Renuevo Music» en tus favoritos.</li>
           </ol>
           <div className='flex flex-wrap items-center gap-2'>
             {/* React bloquea las direcciones javascript:, así que se pone a mano. Acá no hace nada: es para arrastrarlo. */}
@@ -213,7 +213,7 @@ function SendHelp() {
               }}
               className='inline-flex h-11 cursor-grab items-center gap-2 rounded-xl bg-button px-4 text-[15px] font-semibold text-white hover:brightness-110'>
               <Send size={18} aria-hidden='true' />
-              Enviar a Music
+              Enviar a Renuevo Music
             </a>
             <Button variant='ghost' icon={Copy} onClick={copy}>
               Copiar el código

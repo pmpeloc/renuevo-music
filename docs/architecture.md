@@ -9,7 +9,7 @@ Renuevo Music es una aplicación Next.js con App Router. Las superficies interac
 - `/service/[id]`: asignación de roles y lista de canciones del servicio.
 - `/canciones`: catálogo, búsqueda, métricas de uso, edición y eliminación.
 - `/acordes?cancion=<id>`: carga y edición de los acordes de una canción, con su recorrido y sus versiones anteriores.
-- `/completar`: qué canciones faltan, con la búsqueda en Cifra Club y el botón «Enviar a Music».
+- `/completar`: qué canciones faltan, con la búsqueda en Cifra Club y el botón «Enviar a Renuevo Music».
 - `/recibir`: llegada de los acordes que manda ese botón o «Compartir» de Android.
 - `/tocar?servicio=<id>&item=<service_song_id>` o `/tocar?cancion=<id>`: letra y acordes a pantalla completa, para tocar.
 - `/metricas`: agregados de canciones, servicios y miembros.

@@ -46,7 +46,7 @@ Se mantiene la PWA (Next.js y Supabase): alcanza y se actualiza sola. Una app na
 
 - **Cifra Club, fuente principal.** El sitio rechaza a los programas (403, también en `robots.txt`) y no se arma nada que lo esquive.
   Una persona abre la canción en su navegador y la manda a Music con un toque:
-  - en compu, con el botón «Enviar a Music», que queda en la barra de favoritos;
+  - en compu, con el botón «Enviar a Renuevo Music», que queda en la barra de favoritos;
   - en Android, seleccionando el texto y tocando Compartir → Music;
   - copiar y pegar sigue disponible en cualquier equipo.
 - **«Completar acordes»:** las canciones del catálogo, primero las más usadas que no tienen cifrado de Cifra Club. Al tocar una se abre

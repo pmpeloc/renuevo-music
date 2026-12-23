@@ -124,3 +124,7 @@ lecturas y escrituras de la base se probaron con un cliente de Supabase simulado
 Sin probar: el botón en Cifra Club de verdad (lo tiene que tocar una persona), «Compartir» en un Android real y la carga
 completa de La Cuerda, que primero se corre sin guardar. Queda un caso menor: una letra suelta arriba de una tablatura, que
 nombra la cuerda, se lee como acorde y puede cambiar el tono propuesto.
+
+**Cifra Club de verdad (2026-12-23):** cinco canciones desde el Chrome de Misael, corriendo en la página el código del botón.
+Las cinco llegaron enteras, con su tono y sin avisos; cuatro se guardaron solas y una pidió confirmar el título. El toque en la
+barra de favoritos no se probó. A pedido de Misael, el botón pasó a llamarse «Enviar a Renuevo Music».
