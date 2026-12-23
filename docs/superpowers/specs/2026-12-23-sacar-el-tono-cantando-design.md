@@ -72,7 +72,7 @@ al menos uno. **[propuesta]**
 - Si entra cómodo: «Te queda bien en G», y se usa ese.
 - Si no: propone el tono más cercano en el que entra, hasta 6 semitonos para arriba o para abajo. «Probar en F» toca acordes en F, en vuelta, para
   cantar encima: los primeros de la canción si ya están cargados, o una progresión básica.
-- Si hay dos tonos igual de cómodos, propone el que el equipo ya usa más: G, D, A, E, C y sus relativos menores antes que C#, Ab o Eb. Nunca
+- Si hay dos tonos igual de cómodos, propone el que el equipo ya usa más. Hoy son D, B, A, C, E y G (123 de 157 usos con tono). Nunca
   cambia comodidad por facilidad para los instrumentos. **[propuesta]**
 - Lo que dice vale para lo que cantó. Si cantó solo una parte, el texto lo aclara: «en lo que cantaste».
 - Si no entra en ninguno: lo dice, y propone el que menos se pasa, cuidando primero las notas altas.
