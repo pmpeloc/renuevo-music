@@ -66,7 +66,8 @@ function syllables(text: string): number {
   return words.reduce((sum, word) => sum + (word === 'y' ? 1 : word.match(/[aeiou]+/g)?.length || LATE), 0);
 }
 
-const lineText = (segments: Segment[]) => segments.map(({ text }) => text).join('').replace(/\s+/g, ' ').trim();
+/** Lo que se lee de un renglón, sin los acordes. */
+export const lineText = (segments: Segment[]) => segments.map(({ text }) => text).join('').replace(/\s+/g, ' ').trim();
 
 /** Lo que se canta mientras suena un acorde: el resto de su renglón y, si se adelantan, comienzos de los que siguen. */
 type Slot = { chord: SingChord | null; beats: number; own: number; early: { line: number | null; syllables: number }[]; starts: number | null };

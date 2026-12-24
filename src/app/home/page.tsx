@@ -17,6 +17,7 @@ import PageHeader from '@/components/ui/PageHeader';
 import Skeleton from '@/components/ui/Skeleton';
 import EmptyState from '@/components/ui/EmptyState';
 import NextServiceCard from '@/components/home/NextServiceCard';
+import SingCard from '@/components/home/SingCard';
 import WeekStrip from '@/components/home/WeekStrip';
 import WeekBoard from '@/components/home/WeekBoard';
 import ServiceCard, { type ServiceCardData } from '@/components/home/ServiceCard';
@@ -178,6 +179,8 @@ export default function HomePage() {
           ) : (
             <NextServiceCard next={next.next} mySongCount={next.mySongCount} today={today} />
           )}
+
+          <SingCard />
 
           <section aria-labelledby='semana-titulo' className='flex flex-col gap-3'>
             <div className='flex items-center justify-between gap-2'>

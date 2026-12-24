@@ -14,11 +14,12 @@ Renuevo Music es una aplicación Next.js con App Router. Las superficies interac
 - `/completar`: qué canciones faltan, con la búsqueda en Cifra Club y el botón «Enviar a Renuevo Music».
 - `/recibir`: llegada de los acordes que manda ese botón o «Compartir» de Android.
 - `/tocar?servicio=<id>&item=<service_song_id>` o `/tocar?cancion=<id>`: letra y acordes a pantalla completa, para tocar.
+- `/cantar` o `/cantar?cancion=<id>&tono=<tono>`: cantar con el piano para encontrar un tono cómodo. En prueba: no cambia servicios ni historial.
 - `/metricas`: agregados de canciones, servicios y miembros.
 - `/perfil`: datos del perfil activo, historial, foto, notificaciones y baja.
 - `/offline`: fallback de la PWA cuando no hay conexión.
 
-`AppShell` comparte la navegación Inicio, Canciones, Métricas y Perfil entre sidebar y barra móvil. `/tocar` no la usa: ocupa toda la pantalla y toma el perfil del teléfono, sin consultar la red.
+`AppShell` comparte la navegación Inicio, Canciones, Métricas y Perfil entre sidebar y barra móvil. `/tocar` no la usa: ocupa toda la pantalla y toma el perfil del teléfono, sin consultar la red. Con una canción abierta, `/cantar` también ocupa toda la pantalla, pero necesita red para abrir.
 
 ## Componentes y estado
 
@@ -32,18 +33,19 @@ Tablas públicas definidas en `supabase/schema.sql`:
 
 | Tabla | Responsabilidad | Borrado en cascada |
 | --- | --- | --- |
-| `profiles` | Integrantes y preferencias visibles | Elimina `service_members`, `song_key_history`, `service_songs`, `push_subscriptions` y `profile_song_capo` relacionados; en `song_charts` y sus versiones queda vacío quién editó |
+| `profiles` | Integrantes y preferencias visibles | Elimina `service_members`, `song_key_history`, `service_songs`, `push_subscriptions` y `profile_song_capo` relacionados; en `song_charts` y sus versiones queda vacío quién editó, y en `song_tempo`, quién corrigió |
 | `services` | Reuniones por fecha y tipo | Elimina `service_members` y `service_songs` relacionados |
 | `service_members` | Perfil y rol dentro de un servicio | Depende de `services` y `profiles` |
-| `songs` | Catálogo de canciones | Elimina `song_key_history`, `service_songs`, `song_charts` y `profile_song_capo` relacionados |
+| `songs` | Catálogo de canciones | Elimina `song_key_history`, `service_songs`, `song_charts`, `song_tempo` y `profile_song_capo` relacionados |
 | `song_key_history` | Último tono/comienzo por perfil y canción | Depende de `profiles` y `songs` |
 | `service_songs` | Canción, director, orden y ejecución por servicio | Depende de `services`, `profiles` y `songs` |
 | `push_subscriptions` | Suscripción Web Push de un perfil | Depende de `profiles` |
 | `song_charts` | Acordes de una canción, su tono original, de dónde salieron y si están revisados | Depende de `songs`; elimina sus `song_chart_versions` |
 | `song_chart_versions` | Las 10 versiones anteriores de cada `song_charts` | Depende de `song_charts` |
 | `profile_song_capo` | Traste del capo por perfil y canción | Depende de `profiles` y `songs` |
+| `song_tempo` | Tempo original y cuántos pulsos dura cada acorde, una fila por canción y para todos | Depende de `songs` |
 
-`song_charts`, `song_chart_versions`, `profile_song_capo` y las columnas `key_changed_by`, `key_changed_at`, `previous_key`, `route` y `rev` de `service_songs` salen de `supabase/migrations/20261223000000_song_charts.sql`.
+`song_charts`, `song_chart_versions`, `profile_song_capo` y las columnas `key_changed_by`, `key_changed_at`, `previous_key`, `route` y `rev` de `service_songs` salen de `supabase/migrations/20261223000000_song_charts.sql`. `song_tempo` sale de `supabase/migrations/20261224000000_song_tempo.sql`.
 
 El trigger `trg_update_key_history` actualiza el historial al escribir `service_songs`. `generate_weekly_services` crea los servicios semanales previstos.
 
@@ -69,6 +71,19 @@ Cada edición de `song_charts` sube `version` y guarda la anterior (`trg_keep_so
 
 `service_songs.key_changed_by` guarda un perfil sin clave foránea: una segunda relación con `profiles` volvería ambiguas las consultas `profile:profiles(*)`.
 
+### Cantar con el piano
+
+`/cantar` arma un acompañamiento con los acordes de la canción y va marcando la línea que toca. Está en prueba: lo único que escribe es `song_tempo`, desde «Corregir tiempos». Nada de `service_songs`, `song_key_history` ni avisos, y no usa el micrófono.
+
+- **`src/lib/sing/arrange.ts`** pasa los acordes y la letra a compases, en el recorrido habitual de la canción. Cada acorde dura 4 pulsos si nadie dijo otra cosa. Las palabras que en el renglón van antes de su primer acorde se cantan al final del acorde anterior; por eso la marca espera ahí y no salta cuando empieza el acorde.
+- **`src/lib/sing/band.ts`** toca. Una línea tocada mientras otra suena o mientras carga el piano reemplaza a la anterior. Los cambios de tono y tempo entran en el compás siguiente; los volúmenes, al instante. El sonido se abre al empezar y se cierra al parar, al terminar, al salir, al esconder la página o con una llamada.
+- **`src/lib/sing/voicing.ts`** elige las notas de cada acorde y **`src/lib/sing/sound.ts`** las hace sonar: piano grabado (`public/piano/`), pad y metrónomo.
+- **`src/lib/sing/choose.ts`** elige el tono al abrir: el de la dirección, el del próximo servicio de esa persona, el último que usó o el original.
+
+`song_tempo.timing` guarda los acordes del momento en que se corrigió (`signature`) y los pulsos por el lugar de cada acorde en el texto. Si después cambian los acordes, esos tiempos no se usan y la pantalla pide corregirlos de nuevo. Sin fila, o si no se puede leer, la canción suena a 72 BPM y dice «estimado». Dos personas que corrigen a la vez: queda lo último que se guardó, por separado para el tempo y para los tiempos.
+
+Los volúmenes quedan en cada dispositivo (`localStorage`, `renuevo:cantar`). El piano es Salamander Grand Piano, de Alexander Holm (CC BY 3.0); el crédito tiene que seguir a la vista en «Sonido».
+
 ## Tiempo real, PWA y notificaciones
 
 Supabase Realtime publica cambios de `services`, `service_members`, `service_songs` y `song_charts`; la pantalla de servicio y `/tocar` se suscriben cada una a su canal. El manifest, los iconos, `ServiceWorkerRegister` y `/offline` sostienen la experiencia PWA. El manifest declara `share_target`: `public/sw.js` atiende ese `POST /recibir`, guarda el texto en la caché `renuevo-compartido` y redirige a `/recibir`, que lo lee una vez y lo borra. Web Push usa una suscripción del navegador y claves VAPID; el envío se realiza desde `/api/push`.
@@ -77,9 +92,9 @@ Supabase Realtime publica cambios de `services`, `service_members`, `service_son
 
 **Guardar el equipo.** `src/lib/teamChanges.ts` guarda solo lo que cambió esa persona: la diferencia entre lo que vio al abrir «Editar equipo» y su borrador, aplicada sobre el equipo que lee de la base en ese momento (5 segundos como máximo; si no se puede leer, no escribe). Primero quita y después suma. Lo que otro ya hizo no se repite, no es un error y no se avisa: las altas van con `on conflict do nothing`, y los push salen de las filas que devuelve la base. Si falla a medias, la hoja recuerda qué entró y qué quedó sin respuesta, así que reintentar completa lo que falta. A quien ya dirige alabanzas no se lo suma a adoraciones, ni al revés: se dice en la hoja y lo demás se guarda. Esa regla la cuida la app y no la base: dos guardados en el mismo instante la pueden saltear.
 
-**Tocar sin internet.** Al abrir un servicio, o `/tocar`, `src/lib/serviceCache.ts` guarda en `localStorage` las canciones, los acordes, los nombres y el equipo (`renuevo:servicio:<id>`); quedan los últimos 8 servicios y, si no hay lugar, se borra el más viejo. Los capos ya estaban en `renuevo:capo`. `/tocar` abre desde ahí, siempre sin confirmar. El service worker (caché `renuevo-v4`) guarda una copia de `/tocar` y de los archivos de `/_next/static/` que nombra su HTML, al instalarse y cuando la pantalla de servicio manda `GUARDAR_TOCAR`; la usa si no hay red, si el servidor falla o si no responde en 4 segundos, sin mirar los parámetros. Para que esa lista esté completa, `/tocar` no usa imports dinámicos. Los pedidos `_rsc` de `/tocar` y todo lo que va a Supabase no pasan por la caché.
+**Tocar sin internet.** Al abrir un servicio, o `/tocar`, `src/lib/serviceCache.ts` guarda en `localStorage` las canciones, los acordes, los nombres y el equipo (`renuevo:servicio:<id>`); quedan los últimos 8 servicios y, si no hay lugar, se borra el más viejo. Los capos ya estaban en `renuevo:capo`. `/tocar` abre desde ahí, siempre sin confirmar. El service worker (caché `renuevo-v4`) guarda una copia de `/tocar` y de los archivos de `/_next/static/` que nombra su HTML, al instalarse y cuando la pantalla de servicio manda `GUARDAR_TOCAR`; la usa si no hay red, si el servidor falla o si no responde en 4 segundos, sin mirar los parámetros. Para que esa lista esté completa, `/tocar` no usa imports dinámicos. Los pedidos `_rsc` de `/tocar` y todo lo que va a Supabase no pasan por la caché. Las notas de `/piano/` se guardan la primera vez que se bajan y después salen de la caché.
 
-Cuando hay una versión nueva, `ServiceWorkerRegister` recarga la app, salvo en `/tocar`: ahí espera a que se salga de esa pantalla.
+Cuando hay una versión nueva, `ServiceWorkerRegister` recarga la app, salvo en `/tocar` y `/cantar`: ahí espera a que se salga de esa pantalla.
 
 ## Límite de seguridad
 
