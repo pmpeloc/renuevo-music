@@ -230,7 +230,8 @@ function reachable(entry) {
     }
   };
   visit(entry);
-  return [...found];
+  // En Windows las rutas vienen con la otra barra.
+  return [...found].map((file) => file.replaceAll('\\', '/'));
 }
 
 test('está en prueba: no importa nada que escriba en servicios, historial ni avisos', () => {
