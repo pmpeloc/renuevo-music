@@ -14,9 +14,12 @@ import { resolveRoute } from '@/lib/route';
 import { arrange, chordRows, signatureOf, type Timing } from '@/lib/sing/arrange';
 import { createBand, type Band, type BandState, type Count, type Mix } from '@/lib/sing/band';
 import { BPM_STEP, USUAL_BPM, nextBpm, tempoText } from '@/lib/sing/choose';
+import { changeServiceKey, createKeySender } from '@/lib/serviceKey';
 import { loadMix, saveMix } from '@/lib/sing/mix';
 import { rememberKey, rememberedKey } from '@/lib/sing/myKey';
+import type { NextTime } from '@/lib/singStore';
 import { loadTempo, saveReady } from '@/lib/tempoStore';
+import { formatDate } from '@/lib/utils';
 import { SIZE_RANGE, loadPrefs, savePrefs, type ViewPrefs } from '@/lib/viewPrefs';
 import type { MusicalKey, SongTempo } from '@/types';
 import FixTiming from './FixTiming';
@@ -36,6 +39,8 @@ type SingScreenProps = {
   opening: MusicalKey;
   /** No se pudo ver en qué tono la canta esta persona. */
   keyFailed: boolean;
+  /** El próximo servicio en que está. */
+  next: NextTime | null;
   tempo: SavedTempo;
   profileId: string;
 };
@@ -45,23 +50,32 @@ const CONTENT = [
   ['lyrics', 'Solo letra'],
 ] as const;
 
+const dayOf = (date: string) => formatDate(new Date(`${date}T12:00:00`)).toLowerCase();
+
 const PROBLEMS = {
   load: 'No se pudo cargar el piano. Revisá la conexión y empezá de nuevo.',
   blocked: 'El navegador no dejó sonar el piano. Empezá de nuevo.',
 };
 
-export default function SingScreen({ song, chart, original, opening, keyFailed, tempo, profileId }: SingScreenProps) {
+export default function SingScreen({ song, chart, original, opening, keyFailed, next, tempo, profileId }: SingScreenProps) {
+  // La dirige esta persona: su tono y su capo son los mismos acá y en el servicio.
+  const mine = next?.mine ? next : null;
+  const guestItem = next && !next.mine ? next.id : null;
+
   const [saved, setSaved] = useState(tempo);
-  const [key, setKey] = useState(() => rememberedKey(profileId, song.id, opening));
+  const [key, setKey] = useState(() => (mine ? opening : rememberedKey(profileId, song.id, opening)));
+  // Lo que no llegó al servicio.
+  const [unsent, setUnsent] = useState<'gone' | 'failed' | null>(null);
+  const senderRef = useRef<ReturnType<typeof createKeySender> | null>(null);
   // `null`: el de la canción.
   const [chosenBpm, setChosenBpm] = useState<number | null>(null);
   const [mix, setMix] = useState(() => loadMix());
   const [prefs, setPrefs] = useState(() => loadPrefs());
   const { notation, singChords, singSize } = prefs;
 
-  // El mismo de la vista para tocar: se elige una sola vez.
+  // El mismo de la vista para tocar: se elige una sola vez. Si la dirige otra persona, vale solo en ese servicio.
   const { capoFor, changeCapo } = useCapos(profileId);
-  const capo = capoFor(song.id);
+  const capo = capoFor(song.id, guestItem);
 
   const [phase, setPhase] = useState<'stopped' | 'loading' | 'playing'>('stopped');
   const [started, setStarted] = useState(false);
@@ -111,6 +125,19 @@ export default function SingScreen({ song, chart, original, opening, keyFailed, 
     return () => band.close();
   }, []);
 
+  const itemId = mine?.id;
+  useEffect(() => {
+    if (!itemId) return;
+    const sender = createKeySender({ send: (key) => changeServiceKey(itemId, key, profileId), onResult: setUnsent });
+    senderRef.current = sender;
+    const onHide = () => document.visibilityState === 'hidden' && void sender.flush();
+    document.addEventListener('visibilitychange', onHide);
+    return () => {
+      document.removeEventListener('visibilitychange', onHide);
+      void sender.flush();
+    };
+  }, [itemId, profileId]);
+
   function play(from: number, what = arrangement, tempo = bpm) {
     setPhase('loading');
     setStarted(true);
@@ -135,7 +162,8 @@ export default function SingScreen({ song, chart, original, opening, keyFailed, 
   function move(semitones: number) {
     const next = shiftKey(key, semitones);
     setKey(next);
-    rememberKey(profileId, song.id, { key: next, from: opening });
+    if (mine) senderRef.current?.change(next);
+    else rememberKey(profileId, song.id, { key: next, from: opening });
     tell({ key: next });
   }
 
@@ -272,9 +300,30 @@ export default function SingScreen({ song, chart, original, opening, keyFailed, 
         {status}
       </p>
       <Problem problem={problem} />
+      {unsent && (
+        <p role='alert' className='shrink-0 px-1 text-[15px] text-warning'>
+          {unsent === 'gone' ? (
+            'Esta canción ya no está en tu servicio: el tono cambió solo acá.'
+          ) : (
+            <>
+              No se pudo cambiar el tono en el servicio.{' '}
+              <button type='button' onClick={() => senderRef.current?.change(key)} className='min-h-11 font-semibold text-accent-text'>
+                Reintentar
+              </button>
+            </>
+          )}
+        </p>
+      )}
       {!started && (
         <div className='shrink-0 px-1 text-[15px] leading-normal'>
           <p className='text-muted'>Escuchá el tono, esperá la cuenta y cantá. Para ir a una parte, tocala arriba o en la letra.</p>
+          {next && (
+            <p className='mt-1 text-text'>
+              {next.mine
+                ? `La dirigís el ${dayOf(next.date)}: el tono que elijas cambia también en el servicio.`
+                : `Está en el servicio del ${dayOf(next.date)}: el tono que elijas acá queda solo para vos.`}
+            </p>
+          )}
           {keyFailed && <p className='mt-1 text-warning'>No pudimos ver en qué tono la cantás. Fijate que sea el tuyo.</p>}
         </div>
       )}
@@ -296,7 +345,7 @@ export default function SingScreen({ song, chart, original, opening, keyFailed, 
             original={original}
             sounding={key}
             capo={capo}
-            onCapo={(next) => changeCapo(song.id, next)}
+            onCapo={(next) => changeCapo(song.id, next, guestItem)}
             size={{
               value: singSize,
               onLess: singSize > SIZE_RANGE.min && (() => changePrefs({ singSize: singSize - 2 })),

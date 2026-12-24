@@ -14,6 +14,8 @@ export type PlayItem = {
   key: MusicalKey | null;
   startsIn: MusicalKey | null;
   route: string | null;
+  /** En este servicio la dirige otra persona. */
+  guest: boolean;
 };
 
 const EXTRAS_LIMIT = 10_000;
@@ -115,10 +117,10 @@ export function usePlayList(serviceId: string | null, songId: string | null, pro
     if (!extras || !ready) return null;
     if (!serviceId) {
       const { song } = extras;
-      return song ? [{ id: song.id, song, key: null, startsIn: null, route: null }] : [];
+      return song ? [{ id: song.id, song, key: null, startsIn: null, route: null, guest: false }] : [];
     }
     return songsInOrder(songs, extras.members, profileId).flatMap((row) =>
-      row.song ? [{ id: row.id, song: row.song, key: row.key, startsIn: row.starts_in, route: row.route ?? null }] : [],
+      row.song ? [{ id: row.id, song: row.song, key: row.key, startsIn: row.starts_in, route: row.route ?? null, guest: row.profile_id !== profileId }] : [],
     );
   }, [extras, ready, serviceId, songs, profileId]);
 

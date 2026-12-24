@@ -147,8 +147,8 @@ export default function PlayScreen({ profileId, serviceId, itemId, songId }: Pla
         }
         prefs={prefs}
         onPrefs={changePrefs}
-        capo={capoFor(item.song.id)}
-        onCapo={(capo) => changeCapo(item.song.id, capo)}
+        capo={capoFor(item.song.id, item.guest ? item.id : null)}
+        onCapo={(capo) => changeCapo(item.song.id, capo, item.guest ? item.id : null)}
         onRoute={(route) => saveRoute(item.id, route)}
         onApprove={approve}
         liveState={live.state}

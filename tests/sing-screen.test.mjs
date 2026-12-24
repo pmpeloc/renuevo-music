@@ -235,7 +235,7 @@ function reachable(entry) {
   return [...found].map((file) => file.replaceAll('\\', '/'));
 }
 
-test('está en prueba: no importa nada que escriba en servicios, historial ni avisos', () => {
+test('en un servicio solo cambia el tono, con la función de la base: ni listas, ni historial, ni avisos al teléfono', () => {
   const files = reachable('src/app/cantar/page.tsx');
   for (const file of ['SingSong', 'SingScreen', 'LyricLines', 'SoundPanel', 'FixTiming', 'SongPicker'])
     assert.ok(files.includes(`${SING}/${file}.tsx`), file);
