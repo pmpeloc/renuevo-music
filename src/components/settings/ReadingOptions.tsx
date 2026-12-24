@@ -3,6 +3,8 @@ import { Pencil } from 'lucide-react';
 import Button from '@/components/ui/Button';
 import Choice, { Group, type Options } from '@/components/ui/Choice';
 import Stepper from '@/components/ui/Stepper';
+import { suggestCapo } from '@/lib/capoSuggest';
+import type { Chart } from '@/lib/chart';
 import { NOTATIONS, SECTIONS, VERSIONS, type ViewPrefs } from '@/lib/viewPrefs';
 import type { MusicalKey } from '@/types';
 import CapoStepper from './CapoStepper';
@@ -12,6 +14,8 @@ type ReadingOptionsProps<T extends string> = {
   content: { options: Options<T>; value: T; onPick: (value: T) => void };
   prefs: ViewPrefs;
   onPrefs: (change: Partial<ViewPrefs>) => void;
+  chart: Chart;
+  original: MusicalKey;
   sounding: MusicalKey;
   capo: number;
   onCapo: (capo: number) => void;
@@ -21,7 +25,7 @@ type ReadingOptionsProps<T extends string> = {
 };
 
 /** Cómo se lee una canción. Es lo mismo, y en el mismo orden, al tocar y al cantar con el piano. */
-export default function ReadingOptions<T extends string>({ content, prefs, onPrefs, sounding, capo, onCapo, size, editHref }: ReadingOptionsProps<T>) {
+export default function ReadingOptions<T extends string>({ content, prefs, onPrefs, chart, original, sounding, capo, onCapo, size, editHref }: ReadingOptionsProps<T>) {
   return (
     <>
       <Group title='Qué se muestra'>
@@ -35,7 +39,7 @@ export default function ReadingOptions<T extends string>({ content, prefs, onPre
         <Choice options={NOTATIONS} value={prefs.notation} onPick={(notation) => onPrefs({ notation })} />
       </Group>
       <Group title='Capo'>
-        <CapoStepper sounding={sounding} capo={capo} notation={prefs.notation} onCapo={onCapo} />
+        <CapoStepper sounding={sounding} capo={capo} suggested={suggestCapo(chart, original, sounding)} notation={prefs.notation} onCapo={onCapo} />
       </Group>
       <Group title='Tamaño de letra'>
         <div className='flex flex-wrap items-center gap-3'>

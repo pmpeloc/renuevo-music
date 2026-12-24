@@ -365,6 +365,8 @@ function PlayItemView({
           layout={layout}
           fit={fit}
           onChange={onPrefs}
+          chart={parsed}
+          original={shared.view.original}
           sounding={shared.view.sounding}
           capo={capo}
           onCapo={onCapo}

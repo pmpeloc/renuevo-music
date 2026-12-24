@@ -290,6 +290,8 @@ export default function SingScreen({ song, chart, original, opening, keyFailed, 
             content={{ options: CONTENT, value: singChords ? 'both' : 'lyrics', onPick: (content) => changePrefs({ singChords: content === 'both' }) }}
             prefs={prefs}
             onPrefs={changePrefs}
+            chart={chart}
+            original={original}
             sounding={key}
             capo={capo}
             onCapo={(next) => changeCapo(song.id, next)}

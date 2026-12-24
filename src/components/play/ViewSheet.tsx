@@ -4,6 +4,7 @@ import SettingsSheet from '@/components/settings/SettingsSheet';
 import ReadingOptions from '@/components/settings/ReadingOptions';
 import Choice, { Group } from '@/components/ui/Choice';
 import Stepper from '@/components/ui/Stepper';
+import type { Chart } from '@/lib/chart';
 import { SIZE_RANGE, SPEED_RANGE, type ViewPrefs } from '@/lib/viewPrefs';
 import type { MusicalKey } from '@/types';
 import type { FullFit } from './FullView';
@@ -15,6 +16,8 @@ type ViewSheetProps = {
   layout: 'list' | 'full';
   fit: FullFit | null;
   onChange: (change: Partial<ViewPrefs>) => void;
+  chart: Chart;
+  original: MusicalKey;
   sounding: MusicalKey;
   capo: number;
   onCapo: (capo: number) => void;
@@ -41,6 +44,8 @@ export default function ViewSheet({
   layout,
   fit,
   onChange,
+  chart,
+  original,
   sounding,
   capo,
   onCapo,
@@ -63,6 +68,8 @@ export default function ViewSheet({
           content={{ options: CONTENT, value: prefs.content, onPick: (content) => onChange({ content }) }}
           prefs={prefs}
           onPrefs={onChange}
+          chart={chart}
+          original={original}
           sounding={sounding}
           capo={capo}
           onCapo={onCapo}
