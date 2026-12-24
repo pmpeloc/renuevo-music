@@ -19,7 +19,7 @@ export type Bar = { chord: SingChord; beats: number; entries: Entry[]; quiet?: t
 export type SingLine = { text: string; part: string | null; music?: true };
 export type Arrangement = { bars: Bar[]; lines: SingLine[]; signature: string; meter?: 6 };
 /** Cuántos pulsos dura cada acorde, de 1 a 32. La clave es su lugar entre los acordes del texto guardado. */
-/** `meter: 6`: va en 6/8 y el pulso es la corchea. Es de la canción, no de sus acordes: vale aunque cambien. */
+/** `meter: 6`: va en 6/8 y el pulso es la corchea; el tempo se da en negras. Es de la canción, no de sus acordes: vale aunque cambien. */
 export type Timing = { signature: string; beats: Record<string, number>; meter?: 6 };
 
 export const USUAL_BEATS = 4;

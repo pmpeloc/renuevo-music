@@ -16,6 +16,9 @@ type LyricLinesProps = {
   onSing: (line: number) => void;
 };
 
+/** En una ministración se canta o se ora libre: no hay letra que seguir, pero tampoco es solo música. */
+const free = (part: string | null) => /^ministraci[oó]n/i.test(part ?? '');
+
 export default function LyricLines({ lines, current, chords, rest, onSing }: LyricLinesProps) {
   const box = useRef<HTMLDivElement>(null);
 
@@ -53,7 +56,7 @@ export default function LyricLines({ lines, current, chords, rest, onSing }: Lyr
           {/* El tamaño va acá: `globals.css` hace que los botones hereden la letra, y en el botón no se aplica. */}
           {music ? (
             <span className='block text-lg leading-[1.45] tabular-nums'>
-              {i === current && rest !== null ? `Solo música: ${rest === 1 ? 'falta 1 compás' : `faltan ${rest} compases`}` : 'Solo música, no se canta'}
+              {i === current && rest !== null ? `${free(part) ? 'Libre' : 'Solo música'}: ${rest === 1 ? 'falta 1 compás' : `faltan ${rest} compases`}` : free(part) ? 'Libre, sin letra fija' : 'Solo música, no se canta'}
             </span>
           ) : (
             !chords && <span className='block text-[26px] leading-[1.45]'>{text}</span>

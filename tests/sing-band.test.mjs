@@ -630,18 +630,21 @@ test('el piano está en la app con su licencia', () => {
   assert.equal(existsSync('docs/duet/maquetas/piano'), false);
 });
 
+/** Un 6/8 a 30 negras: la corchea dura un segundo, como el pulso de las demás pruebas. */
+const SIX = { ...STATE, bpm: 30 };
+
 test('en 6/8 acentúa cada seis, más suave en el cuarto, y cuenta un compás', async (t) => {
   const { band, web, heard } = setup(t);
   const { chart } = parseChart('{Intro}\n[C] [G]\n{Verso}\n[Am]Luz [F]mía [C]hoy');
   const six = arrange(chart, 'C', chart.route, { signature: '', beats: {}, meter: 6 });
-  await band.play(six, 1, STATE);
+  await band.play(six, 1, SIX);
   const start = web.context.currentTime + 0.25;
   web.run(8);
   assert.deepEqual(heard.counts.map(([n]) => n), ['listen', 3, 2, 1, null]);
   assert.deepEqual(clicks(web.context).filter(audible).map(({ frequency }) => frequency.value), [1760, 1175, 1175, 1480, 1175, 1175]);
   assert.equal(pianoTimes(web.context, start)[0], 6);
   // En la introducción, los compases que faltan son de seis.
-  await band.play(six, 0, STATE);
+  await band.play(six, 0, SIX);
   web.run(14);
   assert.deepEqual(heard.rests.map(([bars]) => bars), [2, 1]);
 });
@@ -650,7 +653,7 @@ test('al empezar suenan solo el metrónomo y el pad; el piano entra en el primer
   for (const meter of [undefined, 6]) await t.test(String(meter ?? 4), async (t) => {
     const { band, web, heard } = setup(t);
     const { chart } = parseChart('{Intro}\n[C] [G]\n{Verso}\n[Am]Luz [F]mía [C]hoy');
-    await band.play(arrange(chart, 'C', chart.route, { signature: '', beats: {}, meter }), 0, STATE);
+    await band.play(arrange(chart, 'C', chart.route, { signature: '', beats: {}, meter }), 0, meter === 6 ? SIX : STATE);
     const start = web.context.currentTime + 0.25;
     const lead = meter === 6 ? 6 : 3;
     web.run(lead + 2);

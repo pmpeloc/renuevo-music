@@ -373,6 +373,10 @@ test('«Pista lista» se marca acá, se ve en la lista y es aparte de los acorde
   assert.match(screen, /await saveReady\(/);
 });
 
+test('una ministración no dice «Solo música»: es libre', () => {
+  assert.match(lines, /free\(part\) \? 'Libre, sin letra fija' : 'Solo música, no se canta'/);
+});
+
 test('corregir los tiempos no le saca el 6/8 a la canción', () => {
   const signature = 'C\nG';
   const saved = { bpm: 165, timing: { signature, beats: {}, meter: 6 } };

@@ -161,7 +161,9 @@ export function createBand(o: BandOptions): Band {
     const { bars } = song.arrangement;
     const bar = bars[song.bar];
     const last = song.bar === bars.length - 1;
-    const pulse = 60 / state.bpm;
+    const meter = barOf(song.arrangement);
+    // En 6/8 el tempo se da en negras (82, y no 164) y el pulso es la corchea.
+    const pulse = 60 / state.bpm / (meter === 6 ? 2 : 1);
     const tonic = interval('C', state.key);
     const start = song.time;
     const beats = bar.beats - song.skip;
@@ -178,7 +180,6 @@ export function createBand(o: BandOptions): Band {
       sound.note(bass + 12, start + 0.006, length - 0.05, 0.34);
       upper.forEach((midi, i) => sound.note(midi, start + 0.01 + i * 0.013, length - 0.1, 0.46));
     }
-    const meter = barOf(song.arrangement);
     // En 6/8, dos grupos de tres: el segundo se apoya como el pulso 2 de un compás de cuatro.
     const six: Figure[] = [
       [1, 2, 0.2, [middle]],
