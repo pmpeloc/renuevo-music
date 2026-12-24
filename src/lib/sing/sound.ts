@@ -219,6 +219,15 @@ export function createSound(context: AudioContext, samples: Samples) {
     drone = { tonic, gain: shape, sources };
   }
 
+  /** Se va el fondo. */
+  function release(time: number) {
+    if (!drone) return;
+    drone.gain.gain.cancelScheduledValues(time);
+    drone.gain.gain.setTargetAtTime(0, time, DRONE_OUT / 2);
+    for (const source of drone.sources) source.stop(time + DRONE_OUT * 4);
+    drone = null;
+  }
+
   /** `counting`: antes de entrar a cantar. Después suena solo si eligieron el metrónomo durante toda la canción. */
   function click(time: number, accent: keyof typeof CLICKS, counting: boolean) {
     const [pitch, force] = CLICKS[accent];
@@ -237,6 +246,7 @@ export function createSound(context: AudioContext, samples: Samples) {
     note,
     pad: padChord,
     hold,
+    release,
     click,
     mix(mix: Mix) {
       const now = context.currentTime;

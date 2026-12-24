@@ -689,11 +689,31 @@ test('un riff de la grabación se toca nota por nota, y lo demás empuja en corc
   const start = web.context.currentTime + 0.25 + 3;
   web.run(24);
   const at = (beat) => pianoAt(web.context, start + beat);
-  assert.deepEqual([-3, 0, 0.5, 1.5, 2, 4, 5].map(at), [[], [50, 62], [], [45, 57], [], [53, 65], []]);
+  assert.deepEqual([-3, 0, 0.5, 1.5, 2, 4, 5].map(at), [[], [50], [], [45], [], [53], []]);
   // El verso, en fa (sol en re): el bajo en cada corchea y el acorde sostenido, cada dos pulsos.
   for (const beat of [8, 10]) assert.equal(at(beat).length, 4);
   for (const beat of [8.5, 9, 9.5, 11.5]) assert.deepEqual(at(beat), [43]);
   // El último acorde queda sonando solo.
   assert.ok(at(20).length > 1);
   assert.deepEqual(at(20.5), []);
+});
+
+test('en un corte de la banda no queda el pad de fondo, y el metrónomo hace de batería', async (t) => {
+  const { band, web } = setup(t);
+  const { chart } = parseChart('{Intro}\n[C] [G]\n{Verso}\n[F]Luz [C]mía [G]hoy [C]fin');
+  const riffs = [{ notes: [[0, 0.5, 0], [0.5, 1, 0, 0.7]], beats: 8, at: [0] }];
+  const arrangement = arrange(chart, 'C', chart.route, { signature: signatureOf(chart), beats: {}, feel: 'drive', riffs });
+  assert.deepEqual(arrangement.bars.slice(-6, -4).map(({ riff }) => riff), [[[0, 0.5, 0], [0.5, 1, 0, 0.7]], []]);
+  await band.play(arrangement, 0, STATE);
+  const start = web.context.currentTime + 0.25 + 3;
+  web.run(18);
+  const between = (sources, from, to) => sources.filter(({ started }) => started >= start + from - 0.01 && started < start + to - 0.01);
+  const pads = web.context.sources.filter(isPad);
+  assert.ok(between(pads, -3, 0).length > 1, 'en la cuenta hay pad');
+  assert.equal(between(pads, 0, 8).length, 0);
+  assert.ok(between(pads, 8, 9).length > 1, 'vuelve con los acordes largos');
+  assert.ok(pads.filter(({ started }) => started < start).every(({ stopped }) => stopped < start + 8));
+  assert.deepEqual(pianoAt(web.context, start + 4), []);
+  const heard = clicks(web.context).filter(audible).map(({ started }) => Math.round(started - start));
+  assert.deepEqual([...new Set(heard)], [-3, -2, -1, 2, 3, 4, 5, 6, 7]);
 });

@@ -14,9 +14,9 @@ export type Entry = { line: number; beat: number; ahead?: number };
  * Lo que dura un acorde, sea o no un compás de los de la partitura. `quiet`: sin piano, solo el
  * pad.
  */
-/** Una nota escrita: pulso, duración y semitonos desde la tónica de la canción. */
-export type RiffNote = [beat: number, length: number, step: number];
-/** `riff`: lo que toca el piano en lugar del acorde. `down`: acá empieza una parte, y con ella un compás. */
+/** Una nota escrita: pulso, duración, semitonos desde la tónica de la canción y fuerza, de 0 a 1. */
+export type RiffNote = [beat: number, length: number, step: number, strength?: number];
+/** `riff`: lo que toca el piano en lugar del acorde; vacío, calla. `down`: acá empieza una parte, y con ella un compás. */
 export type Bar = { chord: SingChord; beats: number; entries: Entry[]; quiet?: true; riff?: RiffNote[]; down?: true };
 /** `part`: el nombre de la sección, solo en su primera línea. `music`: suena y no se canta; ahí `part` dice qué es. */
 export type SingLine = { text: string; part: string | null; music?: true };
@@ -25,14 +25,14 @@ export type Arrangement = { bars: Bar[]; lines: SingLine[]; signature: string; m
 /** `meter: 6`: va en 6/8 y el pulso es la corchea; el tempo se da en negras. Es de la canción, no de sus acordes: vale aunque cambien. */
 /** `voice`: cuántos pulsos antes de su primer acorde se empieza a cantar cada línea, medido en la grabación; negativo, después. Sin eso se calcula por las sílabas. */
 /** `feel: 'drive'`: el piano empuja en corcheas, como una banda de rock, y no como en una balada. Es de la canción, como `meter`. */
-/** `riffs`: melodías de la grabación, y en qué acordes empieza cada una. Siguen por los acordes que haga falta. */
+/** `riffs`: melodías de la grabación, y en qué acordes empieza cada una. Siguen por los acordes que haga falta, hasta su última nota o los pulsos que digan: ahí entran los silencios. */
 export type Timing = {
   signature: string;
   beats: Record<string, number>;
   meter?: 6;
   feel?: 'drive';
   voice?: Record<string, number>;
-  riffs?: { notes: RiffNote[]; at: number[] }[];
+  riffs?: { notes: RiffNote[]; at: number[]; beats?: number }[];
 };
 
 export const USUAL_BEATS = 4;
@@ -163,6 +163,7 @@ export function arrange(chart: Chart, original: MusicalKey, route: string[], tim
   let carry = false;
   /** Lo que queda del riff que está sonando, en pulsos desde el acorde que sigue. */
   let riff: RiffNote[] = [];
+  let left = 0;
   let down = false;
 
   for (const { part, first, segments, music } of routeLines(chart, route)) {
@@ -190,12 +191,16 @@ export function arrange(chart: Chart, original: MusicalKey, route: string[], tim
         own = true;
         const beats = beatsOf(timing, signature, index);
         slots.push({ chord: readChord(chord, original, timing?.feel === 'drive'), beats, own: 0, early: [], starts: opens ? lines.length - 1 : null, before: 0 });
-        if (timing?.signature === signature) riff = timing.riffs?.find(({ at }) => at.includes(index))?.notes ?? riff;
         if (down) slots.at(-1)!.down = true;
         down = false;
-        const now = riff.filter(([beat]) => beat < beats);
-        if (now.length) slots.at(-1)!.riff = now;
+        const starts = timing?.signature === signature ? timing.riffs?.find(({ at }) => at.includes(index)) : undefined;
+        if (starts) {
+          riff = starts.notes;
+          left = starts.beats ?? Math.ceil(Math.max(...riff.map(([beat, length]) => beat + length)));
+        }
+        if (left > 0) slots.at(-1)!.riff = riff.filter(([beat]) => beat < beats);
         riff = later(riff, beats);
+        left -= beats;
         if (!started || carry) ahead += beats;
         opens = false;
       }
@@ -244,7 +249,7 @@ export function arrange(chart: Chart, original: MusicalKey, route: string[], tim
 
 /** Las notas que quedan pasados esos pulsos. */
 const later = (riff: RiffNote[], beats: number) =>
-  riff.filter(([beat]) => beat >= beats).map(([beat, length, step]): RiffNote => [beat - beats, length, step]);
+  riff.filter(([beat]) => beat >= beats).map(([beat, ...note]): RiffNote => [beat - beats, ...note]);
 
 /** `band`: el bajo ya da la raíz, y la derecha toca la séptima si la hay. */
 function readChord(text: string, original: MusicalKey, band = false): SingChord | null {

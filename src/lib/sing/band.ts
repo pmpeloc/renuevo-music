@@ -1,7 +1,7 @@
 import type { MusicalKey } from '../../types/index.ts';
 import { interval } from '../chords.ts';
 import { audioSession } from '../voice/player.ts';
-import { barOf, entrance, restsOf, startAt, type Arrangement, type Bar } from './arrange.ts';
+import { USUAL_BEATS, barOf, entrance, restsOf, startAt, type Arrangement, type Bar } from './arrange.ts';
 import { createSound, loadSamples, type Mix, type Samples, type Sound } from './sound.ts';
 import { voicing } from './voicing.ts';
 
@@ -174,19 +174,18 @@ export function createBand(o: BandOptions): Band {
     const [low, middle, high] = upper;
     song.voices = upper;
 
-    sound.hold(tonic, start);
-    sound.pad([[bass + 12, 0.9], [low, 0.8], [middle, 0.8], [high, 0.8], [high + 12, 0.25]], start, length - 0.1);
     const drive = song.arrangement.feel === 'drive' && meter === 4;
     const riff = !last && !bar.quiet && bar.riff;
+    // Una banda no tiene pad: acompaña la cuenta y los acordes largos. En un riff, un corte o acordes que corren, los embarraba.
+    if (!drive || bar.quiet) sound.hold(tonic, start);
+    else sound.release(start);
+    if (!drive || bar.quiet || (!riff && bar.beats >= USUAL_BEATS)) sound.pad([[bass + 12, 0.9], [low, 0.8], [middle, 0.8], [high, 0.8], [high + 12, 0.25]], start, length - 0.1);
     if (riff) {
-      // En octavas, como el bajo y la guitarra juntos: la de arriba es la que se oye en el parlante del celular.
       const root = voicing({ root: 0, steps: [0, 4, 7], bass: 0 }, tonic, null).bass;
-      for (const [at, long, step] of riff) {
+      for (const [at, long, step, strength = 0.5] of riff) {
         const beat = at - song.skip;
         if (beat < 0) continue;
-        const accent = beat % 1 === 0 ? 1 : 0.8;
-        sound.note(root + step, start + beat * pulse, long * pulse, 0.5 * accent);
-        sound.note(root + step + 12, start + beat * pulse + 0.004, long * pulse, 0.62 * accent);
+        sound.note(root + step, start + beat * pulse, long * pulse, strength * (beat % 1 === 0 ? 1 : 0.8));
       }
     } else if (!bar.quiet && drive && !last) {
       // El bajo en corcheas, ligado, y la derecha sostiene el acorde y lo repite, más suave, cada dos pulsos.
@@ -226,8 +225,10 @@ export function createBand(o: BandOptions): Band {
       const time = start + i * pulse;
       const left = song.lead - song.played;
       const cue = (n: Count) => song.cues.push({ time, run: () => o.onCount(n) });
+      // Donde la banda deja sola a la batería, el metrónomo hace de batería.
+      const alone = Boolean(riff) && bar.beats >= USUAL_BEATS && !(riff || []).some(([at]) => at > i + song.skip - 1 && at <= i + song.skip);
       // El último acorde queda sonando solo.
-      if (left > 0 || !last) sound.click(time, song.beat % meter === 0 ? 'strong' : meter === 6 && song.beat % 3 === 0 ? 'half' : 'weak', left > 0);
+      if (left > 0 || !last) sound.click(time, song.beat % meter === 0 ? 'strong' : meter === 6 && song.beat % 3 === 0 ? 'half' : 'weak', left > 0 || alone);
       if (song.played === 0 && left > 3) cue('listen');
       if (left === 3 || left === 2 || left === 1) cue(left);
       if (left === 0 && song.lead > 0) cue(null);
