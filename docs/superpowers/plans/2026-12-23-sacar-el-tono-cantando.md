@@ -1,7 +1,6 @@
 # Sacar el tono cantando, versión de prueba: plan
 
-> Las Tareas 1 a 7 las programa Claude Duet, repartidas en `docs/duet/tareas/009` y `010`, con el circuito de `docs/duet/README.md`. La Tarea 8 es de
-> Claude Code. Los pasos usan casillas (`- [ ]`).
+> Las Tareas 1 a 4 las programó Claude Duet en la 009. **Lo que seguía cambió:** ver `2026-12-23-cantar-con-el-piano.md`.
 
 **Goal:** que quien canta sin tocar un instrumento sepa en qué tono canta y si le queda cómodo, y que el equipo lo pruebe con datos que permitan ajustarlo.
 
@@ -151,66 +150,6 @@ createPlayer(): {
       las pistas; `stop` apaga antes de devolver; llega al máximo y llama a `onLimit`; `play` dos veces corta el primero; `close` corta todo.
 - [ ] Verlos fallar, implementar, verlos pasar. Commit: `feat: grabar la voz y reproducirla con acordes`.
 
-## Bloque B: datos y pantallas (Duet 010)
+## Bloques B y C
 
-### Tarea 5: Migración
-
-**Files:** crear `supabase/migrations/20261224000000_voice_range.sql`, `tests/voice-range-migration.test.mjs`; modificar `src/types/index.ts`, `supabase/schema.sql` y `docs/architecture.md`.
-
-- `profiles`: `voice_low text`, `voice_high text` (formato `^[A-G][#b]?[2-6]$` por `check`), `voice_measured_at timestamptz`. Todas pueden quedar vacías. En `Profile`, opcionales.
-- `key_attempts`: `id uuid` primaria; `profile_id` y `song_id` con borrado en cascada; `status` (`'listened' | 'chosen' | 'none' | 'quiet' | 'short' | 'drift'`); `take jsonb`
-  (el `Take` de la Tarea 1, con dos decimales); `hints jsonb`; `options jsonb`; `chosen`, `suggested`, `used` y `real_key`, tonos de `musical_keys()` o vacíos; `version text`;
-  `created_at`. Sin ninguna columna para audio.
-- Permisos iguales a los de `song_charts` (abiertos hasta el ingreso con Google). No va a Realtime.
-
-- [ ] Tests primero, como `tests/song-charts-migration.test.mjs`: solo agrega, claves, límites, permisos, y que ninguna columna sea `bytea` ni nombre audio.
-- [ ] Verlos fallar, escribir, verlos pasar. Commit: `feat: rango de voz y registro de la prueba`.
-
-### Tarea 6: Guardar y leer
-
-**Files:** crear `src/lib/voiceStore.ts`, `src/hooks/useKeyFinder.ts`, `src/lib/keyFinder.ts`, `tests/key-finder.test.mjs`.
-
-**Produces:**
-
-```ts
-// voiceStore.ts (Supabase)
-saveRange(profileId: string, range: VoiceRange): Promise<boolean>
-saveAttempt(attempt: NewAttempt): Promise<string | null>        // id, o null si falló
-updateAttempt(id: string, change: Partial<Pick<Attempt, 'status' | 'chosen' | 'suggested' | 'used' | 'real_key'>>): Promise<boolean>
-loadMySongs(profileId: string, todayKey: string): Promise<MySong[]> // las que canta desde hoy, por fecha
-// keyFinder.ts: los pasos, sin React
-type Step = 'song' | 'ready' | 'singing' | 'thinking' | 'choose' | 'none' | 'problem' | 'advice' | 'measure-offer' | 'result' | 'real' | 'low' | 'high' | 'measured';
-```
-
-- `loadMySongs`: los `service_songs` de ese perfil con fecha de hoy en adelante; sin repetir canción (queda la más próxima).
-- El intento se guarda al mostrar las opciones o al fallar el análisis, y se completa con lo que elige. Si guardar falla se reintenta una vez y sigue igual, sin mostrar nada. «Anotar el tono real» sí avisa si no se pudo guardar.
-- Midiendo la voz: si la aguda no queda al menos 5 semitonos arriba de la grave, pide repetir las dos. Al terminar, si venía de una canción, vuelve a su recomendación sin cantar de nuevo.
-
-- [ ] Tests de `keyFinder.ts`: el camino completo; sin rango pasa por `measure-offer`; medir y volver a la recomendación; `interrupted` vuelve a `ready`; «Ninguna suena bien»; no se puede elegir sin escuchar;
-      cambiar de canción limpia todo; falla al guardar y el paso no cambia; rango invertido.
-- [ ] Verlos fallar, implementar, verlos pasar. Commit: `feat: pasos para sacar el tono`.
-
-### Tarea 7: Pantalla
-
-**Files:** crear `src/app/tono/page.tsx` y `src/components/voice/*` (un archivo por grupo de pasos); modificar `src/app/home/page.tsx`; crear `tests/key-finder-screen.test.mjs`.
-
-- Las 14 pantallas de la maqueta, con sus textos. Con acordes cargados usa `loadChart` para `hints` y `practice`. «Buscar otra canción» usa `SongSearch` sobre el catálogo.
-- En Inicio, debajo del próximo servicio, una tarjeta enlace: «Sacar el tono cantando», «Sin teclado, desde tu celular», con la etiqueta «En prueba».
-- Permiso negado: «Necesitamos el micrófono», y cómo habilitarlo en iPhone y en Android, en una línea cada uno. Sin micrófono: que pruebe desde el celular.
-- «Atrás», cerrar o salir de la página: apaga micrófono y sonido, y descarta la grabación. La pantalla no se apaga mientras canta (`useWakeLock`).
-- La barra que compara la voz con lo cantado lleva las dos cosas escritas para lector de pantalla, sin depender del color.
-- `docs/architecture.md`, `docs/operations.md` (cómo leer los intentos) y `docs/qa.md` al día.
-
-- [ ] Tests: la página no importa nada que escriba en `service_songs`, `song_key_history` ni `/api/push`; los textos de privacidad y «En prueba» están; al desmontar llama a `cancel` y a `close`.
-- [ ] Verlos fallar, implementar, verlos pasar. `npm test`, `npm run lint`, `npm run build`. Commit: `feat: sacar el tono cantando, en prueba`.
-
-## Bloque C: Claude Code
-
-### Tarea 8: Revisión, publicación y ajuste
-
-- [ ] **Al recibir la 009, antes de lanzar la 010:** probar el motor con voces que no salgan de `sing.mjs` y con los audios que haya. Si no acierta, ajustar antes de seguir.
-- [ ] Al recibir la 010: navegador con un audio de prueba como micrófono, pedidos de red revisados (ningún audio), 360 px, permiso negado, ocultar la página, sin red.
-- [ ] Migración: probarla en una transacción que se deshace; respaldo; OK de Misael; aplicarla **antes** de publicar.
-- [ ] Publicar con OK de Misael, y pasarle la guía para el ensayo: cada uno canta y Rodrigo saca el tono con el teclado en el momento.
-- [ ] Con 10 intentos confirmados de 4 personas o más, medir contra las metas de la spec (9, 7 y 8 de cada 10), ajustar y recalcular sobre los intentos guardados.
-- [ ] Informar a Misael, y recién ahí planificar la integración en las canciones y en Perfil.
+Reemplazados por `2026-12-23-cantar-con-el-piano.md`.

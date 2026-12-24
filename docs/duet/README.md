@@ -39,5 +39,6 @@ hacer o no está claro, anotalo en el informe en vez de inventar.
 | 006 | [Tono sincronizado y uso sin internet](tareas/006-tono-en-vivo.md) | Mediana a grande | Hecha; revisada por Claude Code con dos celulares simulados y el canal real de Supabase (sin cambios) y en producción |
 | 007 | [Pantalla del servicio al día](tareas/007-servicio-al-dia.md) | Chica | Hecha; revisada por Claude Code en el navegador con Supabase real (un ajuste: relee sola si falla una lectura). En producción |
 | 008 | [Guardar el equipo sin pisar lo que hizo otro](tareas/008-guardar-equipo.md) | Chica | Hecha; revisada por Claude Code en el navegador con Supabase real (un ajuste en un test, por los saltos de línea de Windows). En producción |
-| 009 | [Motor para sacar el tono cantando](tareas/009-motor-del-tono.md) | Mediana | Lista para lanzar |
-| 010 | [Pantallas para sacar el tono, en prueba](tareas/010-pantallas-del-tono.md) | Mediana a grande | Espera a la 009 |
+| 009 | [Motor para sacar el tono cantando](tareas/009-motor-del-tono.md) | Mediana | Hecha; revisada por Claude Code con una voz real (una prueba más). Se publica junto con la 010 |
+| 010 | [Cantar con el piano, en prueba](tareas/010-cantar-con-el-piano.md) | Grande | Lista para lanzar |
+| 011 | [Sacar el tono con la voz y registro vocal, en prueba](tareas/011-tono-con-la-voz.md) | Mediana a grande | Espera a la 010 |

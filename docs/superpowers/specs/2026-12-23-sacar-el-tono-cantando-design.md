@@ -1,6 +1,7 @@
 # Sacar el tono cantando
 
-**Estado:** diseño y maqueta aprobados por Misael el 23/12/2026.
+**Estado:** aprobado por Misael el 23/12/2026. Ese mismo día, después de probarlo con su voz, **los pasos 2 y 3 se reemplazaron** por
+`2026-12-23-cantar-con-el-piano-design.md`.
 Lo marcado con **[propuesta]** lo decidió Claude Code.
 
 ## Para qué
