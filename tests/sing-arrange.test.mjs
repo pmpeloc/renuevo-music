@@ -244,3 +244,29 @@ test('en 6/8 cada acorde dura seis si nadie dijo otra cosa, y la cuenta es un co
   assert.equal(arrange(chart, 'C', chart.route, { signature: 'otra', beats: { 0: 2 }, meter: 6 }).bars[2].beats, 6);
   assert.equal(arrange(chart, 'C', chart.route, null).meter, undefined);
 });
+
+test('con la voz medida en la grabación, cada línea entra donde se la oye', () => {
+  const text = '{Intro}\n[C] [G]\n{Verso}\nTu [Am]luz\nMi [F]voz [C]hoy\nY [G]más';
+  const { chart } = parseChart(text);
+  const signature = 'C\nG\nAm\nF\nC\nG';
+  const at = (song) => {
+    let sum = 0;
+    const out = [];
+    for (const { beats, entries } of song.bars) {
+      for (const { line, beat, ahead } of entries) out[line] = [sum + beat, ahead];
+      sum += beats;
+    }
+    return out;
+  };
+  const timing = { signature, beats: {}, meter: 6, voice: { 2: 5, 3: -2, 5: 8 } };
+  const song = arrange(chart, 'C', chart.route, timing);
+  // Los acordes empiezan en 12, 18, 24, 30, 36 y 42.
+  assert.deepEqual(at(song), [[12, undefined], [19, undefined], [32, 2], [34, undefined]]);
+  assert.equal(song.bars.reduce((sum, { beats }) => sum + beats, 0), 48, 'los acordes no se mueven');
+  // Tocar la línea arranca con la cuenta hasta la voz, y el piano entra con el acorde.
+  const top = entrance(song, 1).arrangement;
+  assert.equal(startAt(top, 1).lead, 6);
+  assert.deepEqual(top.bars.slice(0, 2).map(({ chord, beats, quiet }) => [chord.root, beats, Boolean(quiet)]), [[7, 11, true], [9, 6, false]]);
+  // Con otros acordes, la medida ya no vale.
+  assert.deepEqual(at(arrange(chart, 'C', chart.route, { ...timing, signature: 'otra' })), at(arrange(chart, 'C', chart.route, { signature, beats: {}, meter: 6 })));
+});

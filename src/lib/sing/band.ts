@@ -223,20 +223,21 @@ export function createBand(o: BandOptions): Band {
     }
     song.position += bar.beats;
 
-    mark(song, bar, start - song.skip * pulse, pulse);
+    const look = meter === 6 ? 2 * LOOK : LOOK;
+    mark(song, bar, start - song.skip * pulse, pulse, look);
     song.time += length;
     song.skip = 0;
     song.bar++;
     // Las que entran apenas empieza el compás que sigue se marcan durante este.
     const next = bars[song.bar];
-    if (next) mark(song, { ...next, entries: next.entries.filter(({ beat }) => beat < LOOK) }, song.time, pulse);
+    if (next) mark(song, { ...next, entries: next.entries.filter(({ beat }) => beat < look) }, song.time, pulse, look);
   }
 
-  function mark(song: Song, { entries }: Bar, start: number, pulse: number) {
+  function mark(song: Song, { entries }: Bar, start: number, pulse: number, look: number) {
     for (const { line, beat } of entries) {
       if (line <= song.line) continue;
       song.line = line;
-      song.cues.push({ time: start + (beat - LOOK) * pulse, run: () => o.onLine(line) });
+      song.cues.push({ time: start + (beat - look) * pulse, run: () => o.onLine(line) });
     }
   }
 

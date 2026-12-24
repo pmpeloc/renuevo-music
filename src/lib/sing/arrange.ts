@@ -20,7 +20,8 @@ export type SingLine = { text: string; part: string | null; music?: true };
 export type Arrangement = { bars: Bar[]; lines: SingLine[]; signature: string; meter?: 6 };
 /** Cuántos pulsos dura cada acorde, de 1 a 32. La clave es su lugar entre los acordes del texto guardado. */
 /** `meter: 6`: va en 6/8 y el pulso es la corchea; el tempo se da en negras. Es de la canción, no de sus acordes: vale aunque cambien. */
-export type Timing = { signature: string; beats: Record<string, number>; meter?: 6 };
+/** `voice`: cuántos pulsos antes de su primer acorde se empieza a cantar cada línea, medido en la grabación; negativo, después. Sin eso se calcula por las sílabas. */
+export type Timing = { signature: string; beats: Record<string, number>; meter?: 6; voice?: Record<string, number> };
 
 export const USUAL_BEATS = 4;
 /** Los pulsos de un compás, que es lo que dura un acorde si nadie dijo otra cosa. */
@@ -137,7 +138,11 @@ type Slot = { chord: SingChord | null; beats: number; own: number; early: { line
 export function arrange(chart: Chart, original: MusicalKey, route: string[], timing: Timing | null): Arrangement | null {
   const signature = signatureOf(chart);
   const usual = barOf(timing);
+  // Las sílabas duran lo mismo en 6/8, pero ahí el pulso es la mitad.
+  const pace = usual === 6 ? 2 : 1;
   const lines: SingLine[] = [];
+  /** Las líneas con la voz medida: desde qué acorde y cuánto antes. */
+  const heard: { line: number; slot: number; early: number }[] = [];
   const intro: Slot = { chord: null, beats: usual, own: 0, early: [], starts: null, before: 0 };
   const slots = [intro];
   let named = false;
@@ -164,6 +169,8 @@ export function arrange(chart: Chart, original: MusicalKey, route: string[], tim
     let own = false;
     for (const { chord, text, index } of segments) {
       if (chord !== null) {
+        const early = shown && !own && timing?.signature === signature ? timing.voice?.[index] : undefined;
+        if (Number.isFinite(early)) heard.push({ line: lines.length - 1, slot: slots.length, early: early! });
         own = true;
         const beats = beatsOf(timing, signature, index);
         slots.push({ chord: readChord(chord, original), beats, own: 0, early: [], starts: opens ? lines.length - 1 : null, before: 0 });
@@ -193,8 +200,13 @@ export function arrange(chart: Chart, original: MusicalKey, route: string[], tim
 
   const opening = chords[0].chord!;
   const bars: Bar[] = [{ chord: opening, beats: usual, entries: [] }];
+  /** Dónde empieza cada acorde, en pulsos. */
+  const starts: number[] = [];
+  let sum = usual;
   slots.forEach((slot, i) => {
-    const entries = slotEntries(slot);
+    starts.push(sum);
+    sum += slot.beats;
+    const entries = slotEntries(slot, pace);
     if (slot.chord || i === 0) {
       bars.push({ chord: slot.chord ?? opening, beats: slot.beats, entries });
     } else {
@@ -204,6 +216,7 @@ export function arrange(chart: Chart, original: MusicalKey, route: string[], tim
       bar.beats += slot.beats;
     }
   });
+  for (const { line, slot, early } of heard) sing(bars, line, starts[slot], early);
   return { bars, lines, signature, ...(usual === 6 && { meter: 6 }) };
 }
 
@@ -215,11 +228,28 @@ function readChord(text: string, original: MusicalKey): SingChord | null {
   return { root, steps: triad(chord.quality), bass: chord.bass === null ? root : (chord.bass - tonic + 12) % 12 };
 }
 
-function slotEntries({ beats, own, early, starts, before }: Slot): Entry[] {
+/** Pone la entrada de una línea donde se la oye en la grabación. Nunca antes que la línea anterior ni después que la que sigue. */
+function sing(bars: Bar[], line: number, chord: number, early: number) {
+  const at: number[] = [];
+  let sum = 0;
+  for (const { beats, entries } of bars) {
+    for (const entry of entries) at[entry.line] = sum + entry.beat;
+    sum += beats;
+  }
+  if (at[line] === undefined) return;
+  const beat = Math.min(Math.max(chord - early, (at[line - 1] ?? 0) + (line ? 1 : 0)), sum - 1);
+  for (const bar of bars) bar.entries = bar.entries.filter((entry) => entry.line !== line);
+  let start = 0;
+  const bar = bars.find(({ beats }) => beat < start + beats || ((start += beats), false))!;
+  bar.entries.push({ line, beat: beat - start, ...(beat > chord && { ahead: beat - chord }) });
+  bar.entries.sort((a, b) => a.line - b.line);
+}
+
+function slotEntries({ beats, own, early, starts, before }: Slot, pace: number): Entry[] {
   const entries: Entry[] = starts === null ? [] : [{ line: starts, beat: 0, ...(before > 0 && { ahead: before }) }];
   let left = early.reduce((sum, { syllables }) => sum + syllables, 0);
   // Si no entran a su paso, van más rápido; y la mitad del compás es siempre para ellas.
-  const step = left && Math.min(EARLY, (beats - Math.min(own * LATE, beats / 2)) / left);
+  const step = left && Math.min(EARLY * pace, (beats - Math.min(own * LATE * pace, beats / 2)) / left);
   for (const { line, syllables, before } of early) {
     const beat = beats - left * step;
     if (line !== null) entries.push({ line, beat, ...(before >= 0 && { ahead: before + beat }) });

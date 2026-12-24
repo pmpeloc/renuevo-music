@@ -382,6 +382,8 @@ test('corregir los tiempos no le saca el 6/8 a la canción', () => {
   const saved = { bpm: 165, timing: { signature, beats: {}, meter: 6 } };
   assert.equal(tempoChange(saved, signature, { bpm: 165, beats: {} }), null);
   assert.deepEqual(tempoChange(saved, signature, { bpm: 165, beats: { 1: 3 } }), { timing: { signature, beats: { 1: 3 }, meter: 6 } });
+  const voice = { 0: 3 };
+  assert.deepEqual(tempoChange({ ...saved, timing: { ...saved.timing, voice } }, signature, { bpm: 165, beats: { 1: 3 } }).timing.voice, voice);
   // Seis es lo de siempre en 6/8; cuatro, no.
   assert.deepEqual(savedBeats({ signature, beats: { 0: 6, 1: 4 }, meter: 6 }, signature), { 1: 4 });
 });
