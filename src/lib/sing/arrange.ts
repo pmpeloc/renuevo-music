@@ -8,7 +8,8 @@ export type SingChord = { root: number; steps: number[]; bass: number };
 /** En qué pulso del compás se empieza a cantar una línea; con decimales. */
 export type Entry = { line: number; beat: number };
 /** Lo que dura un acorde, sea o no un compás de los de la partitura. */
-export type Bar = { chord: SingChord; beats: number; entries: Entry[] };
+/** `held`: el piano sostiene el acorde, sin ritmo. */
+export type Bar = { chord: SingChord; beats: number; entries: Entry[]; held?: true };
 /** `part`: el nombre de la sección, solo en su primera línea. */
 export type SingLine = { text: string; part: string | null };
 export type Arrangement = { bars: Bar[]; lines: SingLine[]; signature: string };
@@ -150,6 +151,24 @@ function slotEntries({ beats, own, early, starts }: Slot): Entry[] {
     left -= syllables;
   }
   return entries;
+}
+
+/**
+ * La canción desde el comienzo, sin la introducción: dos compases con el acorde donde entra la voz, sostenido. Con el final de la
+ * introducción y el ritmo del verso no se entendía cuándo empezar. `beat`: el pulso de la canción en que arranca, para el acento.
+ */
+export function opening(arrangement: Arrangement): { arrangement: Arrangement; beat: number } {
+  const { bars } = arrangement;
+  const first = bars.findIndex(({ entries }) => entries.some(({ line }) => line === 0));
+  if (first < 0) return { arrangement, beat: 0 };
+  const entry = Math.ceil(bars[first].entries.find(({ line }) => line === 0)!.beat - HAIR);
+  const held: Bar[] = [];
+  // De a un compás, para que un cambio de tono no espere a que terminen los dos. Menos de dos van juntos: no queda un pulso suelto.
+  for (let left = ENTRY - entry; left > 0; left -= held[0].beats) {
+    held.unshift({ chord: bars[first].chord, beats: left < 2 * USUAL_BEATS ? left : USUAL_BEATS, entries: [], held: true });
+  }
+  const before = bars.slice(0, first).reduce((sum, { beats }) => sum + beats, 0);
+  return { arrangement: { ...arrangement, bars: [...held, ...bars.slice(first)] }, beat: before - Math.max(0, ENTRY - entry) };
 }
 
 /**

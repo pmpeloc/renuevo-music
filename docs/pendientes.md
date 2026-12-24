@@ -49,7 +49,8 @@ el puente o los instrumentales no acierta. Los tiempos salen de la grabación de
 - Herramientas gratuitas, en la computadora, una vez por canción. El audio es temporal: se borra al terminar y no va a la base ni al
   navegador. Hacerlo en el celular se ve más adelante, quizás con una app nativa.
 - Primero una prueba con «¿A Quién Iré?», después una rápida y «Tu Sangre» (6/8). Si mejoran, el resto por tandas.
-- La entrada: hoy suenan los dos últimos acordes de la introducción con el ritmo del verso, y confunde.
+- Hecho: la entrada es el acorde donde empieza la voz, sostenido (`opening` en `src/lib/sing/arrange.ts`), y «¿A Quién Iré?» quedó con los
+  tiempos y el orden de su grabación. Falta que Misael la pruebe de oído.
 
 ## Letra comparada entre varias fuentes, y versiones de una canción
 

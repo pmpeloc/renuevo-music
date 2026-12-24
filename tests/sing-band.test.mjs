@@ -245,6 +245,18 @@ test('de fábrica el piano queda por encima del pad y del metrónomo', async (t)
   near(loudest(clicks(web.context)), (10 / 6) ** 1.6 * 0.42 * 0.93);
 });
 
+test('en la entrada el acorde queda sostenido: el ritmo empieza con la voz', async (t) => {
+  const { band, web } = setup(t);
+  await band.play(song, null, STATE);
+  const start = web.context.currentTime + 0.25;
+  web.run(12);
+  const piano = web.context.sources.filter(isPiano).map(({ started }) => started - start);
+  const inside = (from, to) => piano.filter((time) => time > from + 0.2 && time < to - 0.05).length;
+  assert.equal(inside(0, 4), 0);
+  assert.equal(inside(4, 8), 0);
+  assert.ok(inside(8, 12) > 4);
+});
+
 test('desde una línea entra con la cuenta directa, tres pulsos antes', async (t) => {
   const { band, web, heard } = setup(t);
   const bar = song.bars.findIndex(({ entries }) => entries.some(({ line }) => line === 4));

@@ -1,7 +1,7 @@
 import type { MusicalKey } from '../../types/index.ts';
 import { interval } from '../chords.ts';
 import { audioSession } from '../voice/player.ts';
-import { startAt, type Arrangement, type Bar } from './arrange.ts';
+import { opening, startAt, type Arrangement, type Bar } from './arrange.ts';
 import { createSound, loadSamples, type Mix, type Samples, type Sound } from './sound.ts';
 import { voicing } from './voicing.ts';
 
@@ -171,7 +171,7 @@ export function createBand(o: BandOptions): Band {
       [3, 0.95, 0.26, [high]],
       [3.5, 0.5, 0.17, [middle]],
     ];
-    for (const [beat, long, strength, notes] of last ? [] : figures) {
+    for (const [beat, long, strength, notes] of last || bar.held ? [] : figures) {
       if (beat >= beats) continue;
       notes.forEach((midi, i) => sound.note(midi, start + beat * pulse + i * 0.012, Math.min(long, beats - beat) * pulse, strength));
     }
@@ -237,16 +237,18 @@ export function createBand(o: BandOptions): Band {
       } catch {
         return fail('blocked'); // un navegador al que le falta algo
       }
-      const { bar, skip, lead } = startAt(arrangement, line);
+      const top = line === null ? opening(arrangement) : { arrangement, beat: 0 };
+      const { bars } = top.arrangement;
+      const { bar, skip, lead } = startAt(top.arrangement, line);
       const start = context.currentTime + (wasPlaying ? BREATH : 0.05);
       sound.mix(state.mix);
       sound.open(start);
       song = {
-        arrangement,
+        arrangement: top.arrangement,
         bar,
         time: start + 0.2,
         skip,
-        beat: arrangement.bars.slice(0, bar).reduce((sum, { beats }) => sum + beats, 0) + skip,
+        beat: top.beat + bars.slice(0, bar).reduce((sum, { beats }) => sum + beats, 0) + skip,
         played: 0,
         lead,
         line: line ?? 0,
