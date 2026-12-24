@@ -32,5 +32,14 @@ letra. Hay que limpiarlas a mano. **Va antes de cargar los acordes de las 112 ca
 ## Cuánto dura cada acorde en «Cantar con el piano»
 
 Encontrado el 2026-12-23 con «¿A Quién Iré?»: el tempo estaba bien, pero hay acordes que duran dos compases y la app les da uno.
-Revisar primero las que obligan a cantar más rápido: «El Poderoso de Israel», «Poderoso (ver. actual)», «Algo Esta Pasando»,
-«Hay Libertad», «Los muros caeran» y «Glorioso Día».
+El 2026-12-24 se ajustaron «Hay Libertad», «Los muros caeran» y «Poderoso (ver. actual)» contra sus videos.
+
+- A confirmar de oído, porque no hay con qué medirlas: «El Poderoso de Israel», «Algo Esta Pasando» y la parte «Santo y digno» de
+  «Toda Lengua y Toda Nación».
+- Sin ajustar: «Glorioso Día».
+
+## Canciones que llegaron cortadas de Cifra Club
+
+Encontrado el 2026-12-24: el botón «Enviar a Renuevo Music» leía solo lo que la página había dibujado, y las canciones largas llegaban
+sin el final. Faltan volver a traer «Abre Mis Ojos» y «Al Que Esta Sentado en el Trono». Quien ya tenga el botón guardado tiene que
+borrarlo y arrastrarlo de nuevo.
