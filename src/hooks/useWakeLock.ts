@@ -2,9 +2,9 @@
 import { useEffect } from 'react';
 
 /** Mantiene la pantalla prendida mientras se usa. Si el teléfono no lo permite, no pasa nada. */
-export function useWakeLock() {
+export function useWakeLock(active = true) {
   useEffect(() => {
-    if (!('wakeLock' in navigator)) return;
+    if (!active || !('wakeLock' in navigator)) return;
     let lock: WakeLockSentinel | null = null;
     let closed = false;
 
@@ -27,5 +27,5 @@ export function useWakeLock() {
       document.removeEventListener('visibilitychange', request);
       void lock?.release();
     };
-  }, []);
+  }, [active]);
 }

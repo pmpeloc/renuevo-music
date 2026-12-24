@@ -5,6 +5,7 @@ import { ChevronsDown, Pause } from 'lucide-react';
 import type { ChartView } from '@/components/chart/ChartLine';
 import { useAutoScroll } from '@/hooks/useAutoScroll';
 import type { Section } from '@/lib/chart';
+import { scrollBehavior } from '@/lib/scroll';
 import PlaySection from './PlaySection';
 
 /** Lo que cada vista sabe hacer cuando se toca una sección del recorrido. */
@@ -22,9 +23,6 @@ type ListViewProps = {
 };
 
 const STEP = 0.85;
-
-const scrollBehavior = (): ScrollBehavior =>
-  window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
 
 export default function ListView({ ref, sections, view, size, speed, current, onReach }: ListViewProps) {
   const box = useRef<HTMLDivElement>(null);

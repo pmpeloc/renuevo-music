@@ -83,6 +83,18 @@ create table public.song_key_history (
 );
 
 -- ============================================================
+-- SONG_TEMPO (tempo original y cuántos pulsos dura cada acorde)
+-- La crea también 20261224000000_song_tempo.sql, para las bases que ya existen
+-- ============================================================
+create table public.song_tempo (
+  song_id     uuid primary key references public.songs(id) on delete cascade,
+  bpm         numeric(5,1) check (bpm between 40 and 220), -- vacío: no se sabe
+  timing      jsonb, -- el tipo `Timing` de src/lib/sing/arrange.ts; vacío: un compás por acorde
+  updated_by  uuid references public.profiles(id) on delete set null,
+  updated_at  timestamptz not null default now()
+);
+
+-- ============================================================
 -- SERVICE_SONGS (lista de canciones por servicio y director)
 -- ============================================================
 create table public.service_songs (
@@ -187,6 +199,7 @@ alter table public.services          enable row level security;
 alter table public.service_members   enable row level security;
 alter table public.songs             enable row level security;
 alter table public.song_key_history  enable row level security;
+alter table public.song_tempo        enable row level security;
 alter table public.service_songs     enable row level security;
 alter table public.push_subscriptions enable row level security;
 
@@ -196,6 +209,7 @@ create policy "allow_all" on public.services          for all using (true) with 
 create policy "allow_all" on public.service_members   for all using (true) with check (true);
 create policy "allow_all" on public.songs             for all using (true) with check (true);
 create policy "allow_all" on public.song_key_history  for all using (true) with check (true);
+create policy "allow_all" on public.song_tempo        for all using (true) with check (true);
 create policy "allow_all" on public.service_songs     for all using (true) with check (true);
 create policy "allow_all" on public.push_subscriptions for all using (true) with check (true);
 

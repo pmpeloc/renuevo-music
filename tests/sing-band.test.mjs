@@ -1,0 +1,487 @@
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
+import test from 'node:test';
+
+import { parseChart } from '../src/lib/chart.ts';
+import { arrange } from '../src/lib/sing/arrange.ts';
+import { createBand } from '../src/lib/sing/band.ts';
+import { voicing } from '../src/lib/sing/voicing.ts';
+import { SONG } from './helpers/song.mjs';
+
+// ------------------------------------------------------------
+// Un navegador de mentira
+// ------------------------------------------------------------
+
+const GLOBALS = ['navigator', 'document', 'AudioContext', 'OfflineAudioContext', 'fetch'];
+
+class Param {
+  steps = [];
+  constructor(value = 0) { this.value = value; }
+  #add(how, value, time) { this.steps.push({ how, value, time }); this.value = value; return this; }
+  setValueAtTime(value, time) { return this.#add('set', value, time); }
+  linearRampToValueAtTime(value, time) { return this.#add('ramp', value, time); }
+  exponentialRampToValueAtTime(value, time) { return this.#add('ramp', value, time); }
+  setTargetAtTime(value, time, slow) { this.slow = slow; return this.#add('target', value, time); }
+  cancelScheduledValues() { return this; }
+}
+class Node {
+  outputs = [];
+  constructor(extra) { Object.assign(this, extra); }
+  connect(node) { this.outputs.push(node); return node; }
+  disconnect() { this.outputs = []; }
+}
+class Source extends Node {
+  started = null;
+  stopped = null;
+  frequency = new Param();
+  detune = new Param();
+  playbackRate = new Param(1);
+  start(time = 0) { this.started = time; }
+  stop(time = 0) { this.stopped = Math.min(this.stopped ?? Infinity, time); }
+}
+
+function browser(t, { files = async () => ({ ok: true }), resume = async (context) => { context.state = 'running'; } } = {}) {
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });
+  const contexts = [];
+  const asked = [];
+  const session = { type: 'auto' };
+
+  class FakeContext {
+    state = 'suspended';
+    sampleRate = 8000;
+    currentTime = 10;
+    sources = [];
+    destination = new Node();
+    constructor() { this.session = session.type; contexts.push(this); }
+    async resume() { await resume(this); }
+    async close() { this.change('closed'); }
+    change(state) { this.state = state; this.onstatechange?.(); }
+    createGain() { return new Node({ gain: new Param(1) }); }
+    createBiquadFilter() { return new Node({ frequency: new Param(), gain: new Param(), Q: new Param() }); }
+    createDynamicsCompressor() {
+      return new Node({ threshold: new Param(), knee: new Param(), ratio: new Param(), attack: new Param(), release: new Param() });
+    }
+    createConvolver() { return new Node(); }
+    createDelay() { return new Node({ delayTime: new Param() }); }
+    createStereoPanner() { return new Node({ pan: new Param() }); }
+    createOscillator() { const source = new Source(); this.sources.push(source); return source; }
+    createBufferSource() { return this.createOscillator(); }
+    createBuffer(channels, length, sampleRate) {
+      const data = Array.from({ length: channels }, () => new Float32Array(length));
+      return { length, sampleRate, getChannelData: (channel) => data[channel] };
+    }
+  }
+  class FakeOffline {
+    async decodeAudioData(bytes) { return { file: bytes.file }; }
+  }
+  const page = Object.assign(new EventTarget(), { hidden: false });
+  const fakes = {
+    navigator: { audioSession: session },
+    document: page,
+    AudioContext: FakeContext,
+    OfflineAudioContext: FakeOffline,
+    fetch: async (url) => {
+      asked.push(url);
+      const { ok } = await files(url);
+      return { ok, status: ok ? 200 : 404, arrayBuffer: async () => ({ file: url }) };
+    },
+  };
+  const before = GLOBALS.map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)]);
+  for (const name of GLOBALS) Object.defineProperty(globalThis, name, { value: fakes[name], configurable: true, writable: true });
+  const restore = () => {
+    for (const [name, descriptor] of before) {
+      if (descriptor) Object.defineProperty(globalThis, name, descriptor);
+      else delete globalThis[name];
+    }
+  };
+
+  return {
+    restore, contexts, asked, session, page,
+    get context() { return contexts.at(-1); },
+    /** Deja pasar el tiempo, de a 10 ms. */
+    run(seconds) {
+      for (let i = 0; i < Math.round(seconds * 100); i++) {
+        for (const context of contexts) if (context.state === 'running') context.currentTime += 0.01;
+        t.mock.timers.tick(10);
+      }
+    },
+    hide() { page.hidden = true; page.dispatchEvent(new Event('visibilitychange')); },
+  };
+}
+
+const { chart } = parseChart(SONG);
+const song = arrange(chart, 'C', chart.route, null);
+const MIX = { pad: 6, click: 6, clickAlways: false };
+const STATE = { key: 'D', bpm: 60, mix: MIX }; // a 60, un pulso es un segundo
+
+function setup(t, options) {
+  const web = browser(t, options);
+  const heard = { lines: [], counts: [], ends: 0, problems: [] };
+  const now = () => web.context.currentTime;
+  const band = createBand({
+    onLine: (line) => heard.lines.push([line, now()]),
+    onCount: (n) => heard.counts.push([n, now()]),
+    onEnd: () => heard.ends++,
+    onProblem: (problem) => heard.problems.push(problem),
+  });
+  t.after(() => {
+    band.close();
+    web.restore();
+  });
+  return { web, band, heard };
+}
+
+/** Un volumen que sube y baja solo vale por lo más alto. */
+const volume = ({ value, steps }) => (steps.some(({ how }) => how === 'ramp') ? Math.max(...steps.map((step) => step.value)) : value);
+/** Cuánto llega de un sonido a la salida. */
+function reaches(node) {
+  if (!node.outputs?.length) return node.outputs ? 1 : 0; // un parámetro no suena
+  return Math.max(...node.outputs.map((next) => (next.gain && !next.frequency ? volume(next.gain) : 1) * reaches(next)));
+}
+const isClick = ({ frequency }) => frequency.value === 1760 || frequency.value === 1175;
+const clicks = (context) => context.sources.filter(isClick);
+const audible = (source) => reaches(source) > 0;
+const rounded = (times) => times.map((time) => Math.round(time * 100) / 100);
+const isPiano = (source) => Boolean(source.buffer);
+const FILES = { C2: 36, A2: 45, C3: 48, Ds3: 51, Fs3: 54, A3: 57, C4: 60, Ds4: 63, Fs4: 66, A4: 69 };
+const midiOf = ({ buffer, playbackRate }) =>
+  Math.round(FILES[buffer.file.match(/(\w+)\.mp3/)[1]] + 12 * Math.log2(playbackRate.value));
+/** Las notas del piano que arrancan con un compás. */
+const pianoAt = (context, time) =>
+  [...new Set(context.sources.filter((s) => isPiano(s) && s.started >= time - 0.001 && s.started < time + 0.06).map(midiOf))].sort((a, b) => a - b);
+
+// ------------------------------------------------------------
+// Las notas
+// ------------------------------------------------------------
+
+const major = (root) => ({ root, steps: [0, 4, 7], bass: root });
+const minor = (root) => ({ root, steps: [0, 3, 7], bass: root });
+
+test('las voces son las notas del acorde, y se mueven lo menos posible', () => {
+  let previous = null;
+  for (const chord of [major(0), minor(9), major(5), major(7), minor(2), major(4), { root: 11, steps: [0, 3, 6], bass: 11 }, { root: 7, steps: [0, 5, 7], bass: 7 }, { root: 0, steps: [0, 0, 7], bass: 0 }]) {
+    for (let tonic = 0; tonic < 12; tonic++) {
+      const { bass, upper } = voicing(chord, tonic, previous);
+      const notes = [...new Set(chord.steps.map((step) => (tonic + chord.root + step) % 12))];
+      assert.equal(bass % 12, (tonic + chord.bass) % 12);
+      assert.ok(bass >= 40 && bass < 52);
+      assert.deepEqual([...new Set(upper.map((midi) => midi % 12))].sort(), notes.sort());
+      assert.ok(upper[0] < upper[1] && upper[1] < upper[2]);
+      assert.ok(upper[0] >= 54);
+      if (previous) upper.forEach((midi, i) => assert.ok(Math.abs(midi - previous[i]) <= 7, `${previous} → ${upper}`));
+      previous = upper;
+    }
+  }
+});
+
+test('el primer acorde y el que sigue suenan como en la maqueta', () => {
+  assert.deepEqual(voicing(major(0), 2, null), { bass: 50, upper: [57, 62, 66] });
+  assert.deepEqual(voicing(major(7), 2, [57, 62, 66]), { bass: 45, upper: [57, 61, 64] });
+});
+
+test('un acorde con otro bajo suena con ese bajo', () => {
+  const { bass, upper } = voicing({ root: 0, steps: [0, 4, 7], bass: 4 }, 2, null);
+  assert.equal(bass % 12, 6);
+  assert.deepEqual(upper, voicing(major(0), 2, null).upper);
+});
+
+// ------------------------------------------------------------
+// La banda
+// ------------------------------------------------------------
+
+test('desde el comienzo: dos compases de entrada, la cuenta en los pulsos justos y el clic hasta entrar', async (t) => {
+  const { band, web, heard } = setup(t);
+  await band.play(song, null, STATE);
+  const start = web.context.currentTime + 0.25;
+  web.run(14);
+
+  const beats = clicks(web.context);
+  assert.deepEqual(rounded(beats.map(({ started }) => started - start)).slice(0, 12), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+  assert.deepEqual(beats.slice(0, 9).map((click) => click.frequency.value === 1760), [1, 0, 0, 0, 1, 0, 0, 0, 1].map(Boolean));
+  assert.deepEqual(beats.slice(0, 10).map(audible), [...Array(8).fill(true), false, false]);
+
+  assert.deepEqual(heard.counts.map(([n]) => n), ['listen', 3, 2, 1, null]);
+  heard.counts.forEach(([, time], i) => {
+    const late = time - start - [0, 5, 6, 7, 8][i];
+    assert.ok(late >= -0.001 && late < 0.05, `${i}: ${late}`);
+  });
+});
+
+test('«Metrónomo durante toda la canción» deja el clic, y los volúmenes cambian al instante', async (t) => {
+  const { band, web } = setup(t);
+  await band.play(song, null, { ...STATE, mix: { ...MIX, clickAlways: true } });
+  web.run(10);
+  assert.ok(clicks(web.context).every(audible));
+  band.update({ mix: { ...MIX, clickAlways: false } });
+  assert.deepEqual(clicks(web.context).slice(0, 10).map(audible), [...Array(8).fill(true), false, false]);
+  band.update({ mix: { ...MIX, click: 0, clickAlways: true } });
+  assert.ok(!clicks(web.context).some(audible));
+
+  // Los acordes del pad, y su fondo, que no para. Van también a su reverberación, que sale por el mismo volumen.
+  const pads = web.context.sources.filter((s) => !isPiano(s) && s.frequency.value > 50 && !(s.stopped - s.started < 0.1));
+  assert.ok(pads.length > 20 && pads.every(audible));
+  band.update({ mix: { ...MIX, pad: 0 } });
+  assert.ok(!pads.some(audible));
+  assert.ok(web.context.sources.filter(isPiano).every(audible));
+});
+
+test('de fábrica el piano queda por encima del pad y del metrónomo', async (t) => {
+  const { band, web } = setup(t);
+  await band.play(song, null, STATE);
+  web.run(1);
+  const loudest = (sources) => Math.max(...sources.map(reaches));
+  const piano = web.context.sources.filter(isPiano);
+  const rest = web.context.sources.filter((source) => !isPiano(source));
+  assert.ok(loudest(rest) < loudest(piano) / 2);
+  // Los volúmenes de la maqueta: pad 0,4 y metrónomo 0,42, antes de los 0,93 de la salida.
+  const near = (value, expected) => assert.ok(Math.abs(value - expected) < 1e-9, `${value} ≠ ${expected}`);
+  near(loudest(clicks(web.context)), 0.42 * 0.93);
+  // La nota central de cada acorde del pad; el fondo no lleva triángulos.
+  near(loudest(rest.filter(({ type, frequency }) => type === 'triangle' && frequency.value < 1000)), 0.9 * 0.11 * 0.4 * 0.93);
+  band.update({ mix: { ...MIX, pad: 10, click: 10 } });
+  near(loudest(clicks(web.context)), (10 / 6) ** 1.6 * 0.42 * 0.93);
+});
+
+test('desde una línea entra con la cuenta directa, tres pulsos antes', async (t) => {
+  const { band, web, heard } = setup(t);
+  const bar = song.bars.findIndex(({ entries }) => entries.some(({ line }) => line === 4));
+  const { beat } = song.bars[bar].entries.find(({ line }) => line === 4);
+  await band.play(song, 4, STATE);
+  assert.deepEqual(heard.lines.map(([line]) => line), [4], 'la línea se marca enseguida');
+  const start = web.context.currentTime + 0.25;
+  web.run(5);
+  assert.deepEqual(heard.counts.map(([n]) => n), [3, 2, 1, null]);
+  assert.deepEqual(rounded(clicks(web.context).filter(audible).map(({ started }) => started - start)), [0, 1, 2]);
+  assert.ok(Math.ceil(beat - 0.001) - beat < 1);
+  // El acento sigue al compás de la canción, no a la cuenta.
+  const total = song.bars.slice(0, bar).reduce((sum, { beats }) => sum + beats, 0) + Math.ceil(beat - 0.001) - 3;
+  clicks(web.context).forEach(({ frequency }, i) => assert.equal(frequency.value === 1760, (total + i) % 4 === 0));
+});
+
+test('la marca pasa a cada línea medio pulso antes de que entre, también a tempo lento', async (t) => {
+  for (const bpm of [45, 60, 112]) {
+    await t.test(String(bpm), async (t) => {
+      const { band, web, heard } = setup(t);
+      await band.play(song, null, { ...STATE, bpm });
+      const start = web.context.currentTime + 0.25;
+      const beat = 60 / bpm;
+      web.run(60);
+      let sum = 0;
+      const due = new Map();
+      for (const { beats, entries } of song.bars) {
+        for (const entry of entries) due.set(entry.line, start + (sum + entry.beat - 0.5) * beat);
+        sum += beats;
+      }
+      assert.deepEqual(heard.lines.map(([line]) => line), heard.lines.map((_, i) => i));
+      assert.ok(heard.lines.length > 4);
+      for (const [line, time] of heard.lines.slice(1)) {
+        assert.ok(time - due.get(line) >= -0.001 && time - due.get(line) < 0.06, `${line}: ${time - due.get(line)}`);
+      }
+    });
+  }
+});
+
+test('se programa un compás por vez', async (t) => {
+  const { band, web } = setup(t);
+  await band.play(song, null, STATE);
+  web.run(3);
+  assert.ok(web.context.sources.every(({ started }) => started < 14.24));
+  web.run(1);
+  assert.ok(web.context.sources.some(({ started }) => started >= 14.24));
+});
+
+test('cambiar el tono y el tempo vale desde el compás siguiente', async (t) => {
+  const { band, web } = setup(t);
+  await band.play(song, null, STATE);
+  web.run(1);
+  const before = web.context.sources.length;
+  band.update({ key: 'E', bpm: 120 });
+  assert.equal(web.context.sources.length, before);
+  web.run(5);
+  assert.deepEqual(pianoAt(web.context, 10.25).map((midi) => midi % 12).sort((a, b) => a - b).filter((x, i, all) => x !== all[i - 1]), [2, 6, 9]);
+  assert.deepEqual(pianoAt(web.context, 14.25).map((midi) => midi % 12).sort((a, b) => a - b).filter((x, i, all) => x !== all[i - 1]), [4, 8, 11]);
+  assert.deepEqual(rounded(clicks(web.context).slice(0, 7).map(({ started }) => started)), [10.25, 11.25, 12.25, 13.25, 14.25, 14.75, 15.25]);
+  // El fondo de tónica y quinta también cambia: el anterior se corta y entra otro.
+  const drones = web.context.sources.filter((source) => source.frequency.value === 0.07);
+  assert.deepEqual(rounded(drones.map(({ started }) => started)), [10.25, 14.25]);
+  assert.ok(drones[0].stopped <= 18.3 && drones[1].stopped === null);
+});
+
+test('las notas del adorno son del acorde aunque tenga otro bajo', async (t) => {
+  const { band, web } = setup(t);
+  const slash = { root: 0, steps: [0, 4, 7], bass: 4 };
+  const odd = { ...song, bars: song.bars.map((bar) => ({ ...bar, chord: slash })) };
+  await band.play(odd, null, STATE);
+  web.run(3);
+  for (const source of web.context.sources.filter(isPiano)) assert.ok([2, 6, 9].includes(midiOf(source) % 12), String(midiOf(source)));
+});
+
+test('tres toques seguidos mientras carga dejan uno solo, el último', async (t) => {
+  const { band, web, heard } = setup(t);
+  await Promise.all([band.play(song, 1, STATE), band.play(song, 2, STATE), band.play(song, 3, STATE)]);
+  web.run(1);
+  assert.equal(web.contexts.length, 1);
+  assert.equal(web.asked.length, 10, 'cada nota se baja una sola vez');
+  assert.deepEqual(heard.lines.map(([line]) => line), [3]);
+  assert.deepEqual(rounded(clicks(web.context).map(({ started }) => started)).slice(0, 2), [10.25, 11.25]);
+  assert.equal(heard.ends, 0);
+});
+
+test('tocar otra línea mientras suena corta lo anterior y espera un momento', async (t) => {
+  const { band, web, heard } = setup(t);
+  await band.play(song, null, STATE);
+  web.run(3);
+  const old = [...web.context.sources];
+  const now = web.context.currentTime;
+  await band.play(song, 3, STATE);
+  assert.ok(old.filter(({ outputs }) => outputs[0]?.gain?.value !== 0.004).every(({ stopped }) => stopped !== null && stopped <= now + 0.6));
+  web.run(3);
+  assert.equal(web.contexts.length, 1, 'sigue con el mismo contexto');
+  const fresh = web.context.sources.slice(old.length);
+  assert.ok(fresh.every(({ started }) => started >= now + 0.84));
+  assert.equal(fresh.filter(({ frequency }) => frequency.value === 0.07).length, 1, 'el fondo vuelve a entrar');
+  assert.deepEqual(heard.lines.map(([line]) => line), [0, 3]);
+  assert.equal(heard.ends, 0);
+});
+
+for (const how of ['stop', 'close']) {
+  test(`«${how}» baja el volumen en una décima y no deja nada sonando`, async (t) => {
+    const { band, web, heard } = setup(t);
+    await band.play(song, null, STATE);
+    web.run(5);
+    const context = web.context;
+    const now = context.currentTime;
+    const count = context.sources.length;
+    band[how]();
+    assert.ok(!context.sources.some(audible));
+    web.run(0.1);
+    assert.notEqual(context.state, 'closed', 'sin corte seco');
+    assert.ok(context.sources.filter(({ started }) => started > 0).every(({ stopped }) => stopped <= now + 0.3));
+    web.run(1);
+    assert.equal(context.state, 'closed');
+    assert.equal(context.sources.length, count);
+    assert.equal(web.session.type, 'auto');
+    assert.equal(heard.ends, 0);
+
+    await band.play(song, null, STATE);
+    assert.equal(web.contexts.length, how === 'stop' ? 2 : 1);
+  });
+
+  test(`«${how}» mientras carga: no llega a sonar`, async (t) => {
+    const { band, web, heard } = setup(t);
+    const playing = band.play(song, null, STATE);
+    band[how]();
+    await playing;
+    web.run(1);
+    assert.ok(web.contexts.every(({ state, sources }) => state === 'closed' && !sources.length));
+    assert.deepEqual(heard, { lines: [], counts: [], ends: 0, problems: [] });
+  });
+}
+
+test('parar mientras carga y volver a empezar suena', async (t) => {
+  const { band, web, heard } = setup(t);
+  const first = band.play(song, null, STATE);
+  band.stop();
+  await Promise.all([first, band.play(song, 2, STATE)]);
+  web.run(1);
+  assert.deepEqual(heard.lines.map(([line]) => line), [2]);
+  assert.deepEqual(heard.problems, []);
+  assert.equal(web.context.state, 'running');
+});
+
+test('esconder la página, o una llamada, corta todo y avisa una sola vez', async (t) => {
+  for (const cut of [(web) => web.hide(), (web) => web.context.change('interrupted'), (web) => web.context.change('suspended')]) {
+    await t.test(String(cut), async (t) => {
+      const { band, web, heard } = setup(t);
+      await band.play(song, null, STATE);
+      web.run(1);
+      cut(web);
+      web.run(1);
+      assert.equal(heard.ends, 1);
+      assert.equal(web.context.state, 'closed');
+      web.page.hidden = false;
+      await band.play(song, null, STATE);
+      web.run(1);
+      assert.equal(web.context.state, 'running');
+      assert.equal(web.asked.length, 10, 'no baja las notas de nuevo');
+    });
+  }
+});
+
+test('al terminar la canción avisa, después de que se apagó el último acorde', async (t) => {
+  const { band, web, heard } = setup(t);
+  const beats = song.bars.reduce((sum, bar) => sum + bar.beats, 0);
+  await band.play(song, null, STATE);
+  web.run(0.25 + beats + 2);
+  assert.equal(heard.ends, 0);
+  web.run(1);
+  assert.equal(heard.ends, 1);
+  assert.equal(web.context.state, 'closed');
+  assert.equal(heard.lines.length, song.lines.length);
+});
+
+test('una línea que entra en el último acorde también tiene su cuenta, y se esconde al entrar', async (t) => {
+  const { band, web, heard } = setup(t);
+  const chord = song.bars[0].chord;
+  const short = {
+    signature: '',
+    lines: [{ text: 'uno', part: null }, { text: 'dos', part: null }],
+    bars: [...Array.from({ length: 5 }, () => ({ chord, beats: 4, entries: [] })), { chord, beats: 8, entries: [{ line: 1, beat: 4 }] }],
+  };
+  short.bars[2].entries.push({ line: 0, beat: 0 });
+  await band.play(short, 1, STATE);
+  web.run(5);
+  assert.deepEqual(heard.counts.map(([n]) => n), [3, 2, 1, null]);
+  assert.equal(clicks(web.context).filter(audible).length, 3);
+});
+
+test('si una nota no se puede bajar, avisa y se puede reintentar', async (t) => {
+  let ok = false;
+  const { band, web, heard } = setup(t, { files: async (url) => ({ ok: ok || !url.includes('Fs3') }) });
+  await band.play(song, null, STATE);
+  assert.deepEqual(heard.problems, ['load']);
+  assert.equal(heard.ends, 0);
+  web.run(1);
+  assert.equal(web.context.state, 'closed');
+  ok = true;
+  await band.play(song, null, STATE);
+  web.run(1);
+  assert.deepEqual(heard.problems, ['load']);
+  assert.equal(web.context.state, 'running');
+});
+
+test('si el navegador no deja sonar, avisa: también si nunca contesta', async (t) => {
+  for (const resume of [async () => {}, async () => { throw new Error('no'); }, () => new Promise(() => {})]) {
+    await t.test(String(resume), async (t) => {
+      const { band, web, heard } = setup(t, { resume });
+      const playing = band.play(song, null, STATE);
+      for (let i = 0; i < 20; i++) { web.run(0.5); await Promise.resolve(); }
+      await playing;
+      assert.deepEqual(heard.problems, ['blocked']);
+      web.run(1);
+      assert.equal(web.context.state, 'closed');
+    });
+  }
+});
+
+test('si al navegador le falta algo, avisa en vez de quedarse esperando', async (t) => {
+  const { band, web, heard } = setup(t);
+  globalThis.AudioContext.prototype.createStereoPanner = undefined;
+  await band.play(song, null, STATE);
+  globalThis.AudioContext = class { constructor() { throw new Error('no hay más'); } };
+  await band.play(song, null, STATE);
+  assert.deepEqual(heard.problems, ['blocked', 'blocked']);
+  assert.equal(web.session.type, 'auto');
+});
+
+test('en iPhone pide el parlante antes de abrir el sonido', async (t) => {
+  const { band, web } = setup(t);
+  await band.play(song, null, STATE);
+  assert.equal(web.context.session, 'playback');
+});
+
+test('el piano está en la app con su licencia', () => {
+  for (const note of Object.keys(FILES)) assert.ok(existsSync(`public/piano/${note}.mp3`), note);
+  assert.match(readFileSync('public/piano/LICENCIA.md', 'utf8'), /Alexander Holm/);
+  assert.equal(existsSync('docs/duet/maquetas/piano'), false);
+});

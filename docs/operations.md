@@ -22,6 +22,8 @@ Para una base nueva, ejecutar `supabase/schema.sql` una vez. Después, aplicar l
 
 La migración `20260717000000_song_delete_cascade.sql` alinea las claves foráneas de canciones con `ON DELETE CASCADE`. Verificar primero en un entorno no productivo. Antes de aplicarla en producción, obtener autorización explícita y confirmar que existe un respaldo recuperable.
 
+La migración `20261224000000_song_tempo.sql` solo agrega la tabla `song_tempo`. Va antes de desplegar `/cantar`: sin ella la pantalla anda con el tempo estimado, pero no deja corregir los tiempos.
+
 ## Carga de acordes desde La Cuerda
 
 `scripts/importar-lacuerda.mjs` busca en La Cuerda las canciones que todavía no tienen acordes. Usa `NEXT_PUBLIC_SUPABASE_URL` y `NEXT_PUBLIC_SUPABASE_ANON_KEY`. El informe va fuera del repo y no lleva letra.

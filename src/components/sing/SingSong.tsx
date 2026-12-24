@@ -1,0 +1,150 @@
+'use client';
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { RotateCw } from 'lucide-react';
+import Button from '@/components/ui/Button';
+import EmptyState from '@/components/ui/EmptyState';
+import { parseChart, type Chart } from '@/lib/chart';
+import { editHref } from '@/lib/chartLinks';
+import { loadChart } from '@/lib/chartStore';
+import { resolveRoute } from '@/lib/route';
+import { arrange } from '@/lib/sing/arrange';
+import { openingKey } from '@/lib/sing/choose';
+import { loadMyKey, loadMySongs } from '@/lib/singStore';
+import { supabase } from '@/lib/supabase';
+import { loadTempo } from '@/lib/tempoStore';
+import { toLocalDateKey } from '@/lib/utils';
+import type { MusicalKey } from '@/types';
+import SingFrame, { SingLoading } from './SingFrame';
+import SingScreen, { type SavedTempo } from './SingScreen';
+
+type SingSongProps = {
+  songId: string;
+  /** El tono que viene en la dirección. */
+  asked: string | null;
+  profileId: string;
+};
+
+type Loaded =
+  | { status: 'ready'; title: string; chart: Chart; original: MusicalKey; opening: MusicalKey; keyFailed: boolean; tempo: SavedTempo }
+  | { status: 'no-chart' | 'short-chart'; title: string }
+  | { status: 'no-song' }
+  | { status: 'error' };
+
+/** `null` si no se pudo leer. */
+const orNull = <T,>(promise: Promise<T>) => promise.then((value) => ({ value }), () => null);
+
+async function load({ songId, asked, profileId }: SingSongProps): Promise<Loaded> {
+  const [song, row, tempo, mine, last] = await Promise.all([
+    supabase.from('songs').select('title').eq('id', songId).maybeSingle(),
+    loadChart(songId),
+    // Sin los tiempos guardados la canción se canta igual.
+    loadTempo(songId).catch((): SavedTempo => 'failed'),
+    orNull(loadMySongs(profileId, toLocalDateKey(new Date()))),
+    orNull(loadMyKey(profileId, songId)),
+  ]);
+  if (song.error) return { status: 'error' };
+  if (!song.data) return { status: 'no-song' };
+  const { title } = song.data;
+  if (!row) return { status: 'no-chart', title };
+
+  const { chart } = parseChart(row.body);
+  const original = row.original_key;
+  if (!arrange(chart, original, resolveRoute(chart, null), null)) return { status: 'short-chart', title };
+
+  const next = mine?.value.find((item) => item.song.id === songId)?.key ?? null;
+  const opening = openingKey({ asked, next, last: last?.value ?? null, original });
+  const chosen = openingKey({ asked, next: null, last: null, original }) === asked;
+  return { status: 'ready', title, chart, original, opening, keyFailed: !chosen && (!mine || !last), tempo };
+}
+
+export default function SingSong(props: SingSongProps) {
+  const { songId, asked, profileId } = props;
+  const [loaded, setLoaded] = useState<Loaded | null>(null);
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    load({ songId, asked, profileId })
+      .catch((): Loaded => ({ status: 'error' }))
+      .then((result) => {
+        if (!cancelled) setLoaded(result);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [songId, asked, profileId, attempt]);
+
+  if (loaded?.status === 'ready') {
+    const { title, chart, original, opening, keyFailed, tempo } = loaded;
+    return (
+      <SingScreen
+        song={{ id: songId, title }}
+        chart={chart}
+        original={original}
+        opening={opening}
+        keyFailed={keyFailed}
+        tempo={tempo}
+        profileId={profileId}
+      />
+    );
+  }
+
+  return (
+    <SingFrame>
+      {!loaded ? (
+        <SingLoading />
+      ) : loaded.status === 'error' ? (
+        <EmptyState
+          title='No se pudo abrir la canción'
+          description='Revisá la conexión e intentá de nuevo.'
+          action={
+            <Button
+              variant='primary'
+              icon={RotateCw}
+              onClick={() => {
+                setLoaded(null);
+                setAttempt((n) => n + 1);
+              }}>
+              Reintentar
+            </Button>
+          }
+        />
+      ) : loaded.status === 'no-song' ? (
+        <EmptyState title='No encontramos esa canción' description='Puede que la hayan borrado.' action={<Another />} />
+      ) : (
+        <>
+          <h1 className='font-display text-2xl font-bold text-text'>{loaded.title}</h1>
+          <EmptyState
+            title={loaded.status === 'no-chart' ? 'Esta canción todavía no tiene acordes' : 'A esta canción le faltan acordes o letra'}
+            description={
+              loaded.status === 'no-chart'
+                ? 'El piano toca los acordes de la canción. Cargalos y vas a poder cantarla.'
+                : 'Para cantar con el piano hacen falta la letra y al menos cuatro acordes.'
+            }
+            action={
+              <div className='flex flex-wrap justify-center gap-3'>
+                <Link
+                  href={editHref({ songId })}
+                  className='inline-flex h-11 items-center justify-center rounded-xl bg-button px-4 text-[15px] font-semibold text-white hover:brightness-110'>
+                  {loaded.status === 'no-chart' ? 'Cargar los acordes' : 'Completar los acordes'}
+                </Link>
+                <Another />
+              </div>
+            }
+          />
+        </>
+      )}
+    </SingFrame>
+  );
+}
+
+function Another() {
+  return (
+    <Link
+      href='/cantar'
+      className='inline-flex h-11 items-center justify-center rounded-xl border border-border-strong px-4 text-[15px] font-semibold text-text hover:bg-surface-2'>
+      Elegir otra canción
+    </Link>
+  );
+}

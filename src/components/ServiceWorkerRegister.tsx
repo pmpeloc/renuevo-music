@@ -5,8 +5,9 @@ import { usePathname } from 'next/navigation';
 export default function ServiceWorkerRegister() {
   const [updating, setUpdating] = useState(false);
   const pendingReload = useRef(false);
-  // En plena reunión no se recarga nada: la versión nueva espera a que se salga de «Tocar».
-  const playing = usePathname() === '/tocar';
+  // En plena reunión no se recarga nada: la versión nueva espera a que se salga de «Tocar». Tampoco mientras cantan.
+  const singing = usePathname() === '/cantar';
+  const playing = usePathname() === '/tocar' || singing;
   const playingRef = useRef(playing);
 
   function reloadWhenPossible() {
