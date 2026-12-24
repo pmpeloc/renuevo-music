@@ -7,7 +7,7 @@ import type { Chart } from '@/lib/chart';
 import { shiftKey } from '@/lib/chords';
 import { keyName } from '@/lib/playView';
 import { resolveRoute } from '@/lib/route';
-import { arrange, signatureOf, type Timing } from '@/lib/sing/arrange';
+import { arrange, firstSung, signatureOf, type Timing } from '@/lib/sing/arrange';
 import { createBand, type Band, type BandState, type Count, type Mix } from '@/lib/sing/band';
 import { BPM_STEP, USUAL_BPM, nextBpm, tempoText } from '@/lib/sing/choose';
 import { loadMix, saveMix } from '@/lib/sing/mix';
@@ -92,7 +92,7 @@ export default function SingScreen({ song, chart, original, opening, keyFailed, 
     setStarted(true);
     setCount(null);
     setProblem(null);
-    setLine(from ?? 0);
+    setLine(from ?? firstSung(what.lines));
     void bandRef.current?.play(what, from, { key, bpm: tempo, mix });
   }
 

@@ -52,7 +52,7 @@ function browser(t, { files = async () => ({ ok: true }), resume = async (contex
     currentTime = 10;
     sources = [];
     destination = new Node();
-    constructor() { this.session = session.type; contexts.push(this); }
+    constructor(options) { this.options = options; this.session = session.type; contexts.push(this); }
     async resume() { await resume(this); }
     async close() { this.change('closed'); }
     change(state) { this.state = state; this.onstatechange?.(); }
@@ -308,6 +308,26 @@ test('el pad sale de muestras que dan vueltas, y casi no usa osciladores', async
   const oscillators = web.context.sources.filter((source) => !source.buffer && !clicks(web.context).includes(source));
   assert.ok(oscillators.every(({ frequency }) => frequency.value === 0.07 || frequency.value > 2000), 'el vaivén del fondo y el brillo del clic');
   assert.equal(web.context.convolvers, 1, 'queda un solo eco en vivo, el del piano');
+});
+
+test('la línea se marca cuando se escucha, no cuando se prepara', async (t) => {
+  const { band, web, heard } = setup(t);
+  await band.play(song, null, STATE);
+  const start = web.context.currentTime + 0.25;
+  web.context.outputLatency = 0.2;
+  web.run(9);
+  const [, time] = heard.counts.find(([n]) => n === null);
+  assert.ok(time - (start + 8.2) >= -0.001 && time - (start + 8.2) < 0.05, String(time - start));
+});
+
+test('pide un cuarto de segundo de reserva, y al salir suelta el sonido', async (t) => {
+  const { band, web } = setup(t);
+  await band.play(song, null, STATE);
+  assert.equal(web.context.options.latencyHint, 0.25);
+  web.run(1);
+  band.close();
+  t.mock.timers.tick(1000);
+  assert.equal(web.context.state, 'closed');
 });
 
 test('se programa un compás por vez', async (t) => {

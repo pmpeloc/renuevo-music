@@ -176,11 +176,11 @@ test('corregir tiempos: un renglón por línea, con sus acordes y la línea desd
   assert.deepEqual(
     rows.map(({ part, text, line, chords }) => [part, text, line, chords.map(({ chord, index }) => `${index}:${chord}`)]),
     [
-      ['Intro', '', null, ['0:C', '1:G']],
-      ['Verso', 'Una sola línea', 0, ['2:Am', '3:F']],
-      [null, 'sin acordes', 1, []],
-      ['Verso', 'Una sola línea', 2, ['2:Am', '3:F']],
-      [null, 'sin acordes', 3, []],
+      ['Intro', '', 0, ['0:C', '1:G']],
+      ['Verso', 'Una sola línea', 1, ['2:Am', '3:F']],
+      [null, 'sin acordes', 2, []],
+      ['Verso', 'Una sola línea', 3, ['2:Am', '3:F']],
+      [null, 'sin acordes', 4, []],
     ],
   );
 });

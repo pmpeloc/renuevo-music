@@ -1,7 +1,7 @@
 import type { MusicalKey } from '../../types/index.ts';
 import { interval } from '../chords.ts';
 import { audioSession } from '../voice/player.ts';
-import { opening, startAt, type Arrangement, type Bar } from './arrange.ts';
+import { firstSung, opening, startAt, type Arrangement, type Bar } from './arrange.ts';
 import { createSound, loadSamples, type Mix, type Samples, type Sound } from './sound.ts';
 import { voicing } from './voicing.ts';
 
@@ -32,7 +32,12 @@ export type Band = {
 
 /** Cada cuánto se fija qué sigue, y con cuánta anticipación se programa cada compás. */
 const TICK = 30;
-const AHEAD = 0.35;
+const AHEAD = 0.6;
+/**
+ * El sonido ya hecho que se guarda por delante, en segundos: si el celular se distrae menos que eso, no se corta. Chrome da hasta
+ * 0,17. Con 'playback' daba 0,02 y al empezar se cortaba.
+ */
+const RESERVE = 0.25;
 /** Lo que se espera a que el navegador conteste si deja sonar. */
 const PATIENCE = 3000;
 /** Lo que tarda en apagarse cuando paran, y cuando termina o se pasa a otra línea. */
@@ -83,8 +88,7 @@ export function createBand(o: BandOptions): Band {
 
   function open(): Stage {
     audioSession('playback');
-    // Más margen contra los cortes, a cambio de unas centésimas de demora que al cantar no se notan.
-    const context = new AudioContext({ latencyHint: 'playback' });
+    const context = new AudioContext({ latencyHint: RESERVE });
     // Una llamada o el bloqueo del celular lo cortan sin avisar.
     context.onstatechange = () => {
       if (song && context.state !== 'running') finish();
@@ -111,7 +115,7 @@ export function createBand(o: BandOptions): Band {
     context.onstatechange = null;
     document.removeEventListener('visibilitychange', onHide);
     audioSession('auto');
-    setTimeout(() => void context.close().catch(() => {}), faded ? seconds * 1500 : 0);
+    setTimeout(() => void context.close().catch(() => {}), faded ? (seconds * 1.5 + (context.outputLatency || 0)) * 1000 : 0);
   }
 
   function finish() {
@@ -138,9 +142,11 @@ export function createBand(o: BandOptions): Band {
     const { context, sound } = stage;
     const { bars } = song.arrangement;
     while (song.bar < bars.length && song.time < context.currentTime + AHEAD) playBar(song, sound);
+    // Lo que se está escuchando ahora: la reserva todavía no salió.
+    const heard = context.currentTime - (context.outputLatency || 0);
     song.cues.sort((a, b) => a.time - b.time);
-    while (song?.cues.length && song.cues[0].time <= context.currentTime) song.cues.shift()!.run();
-    if (song && song.bar >= bars.length && context.currentTime > song.time + RING) finish();
+    while (song?.cues.length && song.cues[0].time <= heard) song.cues.shift()!.run();
+    if (song && song.bar >= bars.length && heard > song.time + RING) finish();
   }
 
   /** Programa el compás que sigue. */
@@ -251,11 +257,11 @@ export function createBand(o: BandOptions): Band {
         beat: top.beat + bars.slice(0, bar).reduce((sum, { beats }) => sum + beats, 0) + skip,
         played: 0,
         lead,
-        line: line ?? 0,
+        line: line ?? firstSung(arrangement.lines),
         voices: null,
         cues: [],
       };
-      o.onLine(line ?? 0);
+      o.onLine(line ?? firstSung(arrangement.lines));
       timer = setInterval(tick, TICK);
       tick();
     },
@@ -267,6 +273,7 @@ export function createBand(o: BandOptions): Band {
     close() {
       closed = true;
       shut(QUICK);
+      samples = null; // son unos 80 MB
     },
   };
 }

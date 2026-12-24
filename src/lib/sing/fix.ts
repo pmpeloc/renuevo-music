@@ -12,23 +12,19 @@ export type TempoDraft = { bpm: number | null; beats: Beats };
 export type FixRow = {
   part: string | null;
   text: string;
-  /** Qué línea es al cantar; `null` si no tiene letra. */
+  /** Qué línea es al cantar; `null` si no se muestra ahí. */
   line: number | null;
   chords: { chord: string; index: number }[];
 };
 
 /** Los renglones del recorrido, también los que no tienen letra: una introducción se corrige igual. */
 export function fixRows(chart: Chart, route: string[]): FixRow[] {
-  let line = 0;
-  return routeLines(chart, route).map(({ part, first, segments }) => {
-    const words = hasWords(segments);
-    return {
-      part: first ? part : null,
-      text: words ? lineText(segments) : '',
-      line: words ? line++ : null,
-      chords: segments.flatMap(({ chord, index }) => (chord === null ? [] : [{ chord, index }])),
-    };
-  });
+  return routeLines(chart, route).map(({ part, first, segments, line }) => ({
+    part: first ? part : null,
+    text: hasWords(segments) ? lineText(segments) : '',
+    line,
+    chords: segments.flatMap(({ chord, index }) => (chord === null ? [] : [{ chord, index }])),
+  }));
 }
 
 /** Lo corregido, si es de estos acordes. */

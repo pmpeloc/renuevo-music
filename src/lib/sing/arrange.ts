@@ -10,8 +10,8 @@ export type Entry = { line: number; beat: number };
 /** Lo que dura un acorde, sea o no un compás de los de la partitura. */
 /** `held`: el piano sostiene el acorde, sin ritmo. */
 export type Bar = { chord: SingChord; beats: number; entries: Entry[]; held?: true };
-/** `part`: el nombre de la sección, solo en su primera línea. */
-export type SingLine = { text: string; part: string | null };
+/** `part`: el nombre de la sección, solo en su primera línea. `music`: suena y no se canta; ahí `part` dice qué es. */
+export type SingLine = { text: string; part: string | null; music?: true };
 export type Arrangement = { bars: Bar[]; lines: SingLine[]; signature: string };
 /** Cuántos pulsos dura cada acorde, de 1 a 32. La clave es su lugar entre los acordes del texto guardado. */
 export type Timing = { signature: string; beats: Record<string, number> };
@@ -30,7 +30,15 @@ const LATE = 0.3;
 const HAIR = 0.001;
 
 /** Un renglón del recorrido. `index` es el lugar de cada acorde en el texto guardado. */
-export type RouteLine = { part: string; first: boolean; segments: (Segment & { index: number })[] };
+export type RouteLine = {
+  part: string;
+  first: boolean;
+  segments: (Segment & { index: number })[];
+  /** Qué línea es al cantar; `null` si no se muestra. */
+  line: number | null;
+  /** Si es la primera de una parte sin letra, cómo se llama. */
+  music: string | null;
+};
 
 /** Los acordes del texto guardado, en orden: si cambian, los tiempos corregidos ya no sirven. */
 export function signatureOf(chart: Chart): string {
@@ -53,8 +61,31 @@ export function routeLines(chart: Chart, route: string[]): RouteLine[] {
       })),
     ]),
   );
-  return route.flatMap((id) => sections.get(id) ?? []);
+  let line = 0;
+  return route.flatMap((id) => {
+    const rows = sections.get(id) ?? [];
+    const sung = rows.some(({ segments }) => hasWords(segments));
+    let running = false;
+    return rows.map((row, i): RouteLine => {
+      if (hasWords(row.segments)) {
+        running = false;
+        return { ...row, line: line++, music: null };
+      }
+      if (running || !chordsIn(row.segments)) return { ...row, line: null, music: null };
+      running = true;
+      const end = rows.findIndex(({ segments }, j) => j > i && hasWords(segments));
+      const chords = rows.slice(i, end < 0 ? undefined : end).reduce((sum, { segments }) => sum + chordsIn(segments), 0);
+      // Entre lo cantado, un acorde suelto es el final de la frase y no una parte.
+      if (sung && chords < 2) return { ...row, line: null, music: null };
+      return { ...row, line: line++, music: sung ? 'Instrumental' : row.part };
+    });
+  });
 }
+
+const chordsIn = (segments: Segment[]) => segments.filter(({ chord }) => chord !== null).length;
+
+/** La primera línea que se canta. */
+export const firstSung = (lines: SingLine[]) => Math.max(0, lines.findIndex(({ music }) => !music));
 
 /** Lo corregido, si es de estos acordes. Lo que no se entiende vale 4 pulsos. */
 export function beatsOf(timing: Timing | null, signature: string, index: number): number {
@@ -87,9 +118,11 @@ export function arrange(chart: Chart, original: MusicalKey, route: string[], tim
   const slots = [intro];
   let named = false;
 
-  for (const { part, first, segments } of routeLines(chart, route)) {
+  for (const { part, first, segments, music } of routeLines(chart, route)) {
     if (first) named = false;
     const shown = hasWords(segments);
+    let opens = music !== null;
+    if (music !== null) lines.push({ text: '', part: music, music: true });
     let started = !shown;
     if (shown) {
       lines.push({ text: lineText(segments), part: named ? null : part });
@@ -99,7 +132,8 @@ export function arrange(chart: Chart, original: MusicalKey, route: string[], tim
     for (const { chord, text, index } of segments) {
       if (chord !== null) {
         own = true;
-        slots.push({ chord: readChord(chord, original), beats: beatsOf(timing, signature, index), own: 0, early: [], starts: null });
+        slots.push({ chord: readChord(chord, original), beats: beatsOf(timing, signature, index), own: 0, early: [], starts: opens ? lines.length - 1 : null });
+        opens = false;
       }
       const count = syllables(text);
       if (!count) continue;
@@ -115,7 +149,7 @@ export function arrange(chart: Chart, original: MusicalKey, route: string[], tim
   }
 
   const chords = slots.filter(({ chord }) => chord);
-  if (chords.length < FEWEST_CHORDS || !lines.length) return null;
+  if (chords.length < FEWEST_CHORDS || lines.every(({ music }) => music)) return null;
 
   const opening = chords[0].chord!;
   const bars: Bar[] = [{ chord: opening, beats: USUAL_BEATS, entries: [] }];
@@ -158,10 +192,11 @@ function slotEntries({ beats, own, early, starts }: Slot): Entry[] {
  * introducción y el ritmo del verso no se entendía cuándo empezar. `beat`: el pulso de la canción en que arranca, para el acento.
  */
 export function opening(arrangement: Arrangement): { arrangement: Arrangement; beat: number } {
-  const { bars } = arrangement;
-  const first = bars.findIndex(({ entries }) => entries.some(({ line }) => line === 0));
+  const { bars, lines } = arrangement;
+  const voice = firstSung(lines);
+  const first = bars.findIndex(({ entries }) => entries.some(({ line }) => line === voice));
   if (first < 0) return { arrangement, beat: 0 };
-  const entry = Math.ceil(bars[first].entries.find(({ line }) => line === 0)!.beat - HAIR);
+  const entry = Math.ceil(bars[first].entries.find(({ line }) => line === voice)!.beat - HAIR);
   const held: Bar[] = [];
   // De a un compás, para que un cambio de tono no espere a que terminen los dos. Menos de dos van juntos: no queda un pulso suelto.
   for (let left = ENTRY - entry; left > 0; left -= held[0].beats) {
@@ -175,8 +210,8 @@ export function opening(arrangement: Arrangement): { arrangement: Arrangement; b
  * Desde dónde suena. `null`: dos compases antes de la primera línea, para escuchar el tono. Una línea: 3 pulsos enteros antes.
  * `skip`: pulsos que se saltean de ese compás. `lead`: pulsos de cuenta.
  */
-export function startAt({ bars }: Arrangement, line: number | null): { bar: number; skip: number; lead: number } {
-  const target = line ?? 0;
+export function startAt({ bars, lines }: Arrangement, line: number | null): { bar: number; skip: number; lead: number } {
+  const target = line ?? firstSung(lines);
   let bar = bars.findIndex(({ entries }) => entries.some((entry) => entry.line === target));
   if (bar < 0) return { bar: 0, skip: 0, lead: 0 };
   const beat = Math.ceil(bars[bar].entries.find((entry) => entry.line === target)!.beat - HAIR);

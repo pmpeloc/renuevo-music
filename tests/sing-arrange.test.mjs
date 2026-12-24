@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { parseChart } from '../src/lib/chart.ts';
-import { arrange, opening, startAt } from '../src/lib/sing/arrange.ts';
+import { arrange, firstSung, opening, startAt } from '../src/lib/sing/arrange.ts';
 import { SONG } from './helpers/song.mjs';
 
 /** El arreglo de un texto. `beats` lleva la firma que le corresponde. */
@@ -135,12 +135,32 @@ test('si el primero es raro, se alarga la entrada', () => {
   assert.deepEqual(bars[1].entries, [{ line: 0, beat: 4 }]);
 });
 
-test('las líneas sin letra suenan y no se muestran', () => {
+test('las partes sin letra tienen su propia línea, con su nombre', () => {
   const { bars, lines } = play('{Intro}\n[C] [G]\n{Coro}\n( [Am] - [F] )\n[C]Luz [G]mía');
   assert.equal(bars.length, 2 + 6);
   // El nombre de la parte va en su primera línea que se muestra.
-  assert.deepEqual(lines, [{ text: 'Luz mía', part: 'Coro' }]);
-  assert.deepEqual(bars[6].entries, [{ line: 0, beat: 0 }]);
+  assert.deepEqual(lines, [
+    { text: '', part: 'Intro', music: true },
+    { text: '', part: 'Instrumental', music: true },
+    { text: 'Luz mía', part: 'Coro' },
+  ]);
+  assert.deepEqual(bars.map(({ entries }) => entries), [[], [], [{ line: 0, beat: 0 }], [], [{ line: 1, beat: 0 }], [], [{ line: 2, beat: 0 }], []]);
+});
+
+test('el interludio no queda marcado como el coro que lo rodea', () => {
+  const { bars, lines } = play('{orden: C It C}\n{Coro}\n[C]Luz [G]mía\n[Am]\n{Interludio}\n[F] [G]\n\n[Am] [G]');
+  assert.deepEqual(lines.map(({ part, music }) => [part, Boolean(music)]), [['Coro', false], ['Interludio', true], ['Coro', false]]);
+  // Un acorde suelto al final del coro sigue siendo del coro.
+  assert.deepEqual(bars.flatMap(({ entries }, i) => entries.map(({ line }) => [i, line])), [[2, 0], [5, 1], [9, 2]]);
+  assert.equal(firstSung(lines), 0);
+});
+
+test('se empieza donde entra la voz, aunque antes haya una introducción', () => {
+  const song = play('{Intro}\n[C] [G]\n{Coro}\n[Am]Luz [F]mía');
+  assert.equal(firstSung(song.lines), 1);
+  assert.equal(opening(song).arrangement.bars[0].chord.root, 9);
+  // Tocar la introducción la toca desde ahí.
+  assert.equal(startAt(song, 0).lead, 3);
 });
 
 test('una línea que arranca con dos acordes se empieza a cantar en el segundo', () => {

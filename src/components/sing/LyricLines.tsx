@@ -33,7 +33,7 @@ export default function LyricLines({ lines, current, onSing }: LyricLinesProps) 
 
   return (
     <div ref={box} role='group' aria-label='Letra: tocá una línea para cantar desde ahí' className='no-scrollbar relative min-h-[140px] flex-1 overflow-y-auto'>
-      {lines.map(({ text, part }, i) => (
+      {lines.map(({ text, part, music }, i) => (
         <button
           key={i}
           type='button'
@@ -44,7 +44,11 @@ export default function LyricLines({ lines, current, onSing }: LyricLinesProps) 
           }`}>
           {part && <span className='block text-sm leading-[1.3] font-semibold text-accent-text'>{part}</span>}
           {/* El tamaño va acá: `globals.css` hace que los botones hereden la letra, y en el botón no se aplica. */}
-          <span className='block text-[26px] leading-[1.45]'>{text}</span>
+          {music ? (
+            <span className='block text-lg leading-[1.45] italic'>Solo música, no se canta</span>
+          ) : (
+            <span className='block text-[26px] leading-[1.45]'>{text}</span>
+          )}
         </button>
       ))}
     </div>
