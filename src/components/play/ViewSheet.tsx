@@ -9,7 +9,7 @@ import IconButton from '@/components/ui/IconButton';
 import Sheet from '@/components/ui/Sheet';
 import { MAX_CAPO } from '@/lib/capo';
 import { capoText } from '@/lib/playView';
-import { SIZE_RANGE, SPEED_RANGE, type ViewPrefs } from '@/lib/viewPrefs';
+import { NOTATIONS, SIZE_RANGE, SPEED_RANGE, type ViewPrefs } from '@/lib/viewPrefs';
 import type { MusicalKey } from '@/types';
 import type { FullFit } from './FullView';
 
@@ -30,11 +30,6 @@ const CONTENT = [
   ['both', 'Letra y acordes'],
   ['chords', 'Solo acordes'],
   ['lyrics', 'Solo letra'],
-] as const;
-const NOTATION = [
-  ['american', 'Americano (C D E)'],
-  ['latin', 'Latino (Do Re Mi)'],
-  ['degrees', 'Grados (I II III)'],
 ] as const;
 const SECTIONS = [
   ['full', 'Nombre completo'],
@@ -164,7 +159,7 @@ export default function ViewSheet({
           <Choice options={CONTENT} value={prefs.content} onPick={(content) => onChange({ content })} />
         </Group>
         <Group title='Acordes'>
-          <Choice options={NOTATION} value={prefs.notation} onPick={(notation) => onChange({ notation })} />
+          <Choice options={NOTATIONS} value={prefs.notation} onPick={(notation) => onChange({ notation })} />
         </Group>
         <Group title='Partes de la canción'>
           <Choice options={SECTIONS} value={prefs.sections} onPick={(sections) => onChange({ sections })} />

@@ -1,5 +1,7 @@
 'use client';
 import { useEffect, useRef } from 'react';
+import ChartLine, { type ChartView } from '@/components/chart/ChartLine';
+import type { Segment } from '@/lib/chart';
 import { scrollBehavior } from '@/lib/scroll';
 import type { SingLine } from '@/lib/sing/arrange';
 
@@ -7,12 +9,14 @@ type LyricLinesProps = {
   lines: SingLine[];
   /** La que hay que cantar. */
   current: number | null;
+  /** Los acordes de cada línea y cómo se escriben; `null`: ocultos. */
+  chords: { rows: Segment[][][]; view: Omit<ChartView, 'content'> } | null;
   /** Si es de solo música, los compases que faltan para cantar. */
   rest: number | null;
   onSing: (line: number) => void;
 };
 
-export default function LyricLines({ lines, current, rest, onSing }: LyricLinesProps) {
+export default function LyricLines({ lines, current, chords, rest, onSing }: LyricLinesProps) {
   const box = useRef<HTMLDivElement>(null);
 
   // Se puede desplazar con el dedo; al cambiar de línea vuelve a la que toca, un poco más abajo del borde.
@@ -39,6 +43,7 @@ export default function LyricLines({ lines, current, rest, onSing }: LyricLinesP
         <button
           key={i}
           type='button'
+          aria-label={chords && !music ? [part, text].filter(Boolean).join(': ') : undefined}
           aria-current={i === current ? 'true' : undefined}
           onClick={() => onSing(i)}
           className={`my-[3px] block w-full rounded-[14px] border-2 px-3 py-[7px] text-left transition-colors focus-visible:-outline-offset-2 motion-reduce:transition-none ${
@@ -51,7 +56,14 @@ export default function LyricLines({ lines, current, rest, onSing }: LyricLinesP
               {i === current && rest !== null ? `Solo música: ${rest === 1 ? 'falta 1 compás' : `faltan ${rest} compases`}` : 'Solo música, no se canta'}
             </span>
           ) : (
-            <span className='block text-[26px] leading-[1.45]'>{text}</span>
+            !chords && <span className='block text-[26px] leading-[1.45]'>{text}</span>
+          )}
+          {chords && (
+            <span className={`block leading-[1.22] ${music ? 'text-base' : 'text-[22px]'}`}>
+              {chords.rows[i].map((row, j) => (
+                <ChartLine key={j} line={row} content={music ? 'chords' : 'both'} {...chords.view} />
+              ))}
+            </span>
           )}
         </button>
       ))}

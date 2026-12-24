@@ -317,6 +317,15 @@ test('el botón no se puede tocar hasta que suena', () => {
   assert.match(read(`${SING}/SingDock.tsx`), /disabled=\{locked\}/);
 });
 
+test('los acordes van sobre la letra, en la notación que elija cada uno, o no van', () => {
+  assert.match(lines, /<ChartLine/);
+  assert.match(lines, /aria-label=/, 'el botón se lee sin los acordes');
+  for (const text of ['Acordes', 'Ocultos']) assert.ok(sound.includes(text), text);
+  assert.match(sound, /NOTATIONS\.map/);
+  // Se relee al guardar: la vista de tocar pudo cambiar otra cosa mientras tanto.
+  assert.match(screen, /savePrefs\(\{ \.\.\.loadPrefs\(\), \.\.\.change \}\)/);
+});
+
 test('sin acordes lo dice y ofrece cargarlos o elegir otra', () => {
   assert.match(loader, /Esta canción todavía no tiene acordes/);
   assert.match(loader, /editHref\(\{ songId/);

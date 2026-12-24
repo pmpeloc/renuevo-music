@@ -11,7 +11,15 @@ export type ViewPrefs = {
   /** Cómo se nombran las partes en el recorrido: «Coro» o C. */
   sections: 'full' | 'short';
   speed: number;
+  /** Los acordes sobre la letra al cantar con el piano. Es aparte de `content`: esconderlos ahí no los esconde al tocar. */
+  singChords: boolean;
 };
+
+export const NOTATIONS = [
+  ['american', 'Americano (C D E)'],
+  ['latin', 'Latino (Do Re Mi)'],
+  ['degrees', 'Grados (I II III)'],
+] as const;
 
 export const VIEW_KEY = 'renuevo:vista';
 export const DEFAULT_PREFS: ViewPrefs = {
@@ -22,6 +30,7 @@ export const DEFAULT_PREFS: ViewPrefs = {
   notation: 'american',
   sections: 'full',
   speed: 3,
+  singChords: true,
 };
 export const SIZE_RANGE = { min: 12, max: 40 };
 export const SPEED_RANGE = { min: 1, max: 10 };
@@ -41,7 +50,7 @@ export function loadPrefs(storage: Storage = localStorage): ViewPrefs {
   } catch {
     return DEFAULT_PREFS;
   }
-  const { layout, listSize, fullSize, content, notation, sections, speed } = saved;
+  const { layout, listSize, fullSize, content, notation, sections, speed, singChords } = saved;
   return {
     layout: oneOf(layout, ['list', 'full']) ? layout : DEFAULT_PREFS.layout,
     listSize: inRange(listSize, SIZE_RANGE) ? listSize : DEFAULT_PREFS.listSize,
@@ -50,6 +59,7 @@ export function loadPrefs(storage: Storage = localStorage): ViewPrefs {
     notation: oneOf(notation, ['american', 'latin', 'degrees']) ? notation : DEFAULT_PREFS.notation,
     sections: oneOf(sections, ['full', 'short']) ? sections : DEFAULT_PREFS.sections,
     speed: inRange(speed, SPEED_RANGE) ? speed : DEFAULT_PREFS.speed,
+    singChords: typeof singChords === 'boolean' ? singChords : DEFAULT_PREFS.singChords,
   };
 }
 

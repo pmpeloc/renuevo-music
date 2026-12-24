@@ -4,7 +4,7 @@ import Skeleton from '@/components/ui/Skeleton';
 
 type SingFrameProps = {
   title?: string;
-  /** Abre «Sonido». Sin esto no aparece. */
+  /** Abre «Acordes y sonido». Sin esto no aparece. */
   onSound?: () => void;
   /** Debajo del título: el recorrido o la cuenta. */
   strip?: ReactNode;
@@ -17,7 +17,7 @@ type SingFrameProps = {
 export default function SingFrame({ title = '', onSound, strip, dock, children }: SingFrameProps) {
   return (
     <div className='fixed inset-0 flex flex-col bg-bg'>
-      <PlayHeader backHref='/cantar' backLabel='Elegir otra canción' title={title} onView={onSound} viewLabel='Sonido'>
+      <PlayHeader backHref='/cantar' backLabel='Elegir otra canción' title={title} onView={onSound} viewLabel='Acordes y sonido'>
         {strip}
       </PlayHeader>
       <main

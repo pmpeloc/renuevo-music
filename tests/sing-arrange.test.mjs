@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { parseChart } from '../src/lib/chart.ts';
-import { arrange, firstSung, opening, startAt } from '../src/lib/sing/arrange.ts';
+import { arrange, firstSung, opening, startAt, chordRows } from '../src/lib/sing/arrange.ts';
 import { SONG } from './helpers/song.mjs';
 
 /** El arreglo de un texto. `beats` lleva la firma que le corresponde. */
@@ -234,4 +234,14 @@ test('desde una línea hay siempre 3 pulsos de cuenta, y se entra enseguida', ()
 test('la primera línea tocada también entra directo', () => {
   assert.deepEqual(startAt(play(SONG), 0), { bar: 1, skip: 1, lead: 3 });
   assert.deepEqual(startAt(play(SONG), 1), { bar: 3, skip: 1, lead: 3 });
+});
+
+test('cada línea que se canta trae sus renglones con acordes, y ninguno se pierde', () => {
+  const { chart } = parseChart('{orden: In V1 C V1}\n{Intro}\n[C] [G]\n[Am] [F]\n{Verso}\n[C]Luz de [G]mi\nvida\n[Am]\n{Coro}\n[F]\n[G]Sol');
+  const { lines } = arrange(chart, 'C', chart.route, null);
+  const rows = chordRows(chart, chart.route);
+  assert.equal(rows.length, lines.length);
+  const chords = rows.map((row) => row.map((line) => line.flatMap(({ chord }) => chord ?? []).join(' ')));
+  // El acorde suelto del final es del renglón de arriba; el del comienzo de una parte, del que sigue.
+  assert.deepEqual(chords, [['C G', 'Am F'], ['C G'], ['', 'Am'], ['F', 'G'], ['C G'], ['', 'Am']]);
 });

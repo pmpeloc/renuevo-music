@@ -7,12 +7,12 @@ import type { Chart } from '@/lib/chart';
 import { shiftKey } from '@/lib/chords';
 import { keyName } from '@/lib/playView';
 import { resolveRoute } from '@/lib/route';
-import { arrange, firstSung, signatureOf, type Timing } from '@/lib/sing/arrange';
+import { arrange, chordRows, firstSung, signatureOf, type Timing } from '@/lib/sing/arrange';
 import { createBand, type Band, type BandState, type Count, type Mix } from '@/lib/sing/band';
 import { BPM_STEP, USUAL_BPM, nextBpm, tempoText } from '@/lib/sing/choose';
 import { loadMix, saveMix } from '@/lib/sing/mix';
 import { loadTempo } from '@/lib/tempoStore';
-import { loadPrefs } from '@/lib/viewPrefs';
+import { loadPrefs, savePrefs, type ViewPrefs } from '@/lib/viewPrefs';
 import type { MusicalKey, SongTempo } from '@/types';
 import FixTiming from './FixTiming';
 import LyricLines from './LyricLines';
@@ -46,7 +46,7 @@ export default function SingScreen({ song, chart, original, opening, keyFailed, 
   // `null`: el de la canción.
   const [chosenBpm, setChosenBpm] = useState<number | null>(null);
   const [mix, setMix] = useState(() => loadMix());
-  const [notation] = useState(() => loadPrefs().notation);
+  const [{ notation, singChords }, setPrefs] = useState(() => loadPrefs());
 
   const [phase, setPhase] = useState<'stopped' | 'loading' | 'playing'>('stopped');
   const [started, setStarted] = useState(false);
@@ -62,6 +62,8 @@ export default function SingScreen({ song, chart, original, opening, keyFailed, 
   const route = useMemo(() => resolveRoute(chart, null), [chart]);
   const signature = useMemo(() => signatureOf(chart), [chart]);
   const arrangement = useMemo(() => arrange(chart, original, route, known?.timing ?? null)!, [chart, original, route, known]);
+
+  const rows = useMemo(() => chordRows(chart, route), [chart, route]);
 
   const songBpm = known?.bpm ?? USUAL_BPM;
   const bpm = chosenBpm ?? songBpm;
@@ -130,6 +132,11 @@ export default function SingScreen({ song, chart, original, opening, keyFailed, 
     setMix(next);
     saveMix(next);
     tell({ mix: next });
+  }
+
+  function changePrefs(change: Partial<ViewPrefs>) {
+    setPrefs((prefs) => ({ ...prefs, ...change }));
+    savePrefs({ ...loadPrefs(), ...change });
   }
 
   function openFix() {
@@ -241,10 +248,14 @@ export default function SingScreen({ song, chart, original, opening, keyFailed, 
           {keyFailed && <p className='mt-1 text-warning'>No pudimos ver en qué tono la cantás. Fijate que sea el tuyo.</p>}
         </div>
       )}
-      <LyricLines lines={lines} current={line} rest={sounding ? rest : null} onSing={(from) => play(from)} />
-      <Sheet open={panel === 'sound'} onClose={() => setPanel(null)} title='Sonido'>
+      <LyricLines
+        // Con acordes cambia de alto: vuelve a acomodarse en la línea que toca.
+        key={String(singChords)}
+        chords={singChords ? { rows, view: { original, sounding: key, capo: 0, notation } } : null}
+        lines={lines} current={line} rest={sounding ? rest : null} onSing={(from) => play(from)} />
+      <Sheet open={panel === 'sound'} onClose={() => setPanel(null)} title='Acordes y sonido'>
         <p className='mb-1 text-[15px] text-muted'>{status}</p>
-        <SoundPanel mix={mix} onMix={changeMix} onFix={openFix} />
+        <SoundPanel chords={{ notation, singChords }} onChords={changePrefs} mix={mix} onMix={changeMix} onFix={openFix} />
       </Sheet>
     </SingFrame>
   );

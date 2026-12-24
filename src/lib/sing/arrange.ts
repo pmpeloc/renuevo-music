@@ -87,6 +87,23 @@ export function routeLines(chart: Chart, route: string[]): RouteLine[] {
   });
 }
 
+/** Los renglones con acordes de cada línea que se muestra. Los que no tienen línea propia van con la suya. */
+export function chordRows(chart: Chart, route: string[]): Segment[][][] {
+  const rows: Segment[][][] = [];
+  // Al comenzar una parte, un acorde suelto es de la línea que sigue; después, de la que pasó.
+  let waiting: Segment[][] = [];
+  let opening = true;
+  for (const { first, segments, line } of routeLines(chart, route)) {
+    if (first) opening = true;
+    if (line !== null) {
+      rows[line] = [...waiting, segments];
+      waiting = [];
+      opening = false;
+    } else if (chordsIn(segments)) (opening ? waiting : rows.at(-1)!).push(segments);
+  }
+  return rows;
+}
+
 const chordsIn = (segments: Segment[]) => segments.filter(({ chord }) => chord !== null).length;
 
 /** La primera línea que se canta. */

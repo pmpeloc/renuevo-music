@@ -10,12 +10,13 @@ const fakeStorage = (initial = {}) => {
 test('sin nada guardado: lista de 18 px, letra y acordes, notación americana', () => {
   assert.deepEqual(loadPrefs(fakeStorage()), {
     layout: null, listSize: 18, fullSize: null, content: 'both', notation: 'american', sections: 'full', speed: 3,
+    singChords: true,
   });
 });
 
 test('lo que se guarda se vuelve a leer igual, bajo renuevo:vista', () => {
   const storage = fakeStorage();
-  const prefs = { layout: 'full', listSize: 24, fullSize: 20, content: 'chords', notation: 'degrees', sections: 'short', speed: 7 };
+  const prefs = { layout: 'full', listSize: 24, fullSize: 20, content: 'chords', notation: 'degrees', sections: 'short', speed: 7, singChords: false };
   savePrefs(prefs, storage);
   assert.equal(VIEW_KEY, 'renuevo:vista');
   assert.deepEqual([...storage.data.keys()], ['renuevo:vista']);
@@ -39,4 +40,12 @@ test('si el teléfono no deja guardar, la vista anda igual', () => {
   const blocked = { getItem() { throw new Error('bloqueado'); }, setItem() { throw new Error('lleno'); } };
   assert.deepEqual(loadPrefs(blocked), DEFAULT_PREFS);
   assert.doesNotThrow(() => savePrefs(DEFAULT_PREFS, blocked));
+});
+
+test('los acordes al cantar se ven de fábrica, y esconderlos no los esconde al tocar', () => {
+  assert.equal(loadPrefs(fakeStorage({ [VIEW_KEY]: '{"content":"lyrics"}' })).singChords, true);
+  const hidden = loadPrefs(fakeStorage({ [VIEW_KEY]: '{"singChords":false}' }));
+  assert.equal(hidden.singChords, false);
+  assert.equal(hidden.content, 'both');
+  assert.equal(loadPrefs(fakeStorage({ [VIEW_KEY]: '{"singChords":"no"}' })).singChords, true);
 });
