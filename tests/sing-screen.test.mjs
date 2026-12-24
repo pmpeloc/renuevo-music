@@ -21,6 +21,7 @@ const loader = read(`${SING}/SingSong.tsx`);
 const screen = read(`${SING}/SingScreen.tsx`);
 const lines = read(`${SING}/LyricLines.tsx`);
 const sound = read(`${SING}/SoundPanel.tsx`);
+const reading = read('src/components/settings/ReadingOptions.tsx');
 const fixing = read(`${SING}/FixTiming.tsx`);
 const picker = read(`${SING}/SongPicker.tsx`);
 
@@ -320,8 +321,7 @@ test('el botón no se puede tocar hasta que suena', () => {
 test('los acordes van sobre la letra, en la notación que elija cada uno, o no van', () => {
   assert.match(lines, /<ChartLine/);
   assert.match(lines, /aria-label=/, 'el botón se lee sin los acordes');
-  for (const text of ['Acordes', 'Ocultos']) assert.ok(sound.includes(text), text);
-  assert.match(sound, /NOTATIONS\.map/);
+  assert.match(reading, /options=\{NOTATIONS\}/);
   // Se relee al guardar: la vista de tocar pudo cambiar otra cosa mientras tanto.
   assert.match(screen, /savePrefs\(\{ \.\.\.loadPrefs\(\), \.\.\.change \}\)/);
 });
@@ -389,4 +389,21 @@ test('corregir los tiempos no le saca el 6/8 a la canción', () => {
   assert.deepEqual({ feel: kept.feel, riffs: kept.riffs }, rock);
   // Seis es lo de siempre en 6/8; cuatro, no.
   assert.deepEqual(savedBeats({ signature, beats: { 0: 6, 1: 4 }, meter: 6 }, signature), { 1: 4 });
+});
+
+test('el capo es el mismo de la vista para tocar, y cambia lo que se lee pero no lo que suena', () => {
+  assert.match(screen, /useCapos\(profileId\)/);
+  assert.match(screen, /view: \{ original, sounding: key, capo, notation/);
+  assert.doesNotMatch(screen.match(/void bandRef\.current\?\.play\([^;]*;/)[0], /capo/);
+  assert.match(reading, /<CapoStepper /);
+});
+
+test('al tocar y al cantar, los ajustes de lectura son los mismos', () => {
+  for (const source of [screen, read('src/components/play/ViewSheet.tsx')]) {
+    assert.match(source, /<SettingsSheet/);
+    assert.match(source, /<ReadingOptions/);
+    // Una opción de lectura suelta en una sola pantalla las volvería a separar.
+    assert.doesNotMatch(source, /NOTATIONS|VERSIONS|SECTIONS|<CapoStepper/);
+  }
+  for (const title of ['Qué se muestra', 'Acordes', 'Cómo se escriben', 'Capo', 'Tamaño de letra', 'Partes de la canción']) assert.ok(reading.includes(`title='${title}'`), title);
 });

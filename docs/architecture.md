@@ -9,7 +9,7 @@ Renuevo Music es una aplicación Next.js con App Router. Las superficies interac
 - `/service/[id]`: asignación de roles y lista de canciones del servicio.
 - `/canciones`: catálogo, búsqueda, métricas de uso, edición y eliminación.
 - `/acordes?cancion=<id>`: carga y edición de los acordes de una canción, con su recorrido y sus versiones anteriores.
-- Las partes de una canción se ven con su nombre completo o con su sigla (`shortTitle`, las de secuencias.com), según lo que elija cada uno en «Vista». Los `id` de `{orden}` son internos y no cambian.
+- Las partes de una canción se ven con su nombre completo o con su sigla (`shortTitle`, las de secuencias.com), según lo que elija cada uno en «Ajustes». Los `id` de `{orden}` son internos y no cambian.
 - Un cifrado sin partes marcadas se parte por estrofas y se propone verso o coro; se corrige con los botones del editor.
 - `/completar`: qué canciones faltan, con la búsqueda en Cifra Club y el botón «Enviar a Renuevo Music».
 - `/recibir`: llegada de los acordes que manda ese botón o «Compartir» de Android.
@@ -65,7 +65,7 @@ Lo que entra desde esas dos páginas queda «Sin revisar» hasta que alguien toc
 
 Dentro de un servicio, `/tocar` mantiene el tono y el recorrido al día con `useLiveService`; la posición en la pantalla no se comparte. `src/lib/liveSongs.ts` decide cuándo un tono está confirmado (`live`): solo cuando termina bien una lectura completa que empezó con los avisos ya andando y después de la última conexión, vuelta a la app o recuperación de la red. Mientras tanto la barra dice «Comprobando el tono…» o «Sin conexión, el tono puede haber cambiado», el tono pierde el color y no se puede cambiar. Con la pantalla a la vista se relee cada 20 segundos, con 5 de espera máxima: si se pierde un aviso, un tono viejo figura como confirmado 25 segundos a lo sumo. «Deshacer» manda la revisión que se está viendo, así que no pisa un cambio posterior.
 
-Las preferencias de vista quedan en cada dispositivo (`localStorage`, `renuevo:vista`). El capo se guarda primero ahí (`renuevo:capo`, por perfil) y después en `profile_song_capo`; lo que no se pudo mandar se reintenta al volver a abrir.
+La vista para tocar y «Cantar con el piano» comparten la hoja «Ajustes» (`src/components/settings/`): la solapa «Lectura» es la misma, con las mismas opciones en el mismo orden, y la otra es de cada pantalla («Pantalla» o «Sonido»). Una opción de lectura nueva va en `ReadingOptions`, para que aparezca en las dos. El tamaño de letra y mostrar u ocultar los acordes se recuerdan aparte en cada una. Las preferencias de vista quedan en cada dispositivo (`localStorage`, `renuevo:vista`). El capo, que comparten la vista para tocar y «Cantar con el piano», se guarda primero ahí (`renuevo:capo`, por perfil) y después en `profile_song_capo`; lo que no se pudo mandar se reintenta al volver a abrir.
 
 Cada edición de `song_charts` sube `version` y guarda la anterior (`trg_keep_song_chart_version`). Cada cambio de una fila de `service_songs` sube `rev` (`trg_bump_service_song_rev`), que sirve para quedarse con el dato más nuevo cuando los avisos llegan desordenados. El tono de un servicio se cambia con `change_service_song_key`, que corre «comienza en» el mismo intervalo y, si recibe la revisión esperada, no pisa un cambio posterior.
 

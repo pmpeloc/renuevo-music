@@ -1,13 +1,8 @@
 import { CircleCheck, Timer } from 'lucide-react';
 import Button from '@/components/ui/Button';
-import Chip from '@/components/ui/Chip';
 import type { Mix } from '@/lib/sing/band';
-import { NOTATIONS, VERSIONS, type ViewPrefs } from '@/lib/viewPrefs';
 
-type ChordPrefs = Pick<ViewPrefs, 'notation' | 'chords' | 'singChords'>;
 type SoundPanelProps = {
-  chords: ChordPrefs;
-  onChords: (change: Partial<ChordPrefs>) => void;
   mix: Mix;
   onMix: (mix: Mix) => void;
   onFix: () => void;
@@ -21,35 +16,9 @@ const LEVELS = [
   { field: 'click', label: 'Metrónomo' },
 ] as const;
 
-export default function SoundPanel({ chords: { notation, chords, singChords }, onChords, mix, onMix, onFix, ready, onReady }: SoundPanelProps) {
+export default function SoundPanel({ mix, onMix, onFix, ready, onReady }: SoundPanelProps) {
   return (
     <div className='flex flex-col gap-1'>
-      <section aria-label='Acordes' className='mt-3 mb-3'>
-        <h3 className='mb-2 text-[13px] font-semibold text-muted'>Acordes</h3>
-        <div className='flex flex-wrap gap-2'>
-          {NOTATIONS.map(([option, label]) => (
-            <Chip
-              key={option}
-              size='lg'
-              pressed={singChords && option === notation}
-              onClick={() => onChords({ notation: option, singChords: true })}>
-              {label}
-            </Chip>
-          ))}
-          <Chip size='lg' pressed={!singChords} onClick={() => onChords({ singChords: false })}>
-            Ocultos
-          </Chip>
-        </div>
-        <div className='mt-2 flex flex-wrap gap-2'>
-          {VERSIONS.map(([option, label]) => (
-            <Chip key={option} size='lg' pressed={singChords && option === chords} onClick={() => onChords({ chords: option, singChords: true })}>
-              {label}
-            </Chip>
-          ))}
-        </div>
-        <p className='mt-2 text-[13px] text-muted'>La simple saca séptimas y bajos. La pista suena igual.</p>
-      </section>
-      <h3 className='text-[13px] font-semibold text-muted'>Sonido</h3>
       {LEVELS.map(({ field, label }) => (
         <label key={field} className='grid min-h-11 grid-cols-[104px_1fr] items-center gap-3.5 text-[15px] font-semibold text-text'>
           {label}

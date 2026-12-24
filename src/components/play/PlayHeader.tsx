@@ -12,7 +12,6 @@ type PlayHeaderProps = {
   /** Sin esto no aparecen: hay una sola canción. */
   step?: { previous: string | null; next: string | null; onStep: (by: 1 | -1) => void };
   onView?: () => void;
-  viewLabel?: string;
   /** El recorrido: va debajo, o en el mismo renglón con el celular acostado. */
   children?: ReactNode;
 };
@@ -46,7 +45,7 @@ export function DetailChip({ children, tone = 'key', onClick }: DetailChipProps)
   );
 }
 
-export default function PlayHeader({ backHref, backLabel = 'Volver', title, details, step, onView, viewLabel = 'Vista', children }: PlayHeaderProps) {
+export default function PlayHeader({ backHref, backLabel = 'Volver', title, details, step, onView, children }: PlayHeaderProps) {
   return (
     <header className='flex shrink-0 flex-wrap items-center border-b border-border px-1 pt-[max(4px,env(safe-area-inset-top))]'>
       <Link
@@ -82,7 +81,7 @@ export default function PlayHeader({ backHref, backLabel = 'Volver', title, deta
             />
           </>
         )}
-        {onView && <IconButton label={viewLabel} icon={SlidersHorizontal} onClick={onView} />}
+        {onView && <IconButton label='Ajustes' icon={SlidersHorizontal} onClick={onView} />}
       </div>
     </header>
   );

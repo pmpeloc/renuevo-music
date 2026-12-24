@@ -10,13 +10,13 @@ const fakeStorage = (initial = {}) => {
 test('sin nada guardado: lista de 18 px, letra y acordes, notación americana', () => {
   assert.deepEqual(loadPrefs(fakeStorage()), {
     layout: null, listSize: 18, fullSize: null, content: 'both', notation: 'american', chords: 'complete', sections: 'full', speed: 3,
-    singChords: true,
+    singChords: true, singSize: 22,
   });
 });
 
 test('lo que se guarda se vuelve a leer igual, bajo renuevo:vista', () => {
   const storage = fakeStorage();
-  const prefs = { layout: 'full', listSize: 24, fullSize: 20, content: 'chords', notation: 'degrees', chords: 'simple', sections: 'short', speed: 7, singChords: false };
+  const prefs = { layout: 'full', listSize: 24, fullSize: 20, content: 'chords', notation: 'degrees', chords: 'simple', sections: 'short', speed: 7, singChords: false, singSize: 30 };
   savePrefs(prefs, storage);
   assert.equal(VIEW_KEY, 'renuevo:vista');
   assert.deepEqual([...storage.data.keys()], ['renuevo:vista']);

@@ -15,17 +15,24 @@ export type ViewPrefs = {
   speed: number;
   /** Los acordes sobre la letra al cantar con el piano. Es aparte de `content`: esconderlos ahí no los esconde al tocar. */
   singChords: boolean;
+  /** La letra al cantar con el piano, en px. Aparte de la de tocar: el celular se mira desde otra distancia. */
+  singSize: number;
 };
 
 export const NOTATIONS = [
-  ['american', 'Americano (C D E)'],
-  ['latin', 'Latino (Do Re Mi)'],
-  ['degrees', 'Grados (I II III)'],
+  ['american', 'C D E'],
+  ['latin', 'Do Re Mi'],
+  ['degrees', 'I II III'],
 ] as const;
 
 export const VERSIONS = [
-  ['complete', 'Versión completa'],
-  ['simple', 'Versión simple'],
+  ['complete', 'Completos'],
+  ['simple', 'Simples'],
+] as const;
+
+export const SECTIONS = [
+  ['full', 'Nombre completo'],
+  ['short', 'Abreviatura'],
 ] as const;
 
 export const VIEW_KEY = 'renuevo:vista';
@@ -39,6 +46,7 @@ export const DEFAULT_PREFS: ViewPrefs = {
   sections: 'full',
   speed: 3,
   singChords: true,
+  singSize: 22,
 };
 export const SIZE_RANGE = { min: 12, max: 40 };
 export const SPEED_RANGE = { min: 1, max: 10 };
@@ -58,7 +66,7 @@ export function loadPrefs(storage: Storage = localStorage): ViewPrefs {
   } catch {
     return DEFAULT_PREFS;
   }
-  const { layout, listSize, fullSize, content, notation, chords, sections, speed, singChords } = saved;
+  const { layout, listSize, fullSize, content, notation, chords, sections, speed, singChords, singSize } = saved;
   return {
     layout: oneOf(layout, ['list', 'full']) ? layout : DEFAULT_PREFS.layout,
     listSize: inRange(listSize, SIZE_RANGE) ? listSize : DEFAULT_PREFS.listSize,
@@ -69,6 +77,7 @@ export function loadPrefs(storage: Storage = localStorage): ViewPrefs {
     sections: oneOf(sections, ['full', 'short']) ? sections : DEFAULT_PREFS.sections,
     speed: inRange(speed, SPEED_RANGE) ? speed : DEFAULT_PREFS.speed,
     singChords: typeof singChords === 'boolean' ? singChords : DEFAULT_PREFS.singChords,
+    singSize: inRange(singSize, SIZE_RANGE) ? singSize : DEFAULT_PREFS.singSize,
   };
 }
 

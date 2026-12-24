@@ -1,9 +1,13 @@
 'use client';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { DetailChip } from '@/components/play/PlayHeader';
 import RouteBar from '@/components/play/RouteBar';
-import Sheet from '@/components/ui/Sheet';
+import ReadingOptions from '@/components/settings/ReadingOptions';
+import SettingsSheet from '@/components/settings/SettingsSheet';
+import { useCapos } from '@/hooks/useCapos';
 import { useWakeLock } from '@/hooks/useWakeLock';
 import type { Chart } from '@/lib/chart';
+import { editHref } from '@/lib/chartLinks';
 import { shiftKey } from '@/lib/chords';
 import { keyName } from '@/lib/playView';
 import { resolveRoute } from '@/lib/route';
@@ -12,7 +16,7 @@ import { createBand, type Band, type BandState, type Count, type Mix } from '@/l
 import { BPM_STEP, USUAL_BPM, nextBpm, tempoText } from '@/lib/sing/choose';
 import { loadMix, saveMix } from '@/lib/sing/mix';
 import { loadTempo, saveReady } from '@/lib/tempoStore';
-import { loadPrefs, savePrefs, type ViewPrefs } from '@/lib/viewPrefs';
+import { SIZE_RANGE, loadPrefs, savePrefs, type ViewPrefs } from '@/lib/viewPrefs';
 import type { MusicalKey, SongTempo } from '@/types';
 import FixTiming from './FixTiming';
 import LyricLines from './LyricLines';
@@ -35,6 +39,11 @@ type SingScreenProps = {
   profileId: string;
 };
 
+const CONTENT = [
+  ['both', 'Letra y acordes'],
+  ['lyrics', 'Solo letra'],
+] as const;
+
 const PROBLEMS = {
   load: 'No se pudo cargar el piano. Revisá la conexión y empezá de nuevo.',
   blocked: 'El navegador no dejó sonar el piano. Empezá de nuevo.',
@@ -46,7 +55,12 @@ export default function SingScreen({ song, chart, original, opening, keyFailed, 
   // `null`: el de la canción.
   const [chosenBpm, setChosenBpm] = useState<number | null>(null);
   const [mix, setMix] = useState(() => loadMix());
-  const [{ notation, chords: version, singChords }, setPrefs] = useState(() => loadPrefs());
+  const [prefs, setPrefs] = useState(() => loadPrefs());
+  const { notation, singChords, singSize } = prefs;
+
+  // El mismo de la vista para tocar: se elige una sola vez.
+  const { capoFor, changeCapo } = useCapos(profileId);
+  const capo = capoFor(song.id);
 
   const [phase, setPhase] = useState<'stopped' | 'loading' | 'playing'>('stopped');
   const [started, setStarted] = useState(false);
@@ -55,7 +69,7 @@ export default function SingScreen({ song, chart, original, opening, keyFailed, 
   // Los compases de música que faltan para volver a cantar.
   const [rest, setRest] = useState<number | null>(null);
   const [problem, setProblem] = useState<keyof typeof PROBLEMS | null>(null);
-  const [panel, setPanel] = useState<'sound' | 'fix' | null>(null);
+  const [panel, setPanel] = useState<'settings' | 'fix' | null>(null);
   const bandRef = useRef<Band | null>(null);
 
   const known = saved === 'failed' ? null : saved;
@@ -156,7 +170,7 @@ export default function SingScreen({ song, chart, original, opening, keyFailed, 
   function closeFix() {
     stop();
     setLine(null);
-    setPanel('sound');
+    setPanel('settings');
   }
 
   /** Para escuchar lo que se está corrigiendo, todavía sin guardar. */
@@ -200,7 +214,13 @@ export default function SingScreen({ song, chart, original, opening, keyFailed, 
   return (
     <SingFrame
       title={song.title}
-      onSound={() => setPanel('sound')}
+      onSettings={() => setPanel('settings')}
+      details={
+        <>
+          <DetailChip>Suena en {keyName(key, notation)}</DetailChip>
+          {capo > 0 && <DetailChip>Capo {capo}</DetailChip>}
+        </>
+      }
       strip={
         // La cuenta va en el lugar del recorrido, del mismo alto: la letra no se mueve.
         <>
@@ -222,7 +242,7 @@ export default function SingScreen({ song, chart, original, opening, keyFailed, 
             )}
           </div>
           {phase !== 'loading' && count === null && (
-            <RouteBar sections={parts} route={parts.map(({ id }) => id)} names='full' active={active} onGo={(i) => play(parts[i].line)} />
+            <RouteBar sections={parts} route={parts.map(({ id }) => id)} names={prefs.sections} active={active} onGo={(i) => play(parts[i].line)} />
           )}
         </>
       }
@@ -258,13 +278,34 @@ export default function SingScreen({ song, chart, original, opening, keyFailed, 
       )}
       <LyricLines
         // Con acordes cambia de alto: vuelve a acomodarse en la línea que toca.
-        key={String(singChords)}
-        chords={singChords ? { rows, view: { original, sounding: key, capo: 0, notation, simple: version === 'simple' } } : null}
+        key={`${singChords}-${singSize}`}
+        size={singSize}
+        chords={singChords ? { rows, view: { original, sounding: key, capo, notation, simple: prefs.chords === 'simple' } } : null}
         lines={lines} current={line} rest={sounding ? rest : null} onSing={(from) => play(from)} />
-      <Sheet open={panel === 'sound'} onClose={() => setPanel(null)} title='Acordes y sonido'>
-        <p className='mb-1 text-[15px] text-muted'>{status}</p>
-        <SoundPanel chords={{ notation, chords: version, singChords }} onChords={changePrefs} mix={mix} onMix={changeMix} onFix={openFix} ready={ready} onReady={changeReady} />
-      </Sheet>
+      <SettingsSheet
+        open={panel === 'settings'}
+        onClose={() => setPanel(null)}
+        reading={
+          <ReadingOptions
+            content={{ options: CONTENT, value: singChords ? 'both' : 'lyrics', onPick: (content) => changePrefs({ singChords: content === 'both' }) }}
+            prefs={prefs}
+            onPrefs={changePrefs}
+            sounding={key}
+            capo={capo}
+            onCapo={(next) => changeCapo(song.id, next)}
+            size={{
+              value: singSize,
+              onLess: singSize > SIZE_RANGE.min && (() => changePrefs({ singSize: singSize - 2 })),
+              onMore: singSize < SIZE_RANGE.max && (() => changePrefs({ singSize: singSize + 2 })),
+            }}
+            editHref={editHref({ songId: song.id })}
+          />
+        }
+        own={{
+          label: 'Sonido',
+          content: <SoundPanel mix={mix} onMix={changeMix} onFix={openFix} ready={ready} onReady={changeReady} />,
+        }}
+      />
     </SingFrame>
   );
 }
