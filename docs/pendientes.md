@@ -37,9 +37,3 @@ El 2026-12-24 se ajustaron «Hay Libertad», «Los muros caeran» y «Poderoso (
 - A confirmar de oído, porque no hay con qué medirlas: «El Poderoso de Israel», «Algo Esta Pasando» y la parte «Santo y digno» de
   «Toda Lengua y Toda Nación».
 - Sin ajustar: «Glorioso Día».
-
-## Canciones que llegaron cortadas de Cifra Club
-
-Encontrado el 2026-12-24: el botón «Enviar a Renuevo Music» leía solo lo que la página había dibujado, y las canciones largas llegaban
-sin el final. Faltan volver a traer «Abre Mis Ojos» y «Al Que Esta Sentado en el Trono». Quien ya tenga el botón guardado tiene que
-borrarlo y arrastrarlo de nuevo.
