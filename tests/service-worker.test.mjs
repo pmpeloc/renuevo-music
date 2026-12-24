@@ -142,6 +142,23 @@ test('los datos `_rsc` no se mezclan con la página', async () => {
   assert.equal(await sw.text('/tocar'), HTML);
 });
 
+test('las notas del piano quedan guardadas la primera vez y no se piden de nuevo', async () => {
+  const sw = worker({ ...PAGES, '/piano/C4.mp3': 'do' });
+  await sw.dispatch('install');
+  assert.equal(await sw.text('/piano/C4.mp3'), 'do');
+  sw.net.fetched.length = 0;
+  assert.equal(await sw.text('/piano/C4.mp3'), 'do');
+  assert.deepEqual(sw.net.fetched, []);
+  sw.net.mode = 'down';
+  assert.equal(await sw.text('/piano/C4.mp3'), 'do');
+
+  sw.net.mode = 'broken';
+  assert.equal((await sw.get('/piano/A2.mp3')).status, 503);
+  sw.net.mode = 'ok';
+  sw.net.pages['/piano/A2.mp3'] = 'la';
+  assert.equal(await sw.text('/piano/A2.mp3'), 'la', 'un error no queda guardado');
+});
+
 test('la pantalla del servicio puede pedir que se guarde de nuevo', async () => {
   const sw = worker();
   await sw.dispatch('install');

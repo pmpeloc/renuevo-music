@@ -104,6 +104,16 @@ async function openStatic(request) {
   }
 }
 
+/** Las notas del piano no cambian: la que ya está no se vuelve a pedir, y se puede cantar sin internet. */
+async function openPiano(request) {
+  const cache = await caches.open(CACHE_NAME);
+  const saved = await cache.match(request);
+  if (saved) return saved;
+  const response = await fetch(request);
+  if (response.ok) cache.put(request, response.clone()).catch(() => {});
+  return response;
+}
+
 self.addEventListener('message', (event) => {
   if (event.data?.type === 'GUARDAR_TOCAR') event.waitUntil(savePlayPage().catch(() => {}));
 });
@@ -132,6 +142,10 @@ self.addEventListener('fetch', (event) => {
   }
   if (url.pathname.startsWith('/_next/static/')) {
     event.respondWith(openStatic(event.request));
+    return;
+  }
+  if (url.pathname.startsWith('/piano/')) {
+    event.respondWith(openPiano(event.request));
     return;
   }
 
