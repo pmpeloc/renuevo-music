@@ -51,6 +51,18 @@ el puente o los instrumentales no acierta. Los tiempos salen de la grabación de
 - Primero una prueba con «¿A Quién Iré?», después una rápida y «Tu Sangre» (6/8). Si mejoran, el resto por tandas.
 - La entrada: hoy suenan los dos últimos acordes de la introducción con el ritmo del verso, y confunde.
 
+## Letra comparada entre varias fuentes, y versiones de una canción
+
+Pedido de Misael, 2026-12-24. **Sigue después de probar el mapa desde la grabación**, que ya deja la voz separada.
+
+- La letra se transcribe de la voz de la grabación de referencia y se compara con Cifra Club, La Cuerda y, si ya está, Renuevo Presenter.
+- Lo que está en la grabación y en ninguna otra fuente puede ser un saludo o una frase del cantante; lo que está en la web y no se
+  canta puede ser un aviso o una tablatura. La transcripción también se equivoca: sirve para comparar, no se copia a ciegas.
+- **Otra letra es otra canción.** Si la referencia que pasaron tiene una letra distinta, se guarda como canción nueva con su propia
+  referencia, y no pisa la que está. Así cada cantante elige su versión.
+- A definir en el diseño: cuánto tiene que cambiar para ser otra versión (repetir un coro no alcanza), cómo se nombra y se distingue
+  en el catálogo, y cómo se lee y se envía la letra a Renuevo Presenter.
+
 ## Acordes en versión simple o completa
 
 Pedido de Misael, 2026-12-24, para músicos novatos. **Sigue después del mapa desde la grabación.**
