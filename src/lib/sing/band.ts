@@ -194,10 +194,6 @@ export function createBand(o: BandOptions): Band {
         const long = Math.min(2, beats - beat) * pulse - 0.03;
         upper.forEach((midi, i) => sound.note(midi, start + beat * pulse + 0.004 + i * 0.008, long, beat ? 0.36 : 0.5));
       }
-    } else if (!bar.quiet) {
-      sound.note(bass, start, length - 0.05, 0.62);
-      sound.note(bass + 12, start + 0.006, length - 0.05, 0.34);
-      upper.forEach((midi, i) => sound.note(midi, start + 0.01 + i * 0.013, length - 0.1, 0.46));
     }
     // En 6/8, dos grupos de tres: el segundo se apoya como el pulso 2 de un compás de cuatro.
     const six: Figure[] = [
@@ -216,10 +212,21 @@ export function createBand(o: BandOptions): Band {
       [3, 0.95, 0.26, [high]],
       [3.5, 0.5, 0.17, [middle]],
     ];
-    for (const [beat, long, strength, notes] of last || bar.quiet || riff || drive ? [] : figures) {
-      if (beat >= beats) continue;
-      notes.forEach((midi, i) => sound.note(midi, start + beat * pulse + i * 0.012, Math.min(long, beats - beat) * pulse, strength));
-    }
+    // Con la banda pareja, el acorde se vuelve a marcar donde empieza cada compás; sin eso suena una vez, dure lo que dure.
+    const strikes = [0];
+    if (song.arrangement.feel === 'steady' && !last) for (let beat = meter - (song.beat % meter); beat < beats; beat += meter) strikes.push(beat);
+    if (!bar.quiet && !riff && (!drive || last)) strikes.forEach((from, n) => {
+      const time = start + from * pulse;
+      const room = (strikes[n + 1] ?? beats) - from;
+      const rings = room * pulse;
+      sound.note(bass, time, rings - 0.05, 0.62);
+      sound.note(bass + 12, time + 0.006, rings - 0.05, 0.34);
+      upper.forEach((midi, i) => sound.note(midi, time + 0.01 + i * 0.013, rings - 0.1, 0.46));
+      for (const [beat, long, strength, notes] of last ? [] : figures) {
+        if (beat >= room) continue;
+        notes.forEach((midi, i) => sound.note(midi, time + beat * pulse + i * 0.012, Math.min(long, room - beat) * pulse, strength));
+      }
+    });
 
     for (let i = 0; i < beats; i++, song.beat++, song.played++) {
       const time = start + i * pulse;

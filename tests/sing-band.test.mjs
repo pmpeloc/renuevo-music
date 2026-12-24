@@ -649,6 +649,24 @@ test('en 6/8 acentúa cada seis, más suave en el cuarto, y cuenta un compás', 
   assert.deepEqual(heard.rests.map(([bars]) => bars), [2, 1]);
 });
 
+test('con la banda pareja, un acorde de varios compases se vuelve a marcar en cada compás', async (t) => {
+  const { chart } = parseChart('{Verso}\n[C]Luz [F]mía [C]hoy [G]fin [C]ya');
+  const timing = { signature: signatureOf(chart), beats: { 0: 9, 1: 3, 2: 12 }, meter: 6 };
+  const cases = [
+    // El acorde de nueve vuelve a marcar en el segundo compás, y el de doce, en el cuarto: no quedan compases callados.
+    ['steady', Array.from({ length: 24 }, (_, beat) => beat)],
+    // Sin la marca, todo sigue como estaba: suena una vez, dure lo que dure.
+    [undefined, [0, 1, 2, 3, 4, 5, 9, 10, 11, 12, 13, 14, 15, 16, 17]],
+  ];
+  for (const [feel, beats] of cases) await t.test(feel ?? 'sin marca', async (t) => {
+    const { band, web } = setup(t);
+    await band.play(arrange(chart, 'C', chart.route, { ...timing, ...(feel && { feel }) }), 0, SIX);
+    const start = web.context.currentTime + 0.25 + 6;
+    web.run(30);
+    assert.deepEqual(pianoTimes(web.context, start).filter((beat) => beat >= 0 && beat < 24), beats);
+  });
+});
+
 test('al empezar suenan solo el metrónomo y el pad; el piano entra en el primer acorde de la introducción', async (t) => {
   for (const meter of [undefined, 6]) await t.test(String(meter ?? 4), async (t) => {
     const { band, web, heard } = setup(t);
