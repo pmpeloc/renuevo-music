@@ -1,31 +1,51 @@
 /** Volúmenes de 0 a 10. */
 export type Mix = { pad: number; click: number; clickAlways: boolean };
 
-/** Las notas grabadas, por su número midi. Las demás salen de la más cercana, más rápido o más lento. */
-export type Samples = Map<number, AudioBuffer>;
+/** Notas grabadas, por su número midi. Las demás salen de la más cercana, más rápido o más lento. */
+type Notes = Map<number, AudioBuffer>;
+/** `pad`: una nota del pad. `drone`: el fondo entero, por su tónica. */
+export type Samples = { piano: Notes; pad: Notes; drone: Notes };
 
-const NOTES: Record<string, number> = { C2: 36, A2: 45, C3: 48, Ds3: 51, Fs3: 54, A3: 57, C4: 60, Ds4: 63, Fs4: 66, A4: 69 };
+const PIANO: Record<string, number> = { C2: 36, A2: 45, C3: 48, Ds3: 51, Fs3: 54, A3: 57, C4: 60, Ds4: 63, Fs4: 66, A4: 69 };
+/**
+ * El pad ya viene con su ensanchado y su eco: los graba `scripts/generate-pad.mjs`. Armarlo en vivo gastaba dos tercios del
+ * procesador, y en el celular el sonido se cortaba.
+ */
+const PAD: Record<string, number> = { 'pad-55': 55, 'pad-61': 61, 'pad-67': 67, 'pad-73': 73, 'pad-79': 79, 'pad-85': 85 };
+const DRONE: Record<string, number> = { 'fondo-47': 47, 'fondo-51': 51, 'fondo-55': 55 };
+/** Lo que dura la vuelta de esas muestras, en segundos, y dónde empieza. Después de la vuelta siguen un poco: ahí no hay corte. */
+const LOOP = 6;
+const LOOP_START = 0.2;
+/** Están grabadas casi al doble de lo que tienen que sonar. */
+const PAD_FILE = 0.57;
 
 /** Con los volúmenes de fábrica nada tapa al piano. */
 const PAD_LEVEL = 0.4;
 const CLICK_LEVEL = 0.42;
 const USUAL = 6;
+/** Lo que tardan en entrar y en irse los acordes del pad y su fondo, en segundos. */
+const PAD_IN = 1;
+const PAD_OUT = 1;
+const DRONE_IN = 1;
+const DRONE_OUT = 0.8;
 
 const level = (value: number) => (value / USUAL) ** 1.6;
-const hertz = (midi: number) => 440 * 2 ** ((midi - 69) / 12);
 
 export async function loadSamples(): Promise<Samples> {
   // Para decodificar no hace falta que el sonido esté abierto, y sirve aunque lo cierren mientras tanto.
   const decoder = new OfflineAudioContext(1, 1, 44100);
-  return new Map(
-    await Promise.all(
-      Object.entries(NOTES).map(async ([name, midi]): Promise<[number, AudioBuffer]> => {
-        const response = await fetch(`/piano/${name}.mp3`);
-        if (!response.ok) throw new Error(`No se pudo bajar la nota ${name}`);
-        return [midi, await decoder.decodeAudioData(await response.arrayBuffer())];
-      }),
-    ),
-  );
+  const read = async (names: Record<string, number>): Promise<Notes> =>
+    new Map(
+      await Promise.all(
+        Object.entries(names).map(async ([name, midi]): Promise<[number, AudioBuffer]> => {
+          const response = await fetch(`/piano/${name}.mp3`);
+          if (!response.ok) throw new Error(`No se pudo bajar la nota ${name}`);
+          return [midi, await decoder.decodeAudioData(await response.arrayBuffer())];
+        }),
+      ),
+    );
+  const [piano, pad, drone] = await Promise.all([read(PIANO), read(PAD), read(DRONE)]);
+  return { piano, pad, drone };
 }
 
 /** El eco de una sala: ruido que se apaga, y cada vez más oscuro. */
@@ -48,7 +68,7 @@ export type Sound = ReturnType<typeof createSound>;
 /** El piano, el pad y el metrónomo. Los números salen de la maqueta que aprobó Misael: cambiarlos cambia cómo suena. */
 export function createSound(context: AudioContext, samples: Samples) {
   const sounding = new Set<AudioScheduledSourceNode>();
-  let drone: { tonic: number; gain: GainNode; sources: OscillatorNode[] } | null = null;
+  let drone: { tonic: number; gain: GainNode; sources: AudioScheduledSourceNode[] } | null = null;
 
   // --- Nodos ---
 
@@ -87,11 +107,26 @@ export function createSound(context: AudioContext, samples: Samples) {
     node.connect(to);
     return node;
   }
-  function oscillator(type: OscillatorType, frequency: number, detune = 0): OscillatorNode {
+  function oscillator(type: OscillatorType, frequency: number): OscillatorNode {
     const node = context.createOscillator();
     node.type = type;
     node.frequency.value = frequency;
-    node.detune.value = detune;
+    return node;
+  }
+  /** Una nota grabada, llevada a su altura. */
+  function recorded(notes: Notes, midi: number): AudioBufferSourceNode {
+    const nearest = [...notes.keys()].reduce((best, key) => (Math.abs(key - midi) < Math.abs(best - midi) ? key : best));
+    const node = context.createBufferSource();
+    node.buffer = notes.get(nearest)!;
+    node.playbackRate.value = 2 ** ((midi - nearest) / 12);
+    return node;
+  }
+  /** Una muestra del pad, que da vueltas hasta que la corten. */
+  function looped(notes: Notes, midi: number): AudioBufferSourceNode {
+    const node = recorded(notes, midi);
+    node.loop = true;
+    node.loopStart = LOOP_START;
+    node.loopEnd = LOOP_START + LOOP;
     return node;
   }
   function sound(source: AudioScheduledSourceNode, from: number, until?: number) {
@@ -118,23 +153,9 @@ export function createSound(context: AudioContext, samples: Samples) {
   const clicksWhileSinging = gain(0, clicks);
 
   const padLevel = gain(0, master);
-  const padRoom = reverb(room(context, { seconds: 6, attack: 4000, decay: 4, bright: 0.6, dark: 0.4 }), gain(0.9, padLevel));
-  const pad = filter('highpass', 95, 0, filter('peaking', 650, 3, gain(1, padLevel), 0.6), 0.5);
-  pad.connect(padRoom);
-  // Dos copias apenas atrasadas, que van y vienen, una de cada lado: lo hacen ancho.
-  for (const [side, seconds, sway] of [[-0.9, 0.013, 0.23], [0.9, 0.019, 0.17]]) {
-    const delay = context.createDelay(0.1);
-    delay.delayTime.value = seconds;
-    const wave = oscillator('sine', sway);
-    const depth = gain(0.004);
-    depth.connect(delay.delayTime);
-    wave.connect(depth);
-    wave.start();
-    const place = pan(side, padLevel);
-    place.connect(padRoom);
-    pad.connect(delay);
-    delay.connect(gain(0.6, place));
-  }
+
+  // Las notas lo usan. Si el navegador no lo tiene, que falle acá y se avise, y no a mitad de la canción.
+  context.createStereoPanner();
 
   // --- Los instrumentos ---
 
@@ -142,10 +163,7 @@ export function createSound(context: AudioContext, samples: Samples) {
     // Como una mano: nunca dos veces igual.
     const force = strength * (0.94 + Math.random() * 0.12);
     const from = time + Math.random() * 0.008;
-    const recorded = [...samples.keys()].reduce((best, key) => (Math.abs(key - midi) < Math.abs(best - midi) ? key : best));
-    const source = context.createBufferSource();
-    source.buffer = samples.get(recorded)!;
-    source.playbackRate.value = 2 ** ((midi - recorded) / 12);
+    const source = recorded(samples.piano, midi);
     const shape = gain(1, pan(Math.max(-0.3, Math.min(0.3, (midi - 58) / 60)), piano));
     shape.gain.setValueAtTime(force, from);
     shape.gain.setValueAtTime(force, from + length);
@@ -155,21 +173,23 @@ export function createSound(context: AudioContext, samples: Samples) {
   }
 
   function padChord(notes: [midi: number, strength: number][], time: number, length: number) {
-    const shape = gain(0, pad);
+    const end = time + length;
+    const shape = gain(0, padLevel);
+    // Entra y se va más despacio que un acorde seco: el eco, que ya está en la muestra, llega y se apaga después.
     shape.gain.setValueAtTime(0, time);
-    shape.gain.linearRampToValueAtTime(1, time + 0.9);
-    shape.gain.setValueAtTime(1, time + length);
-    shape.gain.linearRampToValueAtTime(0, time + length + 1.4);
+    // Un acorde muy corto no llega a abrirse del todo: si no, varios seguidos se amontonan.
+    const full = Math.min(1, length / PAD_IN);
+    shape.gain.linearRampToValueAtTime(full, time + full * PAD_IN);
+    shape.gain.setValueAtTime(full, end);
+    shape.gain.setTargetAtTime(0, end, PAD_OUT);
     const tone = filter('lowpass', 700, 0, shape, 0.4);
     tone.frequency.setValueAtTime(700, time);
     tone.frequency.linearRampToValueAtTime(1700, time + length * 0.6);
     tone.frequency.linearRampToValueAtTime(800, time + length + 1.4);
     for (const [midi, strength] of notes) {
-      for (const detune of [-7, 0, 7]) {
-        const source = oscillator(detune ? 'sawtooth' : 'triangle', hertz(midi), detune);
-        source.connect(gain(strength * (detune ? 0.05 : 0.11), pan(detune / 10, tone)));
-        sound(source, time, time + length + 1.5);
-      }
+      const source = looped(samples.pad, midi);
+      source.connect(gain(strength * PAD_FILE, tone));
+      sound(source, time, end + PAD_OUT * 5);
     }
   }
 
@@ -178,26 +198,20 @@ export function createSound(context: AudioContext, samples: Samples) {
     if (drone?.tonic === tonic) return;
     if (drone) {
       drone.gain.gain.cancelScheduledValues(time);
-      drone.gain.gain.setTargetAtTime(0, time, 0.5);
-      for (const source of drone.sources) source.stop(time + 4);
+      drone.gain.gain.setTargetAtTime(0, time, DRONE_OUT);
+      for (const source of drone.sources) source.stop(time + DRONE_OUT * 5);
     }
-    const shape = gain(0, pad);
+    const shape = gain(0, padLevel);
     shape.gain.setValueAtTime(0, time);
-    shape.gain.setTargetAtTime(1, time, 0.7);
+    shape.gain.setTargetAtTime(1, time, DRONE_IN);
     const tone = filter('lowpass', 1500, 0, shape, 1);
     const wave = oscillator('sine', 0.07);
     const depth = gain(600);
     depth.connect(tone.frequency);
     wave.connect(depth);
-    const sources = [wave];
-    const root = 45 + ((tonic + 3) % 12);
-    for (const [step, strength, high] of [[0, 0.8, 0], [7, 0.75, 0], [12, 0.8, 0], [19, 0.5, 0], [14, 0.22, 0], [24, 0.3, 1], [31, 0.18, 1]]) {
-      for (const [detune, side] of high ? [[-9, -0.9], [10, 0.9]] : [[-9, -0.9], [-3, -0.3], [4, 0.3], [10, 0.9]]) {
-        const source = oscillator(high ? 'sine' : 'sawtooth', hertz(root + step), detune);
-        source.connect(gain(strength * (high ? 0.06 : 0.045), pan(side, high ? shape : tone)));
-        sources.push(source);
-      }
-    }
+    const source = looped(samples.drone, 45 + ((tonic + 3) % 12));
+    source.connect(gain(PAD_FILE, tone));
+    const sources = [wave, source];
     for (const source of sources) sound(source, time);
     drone = { tonic, gain: shape, sources };
   }

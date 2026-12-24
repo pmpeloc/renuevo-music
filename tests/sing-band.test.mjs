@@ -61,7 +61,8 @@ function browser(t, { files = async () => ({ ok: true }), resume = async (contex
     createDynamicsCompressor() {
       return new Node({ threshold: new Param(), knee: new Param(), ratio: new Param(), attack: new Param(), release: new Param() });
     }
-    createConvolver() { return new Node(); }
+    convolvers = 0;
+    createConvolver() { this.convolvers++; return new Node(); }
     createDelay() { return new Node({ delayTime: new Param() }); }
     createStereoPanner() { return new Node({ pan: new Param() }); }
     createOscillator() { const source = new Source(); this.sources.push(source); return source; }
@@ -142,8 +143,10 @@ const isClick = ({ frequency }) => frequency.value === 1760 || frequency.value =
 const clicks = (context) => context.sources.filter(isClick);
 const audible = (source) => reaches(source) > 0;
 const rounded = (times) => times.map((time) => Math.round(time * 100) / 100);
-const isPiano = (source) => Boolean(source.buffer);
+const isPad = ({ buffer }) => /pad-|fondo-/.test(buffer?.file ?? '');
+const isPiano = (source) => Boolean(source.buffer) && !isPad(source);
 const FILES = { C2: 36, A2: 45, C3: 48, Ds3: 51, Fs3: 54, A3: 57, C4: 60, Ds4: 63, Fs4: 66, A4: 69 };
+const PADS = ['pad-55', 'pad-61', 'pad-67', 'pad-73', 'pad-79', 'pad-85', 'fondo-47', 'fondo-51', 'fondo-55'];
 const midiOf = ({ buffer, playbackRate }) =>
   Math.round(FILES[buffer.file.match(/(\w+)\.mp3/)[1]] + 12 * Math.log2(playbackRate.value));
 /** Las notas del piano que arrancan con un compás. */
@@ -217,9 +220,9 @@ test('«Metrónomo durante toda la canción» deja el clic, y los volúmenes cam
   band.update({ mix: { ...MIX, click: 0, clickAlways: true } });
   assert.ok(!clicks(web.context).some(audible));
 
-  // Los acordes del pad, y su fondo, que no para. Van también a su reverberación, que sale por el mismo volumen.
-  const pads = web.context.sources.filter((s) => !isPiano(s) && s.frequency.value > 50 && !(s.stopped - s.started < 0.1));
-  assert.ok(pads.length > 20 && pads.every(audible));
+  // Los acordes del pad, y su fondo, que no para.
+  const pads = web.context.sources.filter(isPad);
+  assert.ok(pads.length > 10 && pads.every(audible));
   band.update({ mix: { ...MIX, pad: 0 } });
   assert.ok(!pads.some(audible));
   assert.ok(web.context.sources.filter(isPiano).every(audible));
@@ -236,8 +239,8 @@ test('de fábrica el piano queda por encima del pad y del metrónomo', async (t)
   // Los volúmenes de la maqueta: pad 0,4 y metrónomo 0,42, antes de los 0,93 de la salida.
   const near = (value, expected) => assert.ok(Math.abs(value - expected) < 1e-9, `${value} ≠ ${expected}`);
   near(loudest(clicks(web.context)), 0.42 * 0.93);
-  // La nota central de cada acorde del pad; el fondo no lleva triángulos.
-  near(loudest(rest.filter(({ type, frequency }) => type === 'triangle' && frequency.value < 1000)), 0.9 * 0.11 * 0.4 * 0.93);
+  // La nota más fuerte de cada acorde del pad. 0,57 es lo que hay que bajar la muestra.
+  near(loudest(rest.filter((source) => isPad(source) && source.buffer.file.includes('pad-'))), 0.9 * 0.57 * 0.4 * 0.93);
   band.update({ mix: { ...MIX, pad: 10, click: 10 } });
   near(loudest(clicks(web.context)), (10 / 6) ** 1.6 * 0.42 * 0.93);
 });
@@ -281,6 +284,20 @@ test('la marca pasa a cada línea medio pulso antes de que entre, también a tem
   }
 });
 
+test('el pad sale de muestras que dan vueltas, y casi no usa osciladores', async (t) => {
+  // Armado en vivo gastaba dos tercios del procesador, y en el celular el sonido se cortaba.
+  const { band, web } = setup(t);
+  await band.play(song, null, STATE);
+  web.run(20);
+  const pads = web.context.sources.filter(isPad);
+  assert.ok(pads.length > 10 && pads.every(({ loop, loopStart, loopEnd }) => loop && loopEnd - loopStart === 6));
+  const drones = pads.filter(({ buffer }) => buffer.file.includes('fondo-'));
+  assert.equal(drones.length, 1, 'un solo fondo mientras no cambia el tono');
+  const oscillators = web.context.sources.filter((source) => !source.buffer && !clicks(web.context).includes(source));
+  assert.ok(oscillators.every(({ frequency }) => frequency.value === 0.07 || frequency.value > 2000), 'el vaivén del fondo y el brillo del clic');
+  assert.equal(web.context.convolvers, 1, 'queda un solo eco en vivo, el del piano');
+});
+
 test('se programa un compás por vez', async (t) => {
   const { band, web } = setup(t);
   await band.play(song, null, STATE);
@@ -321,7 +338,7 @@ test('tres toques seguidos mientras carga dejan uno solo, el último', async (t)
   await Promise.all([band.play(song, 1, STATE), band.play(song, 2, STATE), band.play(song, 3, STATE)]);
   web.run(1);
   assert.equal(web.contexts.length, 1);
-  assert.equal(web.asked.length, 10, 'cada nota se baja una sola vez');
+  assert.equal(web.asked.length, 19, 'cada nota se baja una sola vez');
   assert.deepEqual(heard.lines.map(([line]) => line), [3]);
   assert.deepEqual(rounded(clicks(web.context).map(({ started }) => started)).slice(0, 2), [10.25, 11.25]);
   assert.equal(heard.ends, 0);
@@ -403,7 +420,7 @@ test('esconder la página, o una llamada, corta todo y avisa una sola vez', asyn
       await band.play(song, null, STATE);
       web.run(1);
       assert.equal(web.context.state, 'running');
-      assert.equal(web.asked.length, 10, 'no baja las notas de nuevo');
+      assert.equal(web.asked.length, 19, 'no baja las notas de nuevo');
     });
   }
 });
@@ -481,7 +498,7 @@ test('en iPhone pide el parlante antes de abrir el sonido', async (t) => {
 });
 
 test('el piano está en la app con su licencia', () => {
-  for (const note of Object.keys(FILES)) assert.ok(existsSync(`public/piano/${note}.mp3`), note);
+  for (const note of [...Object.keys(FILES), ...PADS]) assert.ok(existsSync(`public/piano/${note}.mp3`), note);
   assert.match(readFileSync('public/piano/LICENCIA.md', 'utf8'), /Alexander Holm/);
   assert.equal(existsSync('docs/duet/maquetas/piano'), false);
 });

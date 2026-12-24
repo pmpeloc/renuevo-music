@@ -83,7 +83,8 @@ export function createBand(o: BandOptions): Band {
 
   function open(): Stage {
     audioSession('playback');
-    const context = new AudioContext();
+    // Más margen contra los cortes, a cambio de unas centésimas de demora que al cantar no se notan.
+    const context = new AudioContext({ latencyHint: 'playback' });
     // Una llamada o el bloqueo del celular lo cortan sin avisar.
     context.onstatechange = () => {
       if (song && context.state !== 'running') finish();
