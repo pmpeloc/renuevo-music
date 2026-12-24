@@ -157,3 +157,14 @@ test('un intento guardado con dos decimales da lo mismo', () => {
   assert.equal(after.clear, before.clear);
   assert.match(ANALYSIS_VERSION, /^\d+$/);
 });
+
+test('la afinación general se descuenta antes de contar las notas', () => {
+  const tune = flat(TUNES['mayor movida']);
+  const wobble = (note, i) => ({ ...note, midi: note.midi + (i % 2 ? 0.15 : -0.15) });
+  const even = take(tune);
+  even.notes = even.notes.map(wobble);
+  const high = take(tune, { tuning: 0.4 });
+  high.notes = high.notes.map(wobble).map((note) => ({ ...note, midi: note.midi + 0.4 }));
+  const [a, b] = [readKey(even), readKey(high)];
+  assert.deepEqual([b.low, b.high, b.options[0].key], [a.low, a.high, a.options[0].key]);
+});
