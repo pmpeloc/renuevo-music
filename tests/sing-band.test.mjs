@@ -678,3 +678,22 @@ test('si la voz entra en medio de un compás, desde el comienzo dice cuánto fal
   assert.deepEqual(heard.rests.map(([bars, time]) => [bars, Math.round(time - start)]), [[2, 3], [2, 5], [1, 9]]);
   assert.deepEqual(rounded(heard.counts.map(([, time]) => time - start)).map(Math.round), [0, 1, 2, 3, 10, 11, 12, 13]);
 });
+
+test('un riff de la grabación se toca nota por nota, y lo demás empuja en corcheas', async (t) => {
+  const { band, web } = setup(t);
+  const { chart } = parseChart('{Intro}\n[C] [G]\n{Verso}\n[F]Luz [C]mía [G]hoy [C]fin');
+  const riffs = [{ notes: [[0, 0.5, 0], [1.5, 0.5, -5], [4, 0.5, 3]], at: [0] }];
+  const arrangement = arrange(chart, 'C', chart.route, { signature: signatureOf(chart), beats: {}, feel: 'drive', riffs });
+  assert.deepEqual(arrangement.bars.slice(-6).map(({ riff }) => riff), [[[0, 0.5, 0], [1.5, 0.5, -5]], [[0, 0.5, 3]], undefined, undefined, undefined, undefined]);
+  await band.play(arrangement, 0, STATE); // en re, a un pulso por segundo
+  const start = web.context.currentTime + 0.25 + 3;
+  web.run(24);
+  const at = (beat) => pianoAt(web.context, start + beat);
+  assert.deepEqual([-3, 0, 0.5, 1.5, 2, 4, 5].map(at), [[], [50, 62], [], [45, 57], [], [53, 65], []]);
+  // El verso, en fa (sol en re): el bajo en cada corchea y el acorde en cada pulso.
+  for (const beat of [8, 9, 10, 11]) assert.equal(at(beat).length, 4);
+  for (const beat of [8.5, 9.5, 11.5]) assert.deepEqual(at(beat), [43]);
+  // El último acorde queda sonando solo.
+  assert.ok(at(20).length > 1);
+  assert.deepEqual(at(20.5), []);
+});

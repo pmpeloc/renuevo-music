@@ -175,7 +175,26 @@ export function createBand(o: BandOptions): Band {
 
     sound.hold(tonic, start);
     sound.pad([[bass + 12, 0.9], [low, 0.8], [middle, 0.8], [high, 0.8], [high + 12, 0.25]], start, length - 0.1);
-    if (!bar.quiet) {
+    const drive = song.arrangement.feel === 'drive' && meter === 4;
+    const riff = !last && !bar.quiet && bar.riff;
+    if (riff) {
+      // En octavas, como el bajo y la guitarra juntos: la de arriba es la que se oye en el parlante del celular.
+      const root = voicing({ root: 0, steps: [0, 4, 7], bass: 0 }, tonic, null).bass;
+      for (const [at, long, step] of riff) {
+        const beat = at - song.skip;
+        if (beat < 0) continue;
+        const accent = beat % 1 === 0 ? 1 : 0.8;
+        sound.note(root + step, start + beat * pulse, long * pulse, 0.5 * accent);
+        sound.note(root + step + 12, start + beat * pulse + 0.004, long * pulse, 0.62 * accent);
+      }
+    } else if (!bar.quiet && drive && !last) {
+      // La izquierda en corcheas y la derecha en cada pulso, todo corto.
+      for (let i = 0; i < beats * 2; i++) {
+        const time = start + (i / 2) * pulse;
+        sound.note(bass, time, 0.42 * pulse, i % 2 ? 0.36 : 0.54);
+        if (i % 2 === 0) upper.forEach((midi, j) => sound.note(midi, time + 0.004 + j * 0.006, 0.7 * pulse, i ? 0.34 : 0.48));
+      }
+    } else if (!bar.quiet) {
       sound.note(bass, start, length - 0.05, 0.62);
       sound.note(bass + 12, start + 0.006, length - 0.05, 0.34);
       upper.forEach((midi, i) => sound.note(midi, start + 0.01 + i * 0.013, length - 0.1, 0.46));
@@ -197,7 +216,7 @@ export function createBand(o: BandOptions): Band {
       [3, 0.95, 0.26, [high]],
       [3.5, 0.5, 0.17, [middle]],
     ];
-    for (const [beat, long, strength, notes] of last || bar.quiet ? [] : figures) {
+    for (const [beat, long, strength, notes] of last || bar.quiet || riff || drive ? [] : figures) {
       if (beat >= beats) continue;
       notes.forEach((midi, i) => sound.note(midi, start + beat * pulse + i * 0.012, Math.min(long, beats - beat) * pulse, strength));
     }

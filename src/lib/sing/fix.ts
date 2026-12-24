@@ -42,10 +42,13 @@ export function tempoChange(
   { bpm, beats }: TempoDraft,
 ): Partial<Pick<SongTempo, 'bpm' | 'timing'>> | null {
   const before = savedBeats(saved?.timing ?? null, signature);
-  // Lo medido en la grabación no se corrige acá y no se pierde, salvo la voz si ya son otros acordes.
+  // Lo medido en la grabación no se corrige acá y no se pierde, salvo la voz y los riffs si ya son otros acordes.
+  const same = saved?.timing?.signature === signature ? saved.timing : null;
   const meter = {
     ...(saved?.timing?.meter === 6 && { meter: 6 as const }),
-    ...(saved?.timing?.voice && saved.timing.signature === signature && { voice: saved.timing.voice }),
+    ...(saved?.timing?.feel && { feel: saved.timing.feel }),
+    ...(same?.voice && { voice: same.voice }),
+    ...(same?.riffs && { riffs: same.riffs }),
   };
   const after = savedBeats({ signature, beats, ...meter }, signature);
   const change = {

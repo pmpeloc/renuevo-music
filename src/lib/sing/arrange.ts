@@ -14,14 +14,26 @@ export type Entry = { line: number; beat: number; ahead?: number };
  * Lo que dura un acorde, sea o no un compás de los de la partitura. `quiet`: sin piano, solo el
  * pad.
  */
-export type Bar = { chord: SingChord; beats: number; entries: Entry[]; quiet?: true };
+/** Una nota escrita: pulso, duración y semitonos desde la tónica de la canción. */
+export type RiffNote = [beat: number, length: number, step: number];
+/** `riff`: lo que toca el piano en lugar del acorde. */
+export type Bar = { chord: SingChord; beats: number; entries: Entry[]; quiet?: true; riff?: RiffNote[] };
 /** `part`: el nombre de la sección, solo en su primera línea. `music`: suena y no se canta; ahí `part` dice qué es. */
 export type SingLine = { text: string; part: string | null; music?: true };
-export type Arrangement = { bars: Bar[]; lines: SingLine[]; signature: string; meter?: 6 };
+export type Arrangement = { bars: Bar[]; lines: SingLine[]; signature: string; meter?: 6; feel?: 'drive' };
 /** Cuántos pulsos dura cada acorde, de 1 a 32. La clave es su lugar entre los acordes del texto guardado. */
 /** `meter: 6`: va en 6/8 y el pulso es la corchea; el tempo se da en negras. Es de la canción, no de sus acordes: vale aunque cambien. */
 /** `voice`: cuántos pulsos antes de su primer acorde se empieza a cantar cada línea, medido en la grabación; negativo, después. Sin eso se calcula por las sílabas. */
-export type Timing = { signature: string; beats: Record<string, number>; meter?: 6; voice?: Record<string, number> };
+/** `feel: 'drive'`: el piano empuja en corcheas, como una banda de rock, y no como en una balada. Es de la canción, como `meter`. */
+/** `riffs`: melodías de la grabación, y en qué acordes empieza cada una. Siguen por los acordes que haga falta. */
+export type Timing = {
+  signature: string;
+  beats: Record<string, number>;
+  meter?: 6;
+  feel?: 'drive';
+  voice?: Record<string, number>;
+  riffs?: { notes: RiffNote[]; at: number[] }[];
+};
 
 export const USUAL_BEATS = 4;
 /** Los pulsos de un compás, que es lo que dura un acorde si nadie dijo otra cosa. */
@@ -128,7 +140,7 @@ export const lineText = (segments: Segment[]) => segments.map(({ text }) => text
  * Lo que se canta mientras suena un acorde: el resto de su renglón y, si se adelantan, comienzos de los que siguen. `before`: pulsos
  * desde el primer acorde de la línea que empieza hasta este; -1 si la voz va antes que sus acordes.
  */
-type Slot = { chord: SingChord | null; beats: number; own: number; early: { line: number | null; syllables: number; before: number }[]; starts: number | null; before: number };
+type Slot = { chord: SingChord | null; beats: number; own: number; early: { line: number | null; syllables: number; before: number }[]; starts: number | null; before: number; riff?: RiffNote[] };
 
 /**
  * Pasa los acordes a compases. Las palabras que siguen a un acorde en su renglón arrancan con él; las del renglón
@@ -149,6 +161,8 @@ export function arrange(chart: Chart, original: MusicalKey, route: string[], tim
   // Los pulsos de los acordes que van antes de la voz: los de su renglón y, al comenzar una parte, uno suelto arriba.
   let ahead = 0;
   let carry = false;
+  /** Lo que queda del riff que está sonando, en pulsos desde el acorde que sigue. */
+  let riff: RiffNote[] = [];
 
   for (const { part, first, segments, music } of routeLines(chart, route)) {
     if (first) {
@@ -174,6 +188,10 @@ export function arrange(chart: Chart, original: MusicalKey, route: string[], tim
         own = true;
         const beats = beatsOf(timing, signature, index);
         slots.push({ chord: readChord(chord, original), beats, own: 0, early: [], starts: opens ? lines.length - 1 : null, before: 0 });
+        if (timing?.signature === signature) riff = timing.riffs?.find(({ at }) => at.includes(index))?.notes ?? riff;
+        const now = riff.filter(([beat]) => beat < beats);
+        if (now.length) slots.at(-1)!.riff = now;
+        riff = later(riff, beats);
         if (!started || carry) ahead += beats;
         opens = false;
       }
@@ -208,7 +226,7 @@ export function arrange(chart: Chart, original: MusicalKey, route: string[], tim
     sum += slot.beats;
     const entries = slotEntries(slot, pace);
     if (slot.chord || i === 0) {
-      bars.push({ chord: slot.chord ?? opening, beats: slot.beats, entries });
+      bars.push({ chord: slot.chord ?? opening, beats: slot.beats, entries, ...(slot.riff && { riff: slot.riff }) });
     } else {
       // No se entiende: sigue sonando el anterior.
       const bar = bars.at(-1)!;
@@ -217,8 +235,12 @@ export function arrange(chart: Chart, original: MusicalKey, route: string[], tim
     }
   });
   for (const { line, slot, early } of heard) sing(bars, line, starts[slot], early);
-  return { bars, lines, signature, ...(usual === 6 && { meter: 6 }) };
+  return { bars, lines, signature, ...(usual === 6 && { meter: 6 }), ...(timing?.feel === 'drive' && { feel: 'drive' }) };
 }
+
+/** Las notas que quedan pasados esos pulsos. */
+const later = (riff: RiffNote[], beats: number) =>
+  riff.filter(([beat]) => beat >= beats).map(([beat, length, step]): RiffNote => [beat - beats, length, step]);
 
 function readChord(text: string, original: MusicalKey): SingChord | null {
   const chord = parseChord(text);
@@ -274,13 +296,14 @@ export function entrance(arrangement: Arrangement, line: number): { arrangement:
   let cut = voice - early;
   while (cut < 0) cut += bars[--first].beats;
   const count = Math.max(0, countOf(arrangement) - early);
-  const { chord, beats, entries } = bars[first];
+  const { chord, beats, entries, riff } = bars[first];
   const after = bars.slice(first + 1);
   const rest: Bar = {
     chord,
     // Si entra cuando ya termina el último acorde, se toca un compás más para cantarla.
     beats: beats - cut || (after.length ? 0 : barOf(arrangement)),
     entries: entries.filter((entry) => entry.line >= line).map((entry) => ({ ...entry, beat: entry.beat - cut })),
+    ...(riff && { riff: later(riff, cut) }),
   };
   const head: Bar[] =
     cut > 0 && !early && after.length
