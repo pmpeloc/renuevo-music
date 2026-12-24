@@ -1,0 +1,34 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
+import type { SongTempo } from '../types/index.ts';
+import { supabase } from './supabase.ts';
+
+// En los tests se pasa un cliente simulado.
+type Client = Pick<SupabaseClient, 'from'>;
+
+/** `null` si nadie cargó nada de esa canción. Si no se pudo leer, falla: no es lo mismo. */
+export async function loadTempo(songId: string, client: Client = supabase): Promise<SongTempo | null> {
+  const { data, error } = await client.from('song_tempo').select('*').eq('song_id', songId).maybeSingle();
+  if (error) throw new Error(`No se pudo leer el tempo: ${error.message}`);
+  return data;
+}
+
+/** Guarda para todos. Lo que no viene en `change` queda como estaba. */
+export async function saveTempo(
+  songId: string,
+  change: Partial<Pick<SongTempo, 'bpm' | 'timing'>>,
+  profileId: string | null,
+  client: Client = supabase,
+): Promise<boolean> {
+  // Al guardar encima de una fila que ya existe, solo cambian las columnas que van acá.
+  const { error } = await client.from('song_tempo').upsert(
+    {
+      song_id: songId,
+      ...(change.bpm === undefined ? {} : { bpm: change.bpm }),
+      ...(change.timing === undefined ? {} : { timing: change.timing }),
+      updated_by: profileId,
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: 'song_id' },
+  );
+  return !error;
+}

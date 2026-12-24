@@ -114,6 +114,9 @@ test('con otros acordes en el texto, los tiempos no se aplican', () => {
 });
 
 test('un tiempo imposible vale 4 pulsos', () => {
+  const { chart } = parseChart(SONG);
+  const plain = arrange(chart, 'C', chart.route, null);
+  assert.deepEqual(arrange(chart, 'C', chart.route, { signature: plain.signature }), plain);
   const { bars } = play(SONG, { beats: { 0: 0, 1: 33, 2: 2.5, 3: '8', 4: null, 5: 1, 6: 32 } });
   assert.deepEqual(bars.slice(2, 9).map(({ beats }) => beats), [4, 4, 4, 4, 4, 1, 32]);
 });

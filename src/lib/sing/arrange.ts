@@ -55,7 +55,7 @@ export function routeLines(chart: Chart, route: string[]): RouteLine[] {
 
 /** Lo corregido, si es de estos acordes. Lo que no se entiende vale 4 pulsos. */
 export function beatsOf(timing: Timing | null, signature: string, index: number): number {
-  const beats = timing?.signature === signature ? timing.beats[index] : undefined;
+  const beats = timing?.signature === signature ? timing.beats?.[index] : undefined;
   return Number.isInteger(beats) && beats! >= BEATS_RANGE.min && beats! <= BEATS_RANGE.max ? beats! : USUAL_BEATS;
 }
 

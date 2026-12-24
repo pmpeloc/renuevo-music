@@ -1,3 +1,5 @@
+import type { Timing } from '../lib/sing/arrange.ts';
+
 // ============================================================
 // TIPOS GLOBALES — Renuevo Music App
 // ============================================================
@@ -134,6 +136,16 @@ export interface SongChartVersion {
   source: SongChart['source'];
   source_url: string | null;
   reviewed: boolean;
+  updated_by: string | null;
+  updated_at: string;
+}
+
+/** Sin fila, o con un campo vacío, no se sabe: 72 BPM estimados y un compás por acorde. */
+export interface SongTempo {
+  song_id: string;
+  /** El original de la canción, de 40 a 220. */
+  bpm: number | null;
+  timing: Timing | null;
   updated_by: string | null;
   updated_at: string;
 }
