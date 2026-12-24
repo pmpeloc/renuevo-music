@@ -5,4 +5,4 @@ Origen: https://github.com/sfzinstruments/SalamanderGrandPiano. Estas 10 notas, 
 La licencia pide nombrar al autor: la app lo muestra en el panel «Sonido».
 `Ds` es Re sostenido y `Fs`, Fa sostenido: el nombre del archivo es la nota y la octava.
 
-Las muestras `pad-*` y `fondo-*` son propias: las graba `scripts/generate-pad.mjs`. El número es la nota, en midi.
+Las muestras `pad-*` y `fondo-*` son propias: las graba `scripts/generate-pad.mjs`. Las `organo-*`, `scripts/generate-organ.mjs`. El número es la nota, en midi.

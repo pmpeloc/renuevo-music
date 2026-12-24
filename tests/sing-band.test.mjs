@@ -792,3 +792,25 @@ test('en un corte de la banda no queda el pad de fondo, y el metrónomo hace de 
   const heard = clicks(web.context).filter(audible).map(({ started }) => Math.round(started - start));
   assert.deepEqual([...new Set(heard)], [-3, -2, -1, 2, 3, 4, 5, 6, 7]);
 });
+
+test('si en la grabación es un órgano, toca con ese sonido y corta al soltar la tecla', async (t) => {
+  const { chart } = parseChart('{Intro}\n[C] [G]\n{Verso}\n[F]Luz [C]mía [G]hoy [C]fin');
+  const timing = { signature: signatureOf(chart), beats: {}, feel: 'steady', riffs: [{ notes: [[0, 0.5, 0]], at: [0] }] };
+  const { band, web } = setup(t);
+  const isOrgan = ({ buffer }) => /organo-/.test(buffer?.file ?? '');
+  await band.play(arrange(chart, 'C', chart.route, timing), 0, STATE);
+  assert.ok(!web.asked.some((url) => url.includes('organo')), 'las demás canciones no lo bajan');
+  await band.play(arrange(chart, 'C', chart.route, { ...timing, sound: 'organ' }), 0, STATE);
+  const from = web.context.currentTime;
+  const start = from + 0.4 + 0.2 + 3;
+  web.run(12);
+  const files = web.asked.filter((url) => url.includes('organo'));
+  assert.equal(files.length, 9);
+  for (const url of files) assert.ok(existsSync(`public${url}`), url);
+  const keys = web.context.sources.filter((source) => source.started > from + 2 && source.buffer && !isPad(source));
+  assert.ok(keys.length > 4 && keys.every(isOrgan), 'ni una nota de piano');
+  const first = keys.reduce((a, b) => (b.started < a.started ? b : a));
+  assert.ok(Math.abs(first.started - start) < 0.5 && first.loop);
+  assert.ok(Math.abs(first.stopped - first.started - 0.62) < 0.01, 'medio pulso y se calla');
+  band.stop();
+});

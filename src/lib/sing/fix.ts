@@ -47,6 +47,7 @@ export function tempoChange(
   const meter = {
     ...(saved?.timing?.meter === 6 && { meter: 6 as const }),
     ...(saved?.timing?.feel && { feel: saved.timing.feel }),
+    ...(saved?.timing?.sound && { sound: saved.timing.sound }),
     ...(same?.voice && { voice: same.voice }),
     ...(same?.riffs && { riffs: same.riffs }),
     ...(same?.force && { force: same.force }),

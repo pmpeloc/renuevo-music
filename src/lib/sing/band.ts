@@ -2,7 +2,7 @@ import type { MusicalKey } from '../../types/index.ts';
 import { interval } from '../chords.ts';
 import { audioSession } from '../voice/player.ts';
 import { USUAL_BEATS, barOf, entrance, restsOf, startAt, type Arrangement, type Bar } from './arrange.ts';
-import { createSound, loadSamples, type Mix, type Samples, type Sound } from './sound.ts';
+import { createSound, loadOrgan, loadSamples, type Mix, type Samples, type Sound } from './sound.ts';
 import { voicing } from './voicing.ts';
 
 export type { Mix } from './sound.ts';
@@ -174,6 +174,7 @@ export function createBand(o: BandOptions): Band {
     const [low, middle, high] = upper;
     song.voices = upper;
 
+    const play = song.arrangement.sound === 'organ' ? sound.organ : sound.note;
     const drive = song.arrangement.feel === 'drive' && meter === 4;
     const riff = !last && !bar.quiet && bar.riff;
     // Una banda no tiene pad: acompaña la cuenta y los acordes largos. En un riff, un corte o acordes que corren, los embarraba.
@@ -185,14 +186,14 @@ export function createBand(o: BandOptions): Band {
       for (const [at, long, step, strength = 0.5] of riff) {
         const beat = at - song.skip;
         if (beat < 0) continue;
-        sound.note(root + step, start + beat * pulse, long * pulse, strength * (beat % 1 === 0 ? 1 : 0.8));
+        play(root + step, start + beat * pulse, long * pulse, strength * (beat % 1 === 0 ? 1 : 0.8));
       }
     } else if (!bar.quiet && drive && !last) {
       // El bajo en corcheas, ligado, y la derecha sostiene el acorde y lo repite, más suave, cada dos pulsos.
-      for (let i = 0; i < beats * 2; i++) sound.note(bass, start + (i / 2) * pulse, 0.48 * pulse, i % 2 ? 0.34 : 0.5);
+      for (let i = 0; i < beats * 2; i++) play(bass, start + (i / 2) * pulse, 0.48 * pulse, i % 2 ? 0.34 : 0.5);
       for (let beat = 0; beat < beats; beat += 2) {
         const long = Math.min(2, beats - beat) * pulse - 0.03;
-        upper.forEach((midi, i) => sound.note(midi, start + beat * pulse + 0.004 + i * 0.008, long, beat ? 0.36 : 0.5));
+        upper.forEach((midi, i) => play(midi, start + beat * pulse + 0.004 + i * 0.008, long, beat ? 0.36 : 0.5));
       }
     }
     // En 6/8, dos grupos de tres: el segundo se apoya como el pulso 2 de un compás de cuatro.
@@ -229,12 +230,12 @@ export function createBand(o: BandOptions): Band {
       const time = start + from * pulse;
       const room = (strikes[n + 1] ?? beats) - from;
       const rings = room * pulse;
-      sound.note(bass, time, rings - 0.05, 0.62 * push);
-      sound.note(bass + 12, time + 0.006, rings - 0.05, 0.34 * push);
-      upper.forEach((midi, i) => sound.note(midi, time + 0.01 + i * 0.013, rings - 0.1, 0.46 * push));
+      play(bass, time, rings - 0.05, 0.62 * push);
+      play(bass + 12, time + 0.006, rings - 0.05, 0.34 * push);
+      upper.forEach((midi, i) => play(midi, time + 0.01 + i * 0.013, rings - 0.1, 0.46 * push));
       for (const [beat, long, strength, notes] of last ? [] : played) {
         if (beat >= room) continue;
-        notes.forEach((midi, i) => sound.note(midi, time + beat * pulse + i * 0.012, Math.min(long, room - beat) * pulse, strength));
+        notes.forEach((midi, i) => play(midi, time + beat * pulse + i * 0.012, Math.min(long, room - beat) * pulse, strength));
       }
     });
 
@@ -299,6 +300,7 @@ export function createBand(o: BandOptions): Band {
       let notes: Samples;
       try {
         notes = await load();
+        if (arrangement.sound === 'organ') notes.organ ??= await loadOrgan();
       } catch {
         if (mine === turn) fail('load');
         return;

@@ -20,7 +20,7 @@ export type RiffNote = [beat: number, length: number, step: number, strength?: n
 export type Bar = { chord: SingChord; beats: number; entries: Entry[]; quiet?: true; riff?: RiffNote[]; over?: true; force?: Force; down?: true; half?: true };
 /** `part`: el nombre de la sección, solo en su primera línea. `music`: suena y no se canta; ahí `part` dice qué es. */
 export type SingLine = { text: string; part: string | null; music?: true };
-export type Arrangement = { bars: Bar[]; lines: SingLine[]; signature: string; meter?: 6; feel?: Feel };
+export type Arrangement = { bars: Bar[]; lines: SingLine[]; signature: string; meter?: 6; feel?: Feel; sound?: 'organ' };
 /** Cuántos pulsos dura cada acorde, de 1 a 32. La clave es su lugar entre los acordes del texto guardado. */
 /** `meter: 6`: va en 6/8 y el pulso es la corchea; el tempo se da en negras. Es de la canción, no de sus acordes: vale aunque cambien. */
 /** `voice`: cuántos pulsos antes de su primer acorde se empieza a cantar cada línea, medido en la grabación; negativo, después. Sin eso se calcula por las sílabas. */
@@ -38,6 +38,8 @@ export type Timing = {
   voice?: Record<string, number>;
   riffs?: { notes: RiffNote[]; at: number[]; beats?: number; over?: true }[];
   force?: { route: string; from: [pulse: number, force: Force][] };
+  /** Con qué suena lo que toca el piano, si en la grabación es otro teclado. */
+  sound?: 'organ';
   /** Las partes que empiezan en la mitad de un compás, por su primer acorde. */
   half?: number[];
 };
@@ -261,7 +263,7 @@ export function arrange(chart: Chart, original: MusicalKey, route: string[], tim
     }
   });
   for (const { line, slot, early } of heard) sing(bars, line, starts[slot], early);
-  return { bars, lines, signature, ...(usual === 6 && { meter: 6 }), ...(timing?.feel && { feel: timing.feel }) };
+  return { bars, lines, signature, ...(usual === 6 && { meter: 6 }), ...(timing?.feel && { feel: timing.feel }), ...(timing?.sound && { sound: timing.sound }) };
 }
 
 /** Las notas que quedan pasados esos pulsos. */

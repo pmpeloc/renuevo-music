@@ -3,8 +3,8 @@ export type Mix = { pad: number; click: number; clickAlways: boolean };
 
 /** Notas grabadas, por su número midi. Las demás salen de la más cercana, más rápido o más lento. */
 type Notes = Map<number, AudioBuffer>;
-/** `pad`: una nota del pad. `drone`: el fondo entero, por su tónica. */
-export type Samples = { piano: Notes; pad: Notes; drone: Notes };
+/** `pad`: una nota del pad. `drone`: el fondo entero, por su tónica. `organ`: solo si la canción lo usa. */
+export type Samples = { piano: Notes; pad: Notes; drone: Notes; organ?: Notes };
 
 const PIANO: Record<string, number> = { C2: 36, A2: 45, C3: 48, Ds3: 51, Fs3: 54, A3: 57, C4: 60, Ds4: 63, Fs4: 66, A4: 69 };
 /**
@@ -13,6 +13,8 @@ const PIANO: Record<string, number> = { C2: 36, A2: 45, C3: 48, Ds3: 51, Fs3: 54
  */
 const PAD: Record<string, number> = { 'pad-55': 55, 'pad-61': 61, 'pad-67': 67, 'pad-73': 73, 'pad-79': 79, 'pad-85': 85 };
 const DRONE: Record<string, number> = { 'fondo-47': 47, 'fondo-51': 51, 'fondo-55': 55 };
+/** El órgano también está grabado, por `scripts/generate-organ.mjs`. */
+const ORGAN = Object.fromEntries([36, 42, 48, 54, 60, 66, 72, 78, 84].map((midi) => [`organo-${midi}`, midi]));
 /** Lo que dura la vuelta de esas muestras, en segundos, y dónde empieza. Después de la vuelta siguen un poco: ahí no hay corte. */
 const LOOP = 6;
 const LOOP_START = 0.2;
@@ -22,6 +24,8 @@ const PAD_FILE = 0.57;
 /** Con los volúmenes de fábrica nada tapa al piano. */
 const PAD_LEVEL = 0.4;
 const CLICK_LEVEL = 0.42;
+/** Para que el órgano suene tan fuerte como el piano. */
+const ORGAN_LEVEL = 0.42;
 const USUAL = 6;
 /** Lo que tardan en entrar y en irse los acordes del pad y su fondo, en segundos. */
 const PAD_IN = 1;
@@ -31,19 +35,23 @@ const DRONE_OUT = 0.8;
 
 const level = (value: number) => (value / USUAL) ** 1.6;
 
-export async function loadSamples(): Promise<Samples> {
+async function read(names: Record<string, number>): Promise<Notes> {
   // Para decodificar no hace falta que el sonido esté abierto, y sirve aunque lo cierren mientras tanto.
   const decoder = new OfflineAudioContext(1, 1, 44100);
-  const read = async (names: Record<string, number>): Promise<Notes> =>
-    new Map(
-      await Promise.all(
-        Object.entries(names).map(async ([name, midi]): Promise<[number, AudioBuffer]> => {
-          const response = await fetch(`/piano/${name}.mp3`);
-          if (!response.ok) throw new Error(`No se pudo bajar la nota ${name}`);
-          return [midi, await decoder.decodeAudioData(await response.arrayBuffer())];
-        }),
-      ),
-    );
+  return new Map(
+    await Promise.all(
+      Object.entries(names).map(async ([name, midi]): Promise<[number, AudioBuffer]> => {
+        const response = await fetch(`/piano/${name}.mp3`);
+        if (!response.ok) throw new Error(`No se pudo bajar la nota ${name}`);
+        return [midi, await decoder.decodeAudioData(await response.arrayBuffer())];
+      }),
+    ),
+  );
+}
+
+export const loadOrgan = () => read(ORGAN);
+
+export async function loadSamples(): Promise<Samples> {
   const [piano, pad, drone] = await Promise.all([read(PIANO), read(PAD), read(DRONE)]);
   return { piano, pad, drone };
 }
@@ -152,6 +160,9 @@ export function createSound(context: AudioContext, samples: Samples) {
   pianoLevel.connect(gain(0.55, pianoRoom));
   const piano = filter('lowshelf', 180, 2.5, filter('peaking', 420, -2, filter('highshelf', 5200, -2.5, pianoLevel), 0.9));
 
+  const organ = filter('lowshelf', 160, -3, gain(ORGAN_LEVEL, master));
+  organ.connect(gain(0.12, pianoRoom));
+
   const clicks = gain(0, master);
   const clicksWhileSinging = gain(0, clicks);
 
@@ -173,6 +184,17 @@ export function createSound(context: AudioContext, samples: Samples) {
     shape.gain.exponentialRampToValueAtTime(0.001, from + length + 0.7);
     source.connect(filter('lowpass', 1100 + force * 9500, 0, shape, 1));
     sound(source, from, from + length + 0.75);
+  }
+
+  /** Una tecla del órgano: suena pareja mientras está apretada y corta al soltarla. Pegar más fuerte casi no cambia. */
+  function organNote(midi: number, time: number, length: number, strength: number) {
+    const shape = gain(0.45 + strength * 0.55, organ);
+    const end = time + Math.max(0.06, length);
+    shape.gain.setValueAtTime(shape.gain.value, end);
+    shape.gain.setTargetAtTime(0, end, 0.018);
+    const source = looped(samples.organ!, midi);
+    source.connect(shape);
+    sound(source, time, end + 0.12);
   }
 
   function padChord(notes: [midi: number, strength: number][], time: number, length: number) {
@@ -244,6 +266,7 @@ export function createSound(context: AudioContext, samples: Samples) {
 
   return {
     note,
+    organ: organNote,
     pad: padChord,
     hold,
     release,
