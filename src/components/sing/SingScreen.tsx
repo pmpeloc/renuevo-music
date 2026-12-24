@@ -15,6 +15,7 @@ import { arrange, chordRows, signatureOf, type Timing } from '@/lib/sing/arrange
 import { createBand, type Band, type BandState, type Count, type Mix } from '@/lib/sing/band';
 import { BPM_STEP, USUAL_BPM, nextBpm, tempoText } from '@/lib/sing/choose';
 import { loadMix, saveMix } from '@/lib/sing/mix';
+import { rememberKey, rememberedKey } from '@/lib/sing/myKey';
 import { loadTempo, saveReady } from '@/lib/tempoStore';
 import { SIZE_RANGE, loadPrefs, savePrefs, type ViewPrefs } from '@/lib/viewPrefs';
 import type { MusicalKey, SongTempo } from '@/types';
@@ -51,7 +52,7 @@ const PROBLEMS = {
 
 export default function SingScreen({ song, chart, original, opening, keyFailed, tempo, profileId }: SingScreenProps) {
   const [saved, setSaved] = useState(tempo);
-  const [key, setKey] = useState(opening);
+  const [key, setKey] = useState(() => rememberedKey(profileId, song.id, opening));
   // `null`: el de la canción.
   const [chosenBpm, setChosenBpm] = useState<number | null>(null);
   const [mix, setMix] = useState(() => loadMix());
@@ -134,6 +135,7 @@ export default function SingScreen({ song, chart, original, opening, keyFailed, 
   function move(semitones: number) {
     const next = shiftKey(key, semitones);
     setKey(next);
+    rememberKey(profileId, song.id, { key: next, from: opening });
     tell({ key: next });
   }
 
