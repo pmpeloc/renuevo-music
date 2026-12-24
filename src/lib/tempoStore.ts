@@ -32,3 +32,17 @@ export async function saveTempo(
   );
   return !error;
 }
+
+/** «Pista lista», para todos: alguien la cantó con el piano y está bien. No toca el tempo ni los tiempos. */
+export async function saveReady(songId: string, ready: boolean, profileId: string | null, client: Client = supabase): Promise<boolean> {
+  const { error } = await client
+    .from('song_tempo')
+    .upsert({ song_id: songId, ready_at: ready ? new Date().toISOString() : null, ready_by: ready ? profileId : null }, { onConflict: 'song_id' });
+  return !error;
+}
+
+/** Las canciones con la pista lista. Vacío si no se pudo leer: es solo un dato más en la lista. */
+export async function loadReadySongs(client: Client = supabase): Promise<Set<string>> {
+  const { data } = await client.from('song_tempo').select('song_id').not('ready_at', 'is', null);
+  return new Set((data ?? []).map((row) => row.song_id as string));
+}

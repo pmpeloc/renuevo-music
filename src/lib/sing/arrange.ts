@@ -122,6 +122,17 @@ function syllables(text: string): number {
   return words.reduce((sum, word) => sum + (word === 'y' ? 1 : word.match(/[aeiou]+/g)?.length || LATE), 0);
 }
 
+/** El acorde que se sostiene en la entrada, como está escrito: el que suena cuando entra la voz. */
+export function entryChord(chart: Chart, route: string[]): string | null {
+  const segments = routeLines(chart, route).flatMap((row) => row.segments);
+  let last: string | null = null;
+  for (const { chord, text } of segments) {
+    if (chord !== null && parseChord(chord)) last = chord;
+    if (syllables(text)) break;
+  }
+  return last ?? segments.find(({ chord }) => chord !== null && parseChord(chord))?.chord ?? null;
+}
+
 /** Lo que se lee de un renglón, sin los acordes. */
 export const lineText = (segments: Segment[]) => segments.map(({ text }) => text).join('').replace(/\s+/g, ' ').trim();
 

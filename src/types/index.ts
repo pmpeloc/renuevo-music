@@ -148,6 +148,9 @@ export interface SongTempo {
   timing: Timing | null;
   updated_by: string | null;
   updated_at: string;
+  /** «Pista lista»: desde cuándo; `null` si nadie la probó. No dice nada de los acordes. */
+  ready_at: string | null;
+  ready_by: string | null;
 }
 
 export interface ProfileSongCapo {

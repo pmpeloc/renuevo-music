@@ -12,6 +12,7 @@ import { loadChartedSongs } from '@/lib/chartStore';
 import type { UpcomingSong } from '@/lib/sing/choose';
 import { loadMySongs } from '@/lib/singStore';
 import { supabase } from '@/lib/supabase';
+import { loadReadySongs } from '@/lib/tempoStore';
 import { formatDate, searchSongs, toLocalDateKey } from '@/lib/utils';
 import type { Song } from '@/types';
 
@@ -21,6 +22,8 @@ type Loaded = {
   songs: Song[] | null;
   /** Las que tienen acordes; `null`: no se sabe. */
   charted: Set<string> | null;
+  /** Las que alguien ya probó cantando. */
+  ready: Set<string>;
 };
 
 const LIST = 'overflow-hidden rounded-[18px] border border-border bg-surface';
@@ -33,12 +36,13 @@ export default function SongPicker({ profileId }: { profileId: string }) {
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const [mine, songs, charted] = await Promise.all([
+      const [mine, songs, charted, ready] = await Promise.all([
         loadMySongs(profileId, toLocalDateKey(new Date())).catch(() => null),
         supabase.from('songs').select('*').order('title'),
         loadChartedSongs(),
+        loadReadySongs().catch(() => new Set<string>()),
       ]);
-      if (!cancelled) setLoaded({ mine, songs: songs.error ? null : songs.data, charted });
+      if (!cancelled) setLoaded({ mine, songs: songs.error ? null : songs.data, charted, ready });
     })();
     return () => {
       cancelled = true;
@@ -102,6 +106,7 @@ export default function SongPicker({ profileId }: { profileId: string }) {
                           detail={formatDate(new Date(`${date}T12:00:00`))}
                           musicalKey={key}
                           missing={missing(song)}
+                          ready={loaded.ready.has(song.id)}
                         />
                       ))}
                     </ul>
@@ -122,7 +127,7 @@ export default function SongPicker({ profileId }: { profileId: string }) {
                   {found.length ? (
                     <ul className={LIST}>
                       {found.map((song) => (
-                        <SongLink key={song.id} song={song} detail={song.artist || 'Sin artista'} missing={missing(song)} />
+                        <SongLink key={song.id} song={song} detail={song.artist || 'Sin artista'} missing={missing(song)} ready={loaded.ready.has(song.id)} />
                       ))}
                     </ul>
                   ) : (
@@ -140,9 +145,9 @@ export default function SongPicker({ profileId }: { profileId: string }) {
   );
 }
 
-type SongLinkProps = { song: Song; detail: string; musicalKey?: string | null; missing: boolean };
+type SongLinkProps = { song: Song; detail: string; musicalKey?: string | null; missing: boolean; ready: boolean };
 
-function SongLink({ song, detail, musicalKey, missing }: SongLinkProps) {
+function SongLink({ song, detail, musicalKey, missing, ready }: SongLinkProps) {
   return (
     <li className='border-t border-border first:border-t-0'>
       <Link
@@ -153,6 +158,7 @@ function SongLink({ song, detail, musicalKey, missing }: SongLinkProps) {
           <span className='flex min-w-0 gap-1 text-[13px] text-muted'>
             <span className='truncate first-letter:uppercase'>{detail}</span>
             {missing && <span className='shrink-0'>· Sin acordes</span>}
+            {ready && !missing && <span className='shrink-0 text-accent-text'>· Pista lista</span>}
           </span>
         </span>
         {musicalKey && <KeyChip value={musicalKey} />}

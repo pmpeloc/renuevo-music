@@ -5,12 +5,13 @@ import test from 'node:test';
 // tempoStore usa el cliente de src/lib/supabase.ts, que se crea al importarlo: con valores de prueba no pide nada.
 process.env.NEXT_PUBLIC_SUPABASE_URL ??= 'https://ejemplo.supabase.co';
 process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ??= 'clave-de-prueba';
-const { loadTempo, saveTempo } = await import('../src/lib/tempoStore.ts');
+const { loadReadySongs, loadTempo, saveReady, saveTempo } = await import('../src/lib/tempoStore.ts');
 
 const plain = (text) => text.replace(/--.*$/gm, '').replace(/\s+/g, ' ').toLowerCase();
 const raw = readFileSync('supabase/migrations/20261224000000_song_tempo.sql', 'utf8');
 const sql = plain(raw);
 const schema = plain(readFileSync('supabase/schema.sql', 'utf8'));
+const ready = plain(readFileSync('supabase/migrations/20261224120000_song_ready.sql', 'utf8')).trim();
 const types = readFileSync('src/types/index.ts', 'utf8');
 
 const tableIn = (text) => text.match(/create table (?:if not exists )?public\.song_tempo \((.*?)\);/)?.[1].trim();
@@ -50,7 +51,8 @@ test('en una base nueva corren schema.sql y después la migración, sin chocar',
 
 test('el tipo acompaña a la base', () => {
   const body = types.match(/export interface SongTempo \{([\s\S]*?)\n\}/)[1];
-  const columns = [...tableIn(sql).matchAll(/(?:^|, ?)(\w+) (?:uuid|numeric|jsonb|timestamptz)/g)].map((m) => m[1]);
+  const added = [...ready.matchAll(/add column if not exists (\w+)/g)].map((m) => m[1]);
+  const columns = [...[...tableIn(sql).matchAll(/(?:^|, ?)(\w+) (?:uuid|numeric|jsonb|timestamptz)/g)].map((m) => m[1]), ...added];
   assert.deepEqual([...body.matchAll(/^\s+(\w+):/gm)].map((m) => m[1]), columns);
   assert.match(body, /bpm: number \| null/);
   assert.match(body, /timing: Timing \| null/);
@@ -111,4 +113,27 @@ test('guardar manda solo sus columnas, y avisa si falló', async () => {
   assert.equal(db.sent[0].song_id, 'luz');
   assert.equal(db.sent[0].updated_by, null);
   assert.notEqual(db.sent[0].updated_at, 'nunca');
+});
+
+test('«Pista lista» solo agrega dos columnas vacías, también en una base nueva', () => {
+  assert.match(ready, /^alter table public\.song_tempo add column if not exists ready_at timestamptz, add column if not exists ready_by uuid references public\.profiles\(id\) on delete set null;$/);
+  assert.ok(schema.includes(ready));
+});
+
+test('marcar la pista no toca el tempo ni los tiempos, y se puede sacar', async () => {
+  const db = base({ luz: { bpm: 68, timing: null } });
+  assert.equal(await saveReady('luz', true, 'caro', db), true);
+  assert.deepEqual(Object.keys(db.sent[0]).sort(), ['ready_at', 'ready_by', 'song_id']);
+  assert.ok(Date.parse(db.rows.luz.ready_at) > 0);
+  assert.equal(db.rows.luz.ready_by, 'caro');
+  assert.equal(db.rows.luz.bpm, 68);
+  assert.equal(await saveReady('luz', false, 'caro', db), true);
+  assert.deepEqual([db.rows.luz.ready_at, db.rows.luz.ready_by], [null, null]);
+  assert.equal(await saveReady('luz', true, 'caro', base({}, { message: 'sin red' })), false);
+});
+
+test('las listas se piden juntas; si falla, no hay ninguna marcada', async () => {
+  const answer = (result) => ({ from: () => ({ select: () => ({ not: async (...args) => (assert.deepEqual(args, ['ready_at', 'is', null]), result) }) }) });
+  assert.deepEqual([...(await loadReadySongs(answer({ data: [{ song_id: 'luz' }], error: null })))], ['luz']);
+  assert.equal((await loadReadySongs(answer({ data: null, error: {} }))).size, 0);
 });

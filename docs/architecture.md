@@ -43,7 +43,7 @@ Tablas públicas definidas en `supabase/schema.sql`:
 | `song_charts` | Acordes de una canción, su tono original, de dónde salieron y si están revisados | Depende de `songs`; elimina sus `song_chart_versions` |
 | `song_chart_versions` | Las 10 versiones anteriores de cada `song_charts` | Depende de `song_charts` |
 | `profile_song_capo` | Traste del capo por perfil y canción | Depende de `profiles` y `songs` |
-| `song_tempo` | Tempo original y cuántos pulsos dura cada acorde, una fila por canción y para todos | Depende de `songs` |
+| `song_tempo` | Tempo original, cuántos pulsos dura cada acorde y si alguien probó la pista (`ready_at`, «Pista lista»; los acordes se revisan aparte, en `song_charts.reviewed`), una fila por canción y para todos | Depende de `songs` |
 
 `song_charts`, `song_chart_versions`, `profile_song_capo` y las columnas `key_changed_by`, `key_changed_at`, `previous_key`, `route` y `rev` de `service_songs` salen de `supabase/migrations/20261223000000_song_charts.sql`. `song_tempo` sale de `supabase/migrations/20261224000000_song_tempo.sql`.
 

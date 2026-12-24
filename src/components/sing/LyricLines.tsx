@@ -13,10 +13,12 @@ type LyricLinesProps = {
   chords: { rows: Segment[][][]; view: Omit<ChartView, 'content'> } | null;
   /** Si es de solo música, los compases que faltan para cantar. */
   rest: number | null;
+  /** El acorde de la entrada, mientras suena: la parte de antes de la voz no se toca entera. */
+  entry: string | null;
   onSing: (line: number) => void;
 };
 
-export default function LyricLines({ lines, current, chords, rest, onSing }: LyricLinesProps) {
+export default function LyricLines({ lines, current, chords, rest, entry, onSing }: LyricLinesProps) {
   const box = useRef<HTMLDivElement>(null);
 
   // Se puede desplazar con el dedo; al cambiar de línea vuelve a la que toca, un poco más abajo del borde.
@@ -53,12 +55,12 @@ export default function LyricLines({ lines, current, chords, rest, onSing }: Lyr
           {/* El tamaño va acá: `globals.css` hace que los botones hereden la letra, y en el botón no se aplica. */}
           {music ? (
             <span className='block text-lg leading-[1.45] tabular-nums'>
-              {i === current && rest !== null ? `Solo música: ${rest === 1 ? 'falta 1 compás' : `faltan ${rest} compases`}` : 'Solo música, no se canta'}
+              {i === current && entry !== null ? `Entrada corta: 2 compases en ${entry}. Para hacerla entera, tocá acá.` : i === current && rest !== null ? `Solo música: ${rest === 1 ? 'falta 1 compás' : `faltan ${rest} compases`}` : 'Solo música, no se canta'}
             </span>
           ) : (
             !chords && <span className='block text-[26px] leading-[1.45]'>{text}</span>
           )}
-          {chords && (
+          {chords && !(music && i === current && entry !== null) && (
             <span className={`block leading-[1.22] ${music ? 'text-base' : 'text-[22px]'}`}>
               {chords.rows[i].map((row, j) => (
                 <ChartLine key={j} line={row} content={music ? 'chords' : 'both'} {...chords.view} />

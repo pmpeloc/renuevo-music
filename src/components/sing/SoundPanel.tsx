@@ -1,4 +1,4 @@
-import { Timer } from 'lucide-react';
+import { CircleCheck, Timer } from 'lucide-react';
 import Button from '@/components/ui/Button';
 import Chip from '@/components/ui/Chip';
 import type { Mix } from '@/lib/sing/band';
@@ -11,6 +11,9 @@ type SoundPanelProps = {
   mix: Mix;
   onMix: (mix: Mix) => void;
   onFix: () => void;
+  /** Si alguien ya la probó. `failed`: no se pudo guardar. */
+  ready: { on: boolean; saving: boolean; failed: boolean };
+  onReady: (on: boolean) => void;
 };
 
 const LEVELS = [
@@ -18,7 +21,7 @@ const LEVELS = [
   { field: 'click', label: 'Metrónomo' },
 ] as const;
 
-export default function SoundPanel({ chords: { notation, singChords }, onChords, mix, onMix, onFix }: SoundPanelProps) {
+export default function SoundPanel({ chords: { notation, singChords }, onChords, mix, onMix, onFix, ready, onReady }: SoundPanelProps) {
   return (
     <div className='flex flex-col gap-1'>
       <section aria-label='Acordes' className='mt-3 mb-3'>
@@ -65,6 +68,22 @@ export default function SoundPanel({ chords: { notation, singChords }, onChords,
       <Button variant='secondary' icon={Timer} onClick={onFix} className='mt-1 w-full'>
         Corregir tiempos
       </Button>
+      <Button
+        variant='secondary'
+        icon={ready.on ? CircleCheck : undefined}
+        aria-pressed={ready.on}
+        loading={ready.saving}
+        onClick={() => onReady(!ready.on)}
+        className={`mt-1 w-full ${ready.on ? 'text-accent-soft' : ''}`}>
+        {ready.on ? 'Pista lista' : 'Marcar la pista como lista'}
+      </Button>
+      <p role='status' className={`text-[13px] ${ready.failed ? 'text-danger' : 'text-muted'}`}>
+        {ready.failed
+          ? 'No se pudo guardar. Probá de nuevo.'
+          : ready.on
+            ? 'Alguien la cantó y está bien. Tocá para sacarle la marca. Los acordes se revisan aparte.'
+            : 'Cuando la cantaste entera y los tiempos, las partes y el orden están bien. Es para todos.'}
+      </p>
       <p className='mt-1 text-[13px] text-muted'>Piano: Salamander Grand Piano, de Alexander Holm (CC BY 3.0)</p>
     </div>
   );

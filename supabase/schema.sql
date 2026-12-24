@@ -94,6 +94,11 @@ create table public.song_tempo (
   updated_at  timestamptz not null default now()
 );
 
+-- «Pista lista»: alguien la cantó con el piano y está bien. También en 20261224120000_song_ready.sql.
+alter table public.song_tempo
+  add column if not exists ready_at timestamptz, -- vacío: todavía no
+  add column if not exists ready_by uuid references public.profiles(id) on delete set null;
+
 -- ============================================================
 -- SERVICE_SONGS (lista de canciones por servicio y director)
 -- ============================================================

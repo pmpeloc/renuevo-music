@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { parseChart } from '../src/lib/chart.ts';
-import { arrange, firstSung, opening, startAt, chordRows } from '../src/lib/sing/arrange.ts';
+import { arrange, firstSung, opening, startAt, chordRows, entryChord } from '../src/lib/sing/arrange.ts';
 import { SONG } from './helpers/song.mjs';
 
 /** El arreglo de un texto. `beats` lleva la firma que le corresponde. */
@@ -244,4 +244,15 @@ test('cada línea que se canta trae sus renglones con acordes, y ninguno se pier
   const chords = rows.map((row) => row.map((line) => line.flatMap(({ chord }) => chord ?? []).join(' ')));
   // El acorde suelto del final es del renglón de arriba; el del comienzo de una parte, del que sigue.
   assert.deepEqual(chords, [['C G', 'Am F'], ['C G'], ['', 'Am'], ['F', 'G'], ['C G'], ['', 'Am']]);
+});
+
+test('la entrada dice el acorde que suena: el de la voz, no el primero de la introducción', () => {
+  const entry = (text) => {
+    const { chart } = parseChart(text);
+    return entryChord(chart, chart.route);
+  };
+  assert.equal(entry('{Intro}\n[G] [A]\n{Verso}\n[D]Luz [Bm7]mía'), 'D');
+  // Si la voz se adelanta, todavía suena el anterior.
+  assert.equal(entry('{Intro}\n[G] [A]\n{Verso}\nY cuando [D]llega [G]luz'), 'A');
+  assert.equal(entry('{Verso}\nY cuando [D]llega [G]la [A]luz [G]hoy'), 'D');
 });

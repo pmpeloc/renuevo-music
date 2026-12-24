@@ -359,3 +359,16 @@ test('Inicio invita a cantar, en prueba, debajo del próximo servicio', () => {
 test('una versión nueva no recarga la app en plena canción', () => {
   assert.match(read('src/components/ServiceWorkerRegister.tsx'), /usePathname\(\) === '\/cantar'/);
 });
+
+test('la entrada corta no muestra los acordes de una introducción que no suena', () => {
+  assert.match(lines, /Entrada corta: 2 compases en/);
+  assert.match(lines, /!\(music && i === current && entry !== null\)/);
+  assert.match(screen, /setEntering\(from === null\)/);
+});
+
+test('«Pista lista» se marca acá, se ve en la lista y es aparte de los acordes', () => {
+  assert.ok(sound.includes('Marcar la pista como lista'));
+  assert.match(sound, /Los acordes se revisan aparte/);
+  assert.match(picker, /Pista lista/);
+  assert.match(screen, /await saveReady\(/);
+});
