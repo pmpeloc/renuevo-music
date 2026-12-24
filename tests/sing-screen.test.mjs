@@ -311,6 +311,12 @@ test('la letra se queda con el lugar: los controles van en un renglón y la cuen
   assert.match(screen, /<RouteBar[\s\S]*onGo=\{\(i\) => play\(parts\[i\]\.line\)\}/);
 });
 
+test('el botón no se puede tocar hasta que suena', () => {
+  assert.match(screen, /onStart\(\) \{\s*setPhase\('playing'\);/);
+  assert.match(screen, /locked=\{phase === 'loading'\}/);
+  assert.match(read(`${SING}/SingDock.tsx`), /disabled=\{locked\}/);
+});
+
 test('sin acordes lo dice y ofrece cargarlos o elegir otra', () => {
   assert.match(loader, /Esta canción todavía no tiene acordes/);
   assert.match(loader, /editHref\(\{ songId/);

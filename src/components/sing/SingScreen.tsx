@@ -52,6 +52,8 @@ export default function SingScreen({ song, chart, original, opening, keyFailed, 
   const [started, setStarted] = useState(false);
   const [line, setLine] = useState<number | null>(null);
   const [count, setCount] = useState<Count>(null);
+  // Los compases de música que faltan para volver a cantar.
+  const [rest, setRest] = useState<number | null>(null);
   const [problem, setProblem] = useState<keyof typeof PROBLEMS | null>(null);
   const [panel, setPanel] = useState<'sound' | 'fix' | null>(null);
   const bandRef = useRef<Band | null>(null);
@@ -68,11 +70,15 @@ export default function SingScreen({ song, chart, original, opening, keyFailed, 
 
   useEffect(() => {
     const band = createBand({
-      onLine(next) {
+      onStart() {
         setPhase('playing');
+      },
+      onLine(next) {
         setLine(next);
+        setRest(null);
       },
       onCount: setCount,
+      onRest: setRest,
       onEnd() {
         setPhase('stopped');
         setCount(null);
@@ -92,7 +98,8 @@ export default function SingScreen({ song, chart, original, opening, keyFailed, 
     setStarted(true);
     setCount(null);
     setProblem(null);
-    setLine(from ?? firstSung(what.lines));
+    setRest(null);
+    setLine(from ?? Math.max(0, firstSung(what.lines) - 1));
     void bandRef.current?.play(what, from, { key, bpm: tempo, mix });
   }
 
@@ -187,7 +194,7 @@ export default function SingScreen({ song, chart, original, opening, keyFailed, 
             {(phase === 'loading' || count !== null) && (
               <p className='flex h-11 items-center gap-2.5 px-1 text-lg font-semibold text-text'>
                 {phase === 'loading' ? (
-                  'Cargando el piano…'
+                  'Preparando…'
                 ) : count === 'listen' ? (
                   'Escuchá el tono…'
                 ) : (
@@ -208,6 +215,7 @@ export default function SingScreen({ song, chart, original, opening, keyFailed, 
         <SingDock
           started={started}
           sounding={sounding}
+          locked={phase === 'loading'}
           onToggle={() => (sounding ? stop() : play(null))}
           keyStep={{
             name: 'Tono',
@@ -233,7 +241,7 @@ export default function SingScreen({ song, chart, original, opening, keyFailed, 
           {keyFailed && <p className='mt-1 text-warning'>No pudimos ver en qué tono la cantás. Fijate que sea el tuyo.</p>}
         </div>
       )}
-      <LyricLines lines={lines} current={line} onSing={(from) => play(from)} />
+      <LyricLines lines={lines} current={line} rest={sounding ? rest : null} onSing={(from) => play(from)} />
       <Sheet open={panel === 'sound'} onClose={() => setPanel(null)} title='Sonido'>
         <p className='mb-1 text-[15px] text-muted'>{status}</p>
         <SoundPanel mix={mix} onMix={changeMix} onFix={openFix} />

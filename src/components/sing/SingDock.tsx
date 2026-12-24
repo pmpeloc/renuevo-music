@@ -1,4 +1,4 @@
-import { Minus, Play, Plus, Square } from 'lucide-react';
+import { Loader2, Minus, Play, Plus, Square } from 'lucide-react';
 import Button from '@/components/ui/Button';
 
 type Step = { label: string; disabled?: boolean; onClick: () => void };
@@ -7,6 +7,8 @@ type StepperProps = { name: string; value: string; less: Step; more: Step };
 type SingDockProps = {
   started: boolean;
   sounding: boolean;
+  /** Todavía no suena: un toque ahora lo cortaría sin querer. */
+  locked: boolean;
   onToggle: () => void;
   keyStep: StepperProps;
   tempoStep: StepperProps;
@@ -33,9 +35,9 @@ function Stepper({ name, value, less, more }: StepperProps) {
 }
 
 /** Todo lo que se toca mientras se canta, en un solo renglón. */
-export default function SingDock({ started, sounding, onToggle, keyStep, tempoStep }: SingDockProps) {
+export default function SingDock({ started, sounding, locked, onToggle, keyStep, tempoStep }: SingDockProps) {
   const label = sounding ? 'Parar' : started ? 'Empezar de nuevo' : 'Empezar';
-  const Icon = sounding ? Square : Play;
+  const Icon = locked ? Loader2 : sounding ? Square : Play;
   return (
     <div className='shrink-0 border-t border-border bg-surface-2 px-2 pt-1.5 pb-[max(6px,env(safe-area-inset-bottom))]'>
       <div className='mx-auto max-w-[640px]'>
@@ -46,9 +48,16 @@ export default function SingDock({ started, sounding, onToggle, keyStep, tempoSt
               type='button'
               aria-label={label}
               title={label}
+              disabled={locked}
+              aria-busy={locked || undefined}
               onClick={onToggle}
-              className='inline-flex h-13 w-16 items-center justify-center rounded-2xl bg-button text-white transition-[filter] hover:brightness-110'>
-              <Icon size={24} fill='currentColor' aria-hidden='true' />
+              className='inline-flex h-13 w-16 items-center justify-center rounded-2xl bg-button text-white transition-[filter] hover:brightness-110 disabled:opacity-60 disabled:hover:brightness-100'>
+              <Icon
+                size={24}
+                fill={locked ? 'none' : 'currentColor'}
+                aria-hidden='true'
+                className={locked ? 'animate-spin motion-reduce:animate-none' : undefined}
+              />
             </button>
             <Stepper {...tempoStep} />
           </div>

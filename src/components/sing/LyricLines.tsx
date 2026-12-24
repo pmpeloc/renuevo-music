@@ -7,10 +7,12 @@ type LyricLinesProps = {
   lines: SingLine[];
   /** La que hay que cantar. */
   current: number | null;
+  /** Si es de solo música, los compases que faltan para cantar. */
+  rest: number | null;
   onSing: (line: number) => void;
 };
 
-export default function LyricLines({ lines, current, onSing }: LyricLinesProps) {
+export default function LyricLines({ lines, current, rest, onSing }: LyricLinesProps) {
   const box = useRef<HTMLDivElement>(null);
 
   // Se puede desplazar con el dedo; al cambiar de línea vuelve a la que toca, un poco más abajo del borde.
@@ -45,7 +47,9 @@ export default function LyricLines({ lines, current, onSing }: LyricLinesProps) 
           {part && <span className='block text-sm leading-[1.3] font-semibold text-accent-text'>{part}</span>}
           {/* El tamaño va acá: `globals.css` hace que los botones hereden la letra, y en el botón no se aplica. */}
           {music ? (
-            <span className='block text-lg leading-[1.45] italic'>Solo música, no se canta</span>
+            <span className='block text-lg leading-[1.45] tabular-nums'>
+              {i === current && rest !== null ? `Solo música: ${rest === 1 ? 'falta 1 compás' : `faltan ${rest} compases`}` : 'Solo música, no se canta'}
+            </span>
           ) : (
             <span className='block text-[26px] leading-[1.45]'>{text}</span>
           )}

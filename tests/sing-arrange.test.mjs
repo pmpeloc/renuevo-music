@@ -159,15 +159,15 @@ test('se empieza donde entra la voz, aunque antes haya una introducción', () =>
   const song = play('{Intro}\n[C] [G]\n{Coro}\n[Am]Luz [F]mía');
   assert.equal(firstSung(song.lines), 1);
   assert.equal(opening(song).arrangement.bars[0].chord.root, 9);
-  // Tocar la introducción la toca desde ahí.
-  assert.equal(startAt(song, 0).lead, 3);
+  // Tocar la introducción la toca desde ahí, sin cuenta: no hay que cantar.
+  assert.deepEqual(startAt(song, 0), { bar: 2, skip: 0, lead: 0 });
 });
 
 test('una línea que arranca con dos acordes se empieza a cantar en el segundo', () => {
   const { bars } = play('{Coro}\n[C] [G]Luz\n - [Am]sol\n[F]mar');
   assert.deepEqual(bars.slice(2).map(({ entries }) => entries), [
     [],
-    [{ line: 0, beat: 0 }],
+    [{ line: 0, beat: 0, ahead: 4 }],
     [{ line: 1, beat: 0 }],
     [{ line: 2, beat: 0 }],
   ]);

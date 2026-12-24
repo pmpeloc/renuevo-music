@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import { parseChart } from '../src/lib/chart.ts';
-import { arrange } from '../src/lib/sing/arrange.ts';
+import { arrange, signatureOf } from '../src/lib/sing/arrange.ts';
 import { createBand } from '../src/lib/sing/band.ts';
 import { voicing } from '../src/lib/sing/voicing.ts';
 import { SONG } from './helpers/song.mjs';
@@ -117,11 +117,13 @@ const STATE = { key: 'D', bpm: 60, mix: MIX }; // a 60, un pulso es un segundo
 
 function setup(t, options) {
   const web = browser(t, options);
-  const heard = { lines: [], counts: [], ends: 0, problems: [] };
+  const heard = { lines: [], counts: [], rests: [], starts: [], ends: 0, problems: [] };
   const now = () => web.context.currentTime;
   const band = createBand({
     onLine: (line) => heard.lines.push([line, now()]),
     onCount: (n) => heard.counts.push([n, now()]),
+    onRest: (bars) => heard.rests.push([bars, now()]),
+    onStart: () => heard.starts.push(now()),
     onEnd: () => heard.ends++,
     onProblem: (problem) => heard.problems.push(problem),
   });
@@ -310,6 +312,116 @@ test('el pad sale de muestras que dan vueltas, y casi no usa osciladores', async
   assert.equal(web.context.convolvers, 1, 'queda un solo eco en vivo, el del piano');
 });
 
+const played = (text) => {
+  const { chart } = parseChart(text);
+  return arrange(chart, 'C', chart.route, null);
+};
+const WITH_INTRO = '{orden: In C It C F}\n{Intro}\n[C] [G] [Am]\n{Coro}\n[C]Luz de [F]vida\n{Interludio}\n[F] [G]\n{Final}\n[C] [G]';
+
+test('la entrada marca la introducción, y el verso recién cuando hay que cantar', async (t) => {
+  const { band, web, heard } = setup(t);
+  await band.play(played(WITH_INTRO), null, STATE);
+  const start = web.context.currentTime + 0.25;
+  web.run(9);
+  assert.deepEqual(heard.lines.map(([line]) => line), [0, 1]);
+  assert.ok(Math.abs(heard.lines[1][1] - (start + 7.5)) < 0.05);
+});
+
+test('una parte sin letra dice cuántos compases faltan y cuenta antes de cantar', async (t) => {
+  const { band, web, heard } = setup(t);
+  await band.play(played(WITH_INTRO), 0, STATE);
+  const start = web.context.currentTime + 0.25;
+  web.run(13);
+  assert.deepEqual(heard.lines.map(([line]) => line), [0, 1]);
+  assert.deepEqual(heard.rests.map(([bars]) => bars), [3, 2, 1]);
+  // Nada de «Entrás en 3» antes de la introducción: la cuenta es antes de la voz.
+  assert.deepEqual(heard.counts.map(([n]) => n), [3, 2, 1, null]);
+  assert.deepEqual(rounded(heard.counts.map(([, time]) => time - start)).map(Math.round), [9, 10, 11, 12]);
+  assert.ok(!clicks(web.context).some(audible));
+});
+
+test('entre dos coros también cuenta, y en el final no hay a qué entrar', async (t) => {
+  const { band, web, heard } = setup(t);
+  await band.play(played(WITH_INTRO), 2, STATE);
+  web.run(30);
+  assert.deepEqual(heard.lines.map(([line]) => line), [2, 3, 4]);
+  assert.deepEqual(heard.rests.map(([bars]) => bars), [2, 1]);
+  assert.deepEqual(heard.counts.map(([n]) => n), [3, 2, 1, null]);
+});
+
+/** Cuándo suena el piano (y no el pad ni el metrónomo), en segundos desde que empieza. */
+const pianoTimes = (context, start) =>
+  [...new Set(context.sources.filter(({ buffer }) => /piano\/(?!pad|fondo)/.test(buffer?.file ?? '')).map(({ started }) => Math.round(started - start)))].sort((a, b) => a - b);
+const padTimes = (context, start) =>
+  context.sources.filter(({ buffer }) => /piano\/pad/.test(buffer?.file ?? '')).map(({ started }) => Math.round(started - start));
+
+test('al tocar una parte, en la cuenta van solo los golpes y el pad: el piano entra con la voz', async (t) => {
+  const { band, web, heard } = setup(t);
+  await band.play(played(WITH_INTRO), 1, STATE);
+  const start = web.context.currentTime + 0.25;
+  web.run(5);
+  assert.equal(pianoTimes(web.context, start)[0], 3);
+  assert.equal(Math.min(...padTimes(web.context, start)), 0);
+  assert.deepEqual(heard.counts.map(([n]) => n), [3, 2, 1, null]);
+});
+
+test('si en esa parte el acorde va antes que la voz, el piano entra con el acorde', async (t) => {
+  for (const [name, text, timing, first, lead] of [
+    ['un acorde de 4', '{Verso}\n[C]Sol [G]mar\n{Coro}\n[F] [G]Luz [Am]vida', {}, 0, 4],
+    ['uno de 2: antes se cuenta uno', '{Verso}\n[C]Sol [G]mar\n{Coro}\n[F] [G]Luz [Am]vida', { 2: 2 }, 1, 3],
+    ['suelto, en el renglón de arriba', '{Verso}\n[C]Sol [G]mar\n{Coro}\n[F]\n[G]Luz [Am]vida', {}, 0, 4],
+  ]) {
+    await t.test(name, async (t) => {
+      const { band, web, heard } = setup(t);
+      const { chart } = parseChart(text);
+      await band.play(arrange(chart, 'C', chart.route, { signature: signatureOf(chart), beats: timing }), 1, STATE);
+      const start = web.context.currentTime + 0.25;
+      web.run(6);
+      assert.equal(pianoTimes(web.context, start)[0], first);
+      const entered = heard.counts.find(([n]) => n === null)[1];
+      assert.equal(Math.round(entered - start), lead);
+    });
+  }
+});
+
+test('si la letra se adelanta al acorde, el piano espera a su acorde', async (t) => {
+  const { band, web, heard } = setup(t);
+  await band.play(played('{Verso}\n[C]Sol [G]mar\n{Coro}\nY cuando [F]llega [G]luz'), 1, STATE);
+  const start = web.context.currentTime + 0.25;
+  web.run(6);
+  const entered = Math.round(heard.counts.find(([n]) => n === null)[1] - start);
+  assert.equal(entered, 3);
+  assert.ok(pianoTimes(web.context, start)[0] > entered);
+  assert.ok(pianoTimes(web.context, start)[0] <= entered + 2);
+});
+
+test('una línea que entra al terminar el último acorde no deja la cuenta clavada', async (t) => {
+  const { band, web, heard } = setup(t);
+  const { chord } = song.bars[0];
+  const bars = Array.from({ length: 5 }, () => ({ chord, beats: 4, entries: [] }));
+  bars[4].entries.push({ line: 0, beat: 0 }, { line: 1, beat: 3.8 });
+  await band.play({ signature: '', lines: [{ text: 'uno', part: null }, { text: 'dos', part: null }], bars }, 1, STATE);
+  const start = web.context.currentTime + 0.25;
+  web.run(12);
+  assert.deepEqual(heard.counts.map(([n]) => n), [3, 2, 1, null]);
+  assert.equal(pianoTimes(web.context, start)[0], 3);
+  assert.equal(heard.ends, 1);
+});
+
+test('avisa cuando empieza a sonar de verdad, una vez por toque', async (t) => {
+  const { band, web, heard } = setup(t);
+  await band.play(song, null, STATE);
+  const start = web.context.currentTime + 0.25;
+  assert.equal(heard.starts.length, 0);
+  web.run(1);
+  assert.equal(heard.starts.length, 1);
+  assert.ok(heard.starts[0] - start >= -0.001 && heard.starts[0] - start < 0.05);
+  await band.play(song, 3, STATE);
+  assert.equal(heard.starts.length, 1);
+  web.run(2);
+  assert.equal(heard.starts.length, 2);
+});
+
 test('la línea se marca cuando se escucha, no cuando se prepara', async (t) => {
   const { band, web, heard } = setup(t);
   await band.play(song, null, STATE);
@@ -423,7 +535,7 @@ for (const how of ['stop', 'close']) {
     await playing;
     web.run(1);
     assert.ok(web.contexts.every(({ state, sources }) => state === 'closed' && !sources.length));
-    assert.deepEqual(heard, { lines: [], counts: [], ends: 0, problems: [] });
+    assert.deepEqual(heard, { lines: [], counts: [], rests: [], starts: [], ends: 0, problems: [] });
   });
 }
 

@@ -1,7 +1,7 @@
 import type { MusicalKey } from '../../types/index.ts';
 import { interval } from '../chords.ts';
 import { audioSession } from '../voice/player.ts';
-import { firstSung, opening, startAt, type Arrangement, type Bar } from './arrange.ts';
+import { entrance, firstSung, opening, restsOf, startAt, type Arrangement, type Bar } from './arrange.ts';
 import { createSound, loadSamples, type Mix, type Samples, type Sound } from './sound.ts';
 import { voicing } from './voicing.ts';
 
@@ -14,6 +14,10 @@ export type BandOptions = {
   /** La línea que hay que cantar, medio pulso antes de que entre. La primera, apenas empieza a sonar. */
   onLine(line: number): void;
   onCount(n: Count): void;
+  /** En una parte sin letra, los compases que faltan para volver a cantar. */
+  onRest(bars: number): void;
+  /** Ya se escucha: hasta acá se estaba preparando. */
+  onStart(): void;
   /** Dejó de sonar sin que se lo pidieran: terminó, se escondió la página o entró una llamada. */
   onEnd(): void;
   /** No llegó a sonar. `load`: no se pudo bajar el piano. `blocked`: el navegador no lo dejó. */
@@ -66,6 +70,9 @@ type Song = {
   beat: number;
   played: number;
   lead: number;
+  /** Dónde va en el arreglo, en pulsos, y sus partes sin letra. */
+  position: number;
+  rests: ReturnType<typeof restsOf>;
   /** La última línea avisada o por avisar. */
   line: number;
   voices: number[] | null;
@@ -166,9 +173,11 @@ export function createBand(o: BandOptions): Band {
 
     sound.hold(tonic, start);
     sound.pad([[bass + 12, 0.9], [low, 0.8], [middle, 0.8], [high, 0.8], [high + 12, 0.25]], start, length - 0.1);
-    sound.note(bass, start, length - 0.05, 0.62);
-    sound.note(bass + 12, start + 0.006, length - 0.05, 0.34);
-    upper.forEach((midi, i) => sound.note(midi, start + 0.01 + i * 0.013, length - 0.1, 0.46));
+    if (!bar.quiet) {
+      sound.note(bass, start, length - 0.05, 0.62);
+      sound.note(bass + 12, start + 0.006, length - 0.05, 0.34);
+      upper.forEach((midi, i) => sound.note(midi, start + 0.01 + i * 0.013, length - 0.1, 0.46));
+    }
     const figures: Figure[] = [
       [1, 2.6, 0.27, [high]],
       [1.5, 2.2, 0.2, [middle]],
@@ -177,7 +186,7 @@ export function createBand(o: BandOptions): Band {
       [3, 0.95, 0.26, [high]],
       [3.5, 0.5, 0.17, [middle]],
     ];
-    for (const [beat, long, strength, notes] of last || bar.held ? [] : figures) {
+    for (const [beat, long, strength, notes] of last || bar.held || bar.quiet ? [] : figures) {
       if (beat >= beats) continue;
       notes.forEach((midi, i) => sound.note(midi, start + beat * pulse + i * 0.012, Math.min(long, beats - beat) * pulse, strength));
     }
@@ -190,8 +199,18 @@ export function createBand(o: BandOptions): Band {
       if (left > 0 || !last) sound.click(time, song.beat % 4 === 0, left > 0);
       if (song.played === 0 && left > 3) cue('listen');
       if (left === 3 || left === 2 || left === 1) cue(left);
-      if (left === 0) cue(null);
+      if (left === 0 && song.lead > 0) cue(null);
+
+      // Antes de que vuelva la voz también se cuenta. Si se empezó con la cuenta, esa ya alcanza.
+      const now = song.position + song.skip + i;
+      const rest = left > 0 || (left === 0 && song.lead > 0) ? undefined : song.rests.find(({ from, to }) => to !== null && now >= from && now <= to);
+      if (!rest) continue;
+      const wait = rest.to! - now;
+      if (wait === 3 || wait === 2 || wait === 1) cue(wait);
+      else if (wait === 0) cue(null);
+      if (wait > 0 && wait % 4 === 0) song.cues.push({ time, run: () => o.onRest(wait / 4) });
     }
+    song.position += bar.beats;
 
     mark(song, bar, start - song.skip * pulse, pulse);
     song.time += length;
@@ -243,12 +262,15 @@ export function createBand(o: BandOptions): Band {
       } catch {
         return fail('blocked'); // un navegador al que le falta algo
       }
-      const top = line === null ? opening(arrangement) : { arrangement, beat: 0 };
+      const top = line === null ? opening(arrangement) : entrance(arrangement, line);
       const { bars } = top.arrangement;
       const { bar, skip, lead } = startAt(top.arrangement, line);
       const start = context.currentTime + (wasPlaying ? BREATH : 0.05);
       sound.mix(state.mix);
       sound.open(start);
+      // En la entrada suena la introducción o algo parecido: la primera línea se marca recién al cantarla.
+      const voice = firstSung(arrangement.lines);
+      const shown = line ?? Math.max(0, voice - 1);
       song = {
         arrangement: top.arrangement,
         bar,
@@ -257,11 +279,13 @@ export function createBand(o: BandOptions): Band {
         beat: top.beat + bars.slice(0, bar).reduce((sum, { beats }) => sum + beats, 0) + skip,
         played: 0,
         lead,
-        line: line ?? firstSung(arrangement.lines),
+        position: bars.slice(0, bar).reduce((sum, { beats }) => sum + beats, 0),
+        rests: restsOf(top.arrangement),
+        line: shown,
         voices: null,
-        cues: [],
+        cues: [{ time: start + 0.2, run: o.onStart }],
       };
-      o.onLine(line ?? firstSung(arrangement.lines));
+      o.onLine(shown);
       timer = setInterval(tick, TICK);
       tick();
     },
