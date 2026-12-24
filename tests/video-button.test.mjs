@@ -21,3 +21,13 @@ test('el catálogo y el servicio abren el mismo reproductor, sin salir de la app
     assert.doesNotMatch(row, /_blank/);
   }
 });
+
+test('la práctica dice de quién es la versión y de qué video salió', () => {
+  const screen = read('src/components/sing/SingScreen.tsx');
+  assert.match(screen, /\{!sounding && <SongSource song=\{song\} \/>\}/);
+  assert.match(read('src/components/sing/SingSong.tsx'), /select\('title, artist, youtube_url'\)/);
+  const source = read('src/components/sing/SongSource.tsx');
+  assert.match(source, /<VideoButton /);
+  assert.match(source, /Sin video de referencia/);
+  assert.match(source, /Canal: /);
+});

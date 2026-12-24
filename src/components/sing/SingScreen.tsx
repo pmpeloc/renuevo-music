@@ -26,13 +26,14 @@ import FixTiming from './FixTiming';
 import LyricLines from './LyricLines';
 import SingDock from './SingDock';
 import SingFrame from './SingFrame';
+import SongSource, { type SongInfo } from './SongSource';
 import SoundPanel from './SoundPanel';
 
 /** Lo guardado para todos: `null` si nadie guardó nada; `failed` si no se pudo leer. */
 export type SavedTempo = (Pick<SongTempo, 'bpm' | 'timing'> & Partial<Pick<SongTempo, 'ready_at'>>) | null | 'failed';
 
 type SingScreenProps = {
-  song: { id: string; title: string };
+  song: SongInfo;
   chart: Chart;
   original: MusicalKey;
   /** El tono en que abre. */
@@ -314,6 +315,8 @@ export default function SingScreen({ song, chart, original, opening, keyFailed, 
           )}
         </p>
       )}
+      {/* Con el piano parado: mientras suena, el lugar es de la letra. */}
+      {!sounding && <SongSource song={song} />}
       {!started && (
         <div className='shrink-0 px-1 text-[15px] leading-normal'>
           <p className='text-muted'>Escuchá el tono, esperá la cuenta y cantá. Para ir a una parte, tocala arriba o en la letra.</p>
