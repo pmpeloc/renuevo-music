@@ -213,16 +213,26 @@ export function createBand(o: BandOptions): Band {
       [3.5, 0.5, 0.17, [middle]],
     ];
     // Con la banda pareja, el acorde se vuelve a marcar donde empieza cada compás; sin eso suena una vez, dure lo que dure.
+    // Con más o menos fuerza cambia también el dibujo: suave, dos acordes por compás; fuerte, el acorde lleno en cada pulso.
+    const half = meter / 2;
+    const force = song.arrangement.feel === 'drive' ? 2 : bar.force ?? 2;
+    const calm: Figure[] = [[half, half, 0.3, upper]];
+    const full: Figure[] = [
+      [half, half, 0.56, [bass]],
+      ...Array.from({ length: meter - 1 }, (_, i): Figure => [i + 1, 1, i + 1 === half ? 0.5 : 0.3, upper]),
+    ];
+    const played = force === 1 ? calm : force === 3 ? full : figures;
+    const push = force === 1 ? 0.7 : force === 3 ? 1.2 : 1;
     const strikes = [0];
     if (song.arrangement.feel === 'steady' && !last) for (let beat = meter - (song.beat % meter); beat < beats; beat += meter) strikes.push(beat);
-    if (!bar.quiet && !riff && (!drive || last)) strikes.forEach((from, n) => {
+    if (!bar.quiet && (!riff || bar.over) && (!drive || last)) strikes.forEach((from, n) => {
       const time = start + from * pulse;
       const room = (strikes[n + 1] ?? beats) - from;
       const rings = room * pulse;
-      sound.note(bass, time, rings - 0.05, 0.62);
-      sound.note(bass + 12, time + 0.006, rings - 0.05, 0.34);
-      upper.forEach((midi, i) => sound.note(midi, time + 0.01 + i * 0.013, rings - 0.1, 0.46));
-      for (const [beat, long, strength, notes] of last ? [] : figures) {
+      sound.note(bass, time, rings - 0.05, 0.62 * push);
+      sound.note(bass + 12, time + 0.006, rings - 0.05, 0.34 * push);
+      upper.forEach((midi, i) => sound.note(midi, time + 0.01 + i * 0.013, rings - 0.1, 0.46 * push));
+      for (const [beat, long, strength, notes] of last ? [] : played) {
         if (beat >= room) continue;
         notes.forEach((midi, i) => sound.note(midi, time + beat * pulse + i * 0.012, Math.min(long, room - beat) * pulse, strength));
       }
@@ -233,7 +243,7 @@ export function createBand(o: BandOptions): Band {
       const left = song.lead - song.played;
       const cue = (n: Count) => song.cues.push({ time, run: () => o.onCount(n) });
       // Donde la banda deja sola a la batería, el metrónomo hace de batería.
-      const alone = Boolean(riff) && bar.beats >= USUAL_BEATS && !(riff || []).some(([at]) => at > i + song.skip - 1 && at <= i + song.skip);
+      const alone = Boolean(riff) && !bar.over && bar.beats >= USUAL_BEATS && !(riff || []).some(([at]) => at > i + song.skip - 1 && at <= i + song.skip);
       // El último acorde queda sonando solo.
       if (left > 0 || !last) sound.click(time, song.beat % meter === 0 ? 'strong' : meter === 6 && song.beat % 3 === 0 ? 'half' : 'weak', left > 0 || alone);
       if (song.played === 0 && left > 3) cue('listen');

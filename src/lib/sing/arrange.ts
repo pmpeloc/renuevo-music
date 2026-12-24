@@ -16,8 +16,8 @@ export type Entry = { line: number; beat: number; ahead?: number };
  */
 /** Una nota escrita: pulso, duración, semitonos desde la tónica de la canción y fuerza, de 0 a 1. */
 export type RiffNote = [beat: number, length: number, step: number, strength?: number];
-/** `riff`: lo que toca el piano en lugar del acorde; vacío, calla. `down`: acá empieza una parte, y con ella un compás. */
-export type Bar = { chord: SingChord; beats: number; entries: Entry[]; quiet?: true; riff?: RiffNote[]; down?: true };
+/** `riff`: lo que toca el piano en lugar del acorde; vacío, calla. `over`: lo toca encima del acorde. `force`: con cuánta fuerza, si no es la de siempre. `down`: acá empieza una parte, y con ella un compás. */
+export type Bar = { chord: SingChord; beats: number; entries: Entry[]; quiet?: true; riff?: RiffNote[]; over?: true; force?: Force; down?: true };
 /** `part`: el nombre de la sección, solo en su primera línea. `music`: suena y no se canta; ahí `part` dice qué es. */
 export type SingLine = { text: string; part: string | null; music?: true };
 export type Arrangement = { bars: Bar[]; lines: SingLine[]; signature: string; meter?: 6; feel?: Feel };
@@ -26,14 +26,18 @@ export type Arrangement = { bars: Bar[]; lines: SingLine[]; signature: string; m
 /** `voice`: cuántos pulsos antes de su primer acorde se empieza a cantar cada línea, medido en la grabación; negativo, después. Sin eso se calcula por las sílabas. */
 /** `drive`: el piano empuja en corcheas, como una banda de rock, y no como en una balada. `steady`: toca como en una balada, pero un acorde largo se vuelve a marcar en cada compás. Es de la canción, como `meter`. */
 export type Feel = 'drive' | 'steady';
-/** `riffs`: melodías de la grabación, y en qué acordes empieza cada una. Siguen por los acordes que haga falta, hasta su última nota o los pulsos que digan: ahí entran los silencios. */
+/** Cuánto toca el piano: 1, dos acordes suaves por compás; 2, lo de siempre; 3, el acorde lleno en cada pulso. */
+export type Force = 1 | 2 | 3;
+/** `force`: desde qué pulso de la canción cambia la fuerza, medido en la grabación. Es de ese orden: con otro no se usa. */
+/** `riffs`: melodías de la grabación, y en qué acordes empieza cada una. Siguen por los acordes que haga falta, hasta su última nota o los pulsos que digan: ahí entran los silencios. Con `over` suenan encima del acompañamiento: son golpes de la banda, y no una melodía sola. */
 export type Timing = {
   signature: string;
   beats: Record<string, number>;
   meter?: 6;
   feel?: Feel;
   voice?: Record<string, number>;
-  riffs?: { notes: RiffNote[]; at: number[]; beats?: number }[];
+  riffs?: { notes: RiffNote[]; at: number[]; beats?: number; over?: true }[];
+  force?: { route: string; from: [pulse: number, force: Force][] };
 };
 
 export const USUAL_BEATS = 4;
@@ -141,7 +145,7 @@ export const lineText = (segments: Segment[]) => segments.map(({ text }) => text
  * Lo que se canta mientras suena un acorde: el resto de su renglón y, si se adelantan, comienzos de los que siguen. `before`: pulsos
  * desde el primer acorde de la línea que empieza hasta este; -1 si la voz va antes que sus acordes.
  */
-type Slot = { chord: SingChord | null; beats: number; own: number; early: { line: number | null; syllables: number; before: number }[]; starts: number | null; before: number; riff?: RiffNote[]; down?: true };
+type Slot = { chord: SingChord | null; beats: number; own: number; early: { line: number | null; syllables: number; before: number }[]; starts: number | null; before: number; riff?: RiffNote[]; over?: true; force?: Force; down?: true };
 
 /**
  * Pasa los acordes a compases. Las palabras que siguen a un acorde en su renglón arrancan con él; las del renglón
@@ -165,7 +169,11 @@ export function arrange(chart: Chart, original: MusicalKey, route: string[], tim
   /** Lo que queda del riff que está sonando, en pulsos desde el acorde que sigue. */
   let riff: RiffNote[] = [];
   let left = 0;
+  let over = false;
   let down = false;
+  /** Los pulsos que van desde el primer acorde, para saber con qué fuerza se toca. */
+  let gone = 0;
+  const forces = timing?.signature === signature && timing.force?.route === route.join(' ') ? timing.force.from : [];
 
   for (const { part, first, segments, music } of routeLines(chart, route)) {
     if (first) {
@@ -197,9 +205,14 @@ export function arrange(chart: Chart, original: MusicalKey, route: string[], tim
         const starts = timing?.signature === signature ? timing.riffs?.find(({ at }) => at.includes(index)) : undefined;
         if (starts) {
           riff = starts.notes;
+          over = Boolean(starts.over);
           left = starts.beats ?? Math.ceil(Math.max(...riff.map(([beat, length]) => beat + length)));
         }
         if (left > 0) slots.at(-1)!.riff = riff.filter(([beat]) => beat < beats);
+        if (left > 0 && over) slots.at(-1)!.over = true;
+        const force = forces.findLast(([from]) => from <= gone)?.[1];
+        if (force && force !== 2) slots.at(-1)!.force = force;
+        gone += beats;
         riff = later(riff, beats);
         left -= beats;
         if (!started || carry) ahead += beats;
@@ -236,7 +249,7 @@ export function arrange(chart: Chart, original: MusicalKey, route: string[], tim
     sum += slot.beats;
     const entries = slotEntries(slot, pace);
     if (slot.chord || i === 0) {
-      bars.push({ chord: slot.chord ?? opening, beats: slot.beats, entries, ...(slot.riff && { riff: slot.riff }), ...(slot.down && { down: true }) });
+      bars.push({ chord: slot.chord ?? opening, beats: slot.beats, entries, ...(slot.riff && { riff: slot.riff }), ...(slot.over && { over: true }), ...(slot.force && { force: slot.force }), ...(slot.down && { down: true }) });
     } else {
       // No se entiende: sigue sonando el anterior.
       const bar = bars.at(-1)!;
@@ -309,7 +322,7 @@ export function entrance(arrangement: Arrangement, line: number): { arrangement:
   let cut = voice - early;
   while (cut < 0) cut += bars[--first].beats;
   const count = Math.max(0, countOf(arrangement) - early);
-  const { chord, beats, entries, riff } = bars[first];
+  const { chord, beats, entries, riff, over, force } = bars[first];
   const after = bars.slice(first + 1);
   const rest: Bar = {
     chord,
@@ -317,6 +330,8 @@ export function entrance(arrangement: Arrangement, line: number): { arrangement:
     beats: beats - cut || (after.length ? 0 : barOf(arrangement)),
     entries: entries.filter((entry) => entry.line >= line).map((entry) => ({ ...entry, beat: entry.beat - cut })),
     ...(riff && { riff: later(riff, cut) }),
+    ...(over && { over }),
+    ...(force && { force }),
   };
   const head: Bar[] =
     cut > 0 && !early && after.length

@@ -667,6 +667,45 @@ test('con la banda pareja, un acorde de varios compases se vuelve a marcar en ca
   });
 });
 
+/** Las notas del piano que empiezan en cada pulso, contadas desde `start`. */
+const notesAt = (context, start, beat) =>
+  context.sources.filter(({ buffer, started }) => /piano\/(?!pad|fondo)/.test(buffer?.file ?? '') && Math.round(started - start) === beat).length;
+
+test('un riff con `over` suena encima del acompañamiento, y no en su lugar', async (t) => {
+  const { chart } = parseChart('{Verso}\n[C]Luz [F]mía [C]hoy [G]fin [C]ya');
+  const played = {};
+  for (const over of [undefined, true]) await t.test(String(over), async (t) => {
+    const { band, web } = setup(t);
+    const riffs = [{ notes: [[8, 0.5, 14], [9, 1, 17], [10, 1, 17], [11, 1, 17]], at: [0], ...(over && { over }) }];
+    const timing = { signature: signatureOf(chart), beats: { 0: 9, 1: 3 }, meter: 6, feel: 'steady', riffs };
+    await band.play(arrange(chart, 'C', chart.route, timing), 0, SIX);
+    const start = web.context.currentTime + 0.25 + 6;
+    web.run(20);
+    played[over] = Array.from({ length: 12 }, (_, beat) => notesAt(web.context, start, beat));
+  });
+  assert.deepEqual(played.undefined, [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1]);
+  // Lo mismo de siempre, más las notas del riff.
+  assert.deepEqual(played.true.slice(0, 3), played.true.slice(6, 8).concat(played.true[8] - 1));
+  assert.ok(played.true.every((notes) => notes > 0));
+});
+
+test('la fuerza de la banda cambia dónde dice la grabación, y con otro orden no se usa', async (t) => {
+  const { chart } = parseChart('{Verso}\n[C]Luz [F]mía [C]hoy [G]fin [C]ya');
+  const timing = { signature: signatureOf(chart), beats: {}, meter: 6, feel: 'steady', force: { route: chart.route.join(' '), from: [[0, 1], [6, 2], [12, 3]] } };
+  const arrangement = arrange(chart, 'C', chart.route, timing);
+  assert.deepEqual(arrangement.bars.slice(-5).map(({ force }) => force), [1, undefined, 3, 3, 3]);
+  assert.ok(arrange(chart, 'C', [...chart.route, ...chart.route], timing).bars.every(({ force }) => force === undefined));
+  const { band, web } = setup(t);
+  await band.play(arrangement, 0, SIX);
+  const start = web.context.currentTime + 0.25 + 6;
+  web.run(26);
+  const beats = (from) => Array.from({ length: 6 }, (_, i) => notesAt(web.context, start, from + i));
+  // Suave: dos acordes por compás y nada más. Fuerte: el acorde entero en cada corchea.
+  assert.deepEqual(beats(0).map(Boolean), [true, false, false, true, false, false]);
+  assert.ok(beats(6).slice(1, 3).every((notes) => notes === 1));
+  assert.ok(beats(12).every((notes) => notes >= 3));
+});
+
 test('al empezar suenan solo el metrónomo y el pad; el piano entra en el primer acorde de la introducción', async (t) => {
   for (const meter of [undefined, 6]) await t.test(String(meter ?? 4), async (t) => {
     const { band, web, heard } = setup(t);
