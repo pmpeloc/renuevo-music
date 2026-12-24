@@ -173,9 +173,11 @@ test('sin letra, o con menos de 4 acordes, no hay qué cantar', () => {
   assert.equal(play(SONG, { route: 'X' }), null);
 });
 
-test('desde el comienzo se escuchan los dos compases de entrada, y más si hay introducción', () => {
+test('desde el comienzo se escuchan dos compases, y una introducción larga se saltea', () => {
   assert.deepEqual(startAt(play(SONG), null), { bar: 0, skip: 0, lead: 8 });
-  assert.deepEqual(startAt(play('{Intro}\n[C] [G]\n{Coro}\n[Am]Luz [F]mía'), null), { bar: 0, skip: 0, lead: 16 });
+  assert.deepEqual(startAt(play('{Intro}\n[C] [G]\n{Coro}\n[Am]Luz [F]mía'), null), { bar: 2, skip: 0, lead: 8 });
+  // Aunque el último acorde de la introducción dure más que la entrada.
+  assert.deepEqual(startAt(play('{Intro}\n[C] [G]\n{Coro}\n[Am]Luz [F]mía', { beats: { 1: 12 } }), null), { bar: 3, skip: 4, lead: 8 });
   // Si la letra se adelanta al acorde, la cuenta termina antes.
   assert.deepEqual(startAt(play('{Verso}\nY cuando [C]llega [G]la [Am]luz [F]hoy'), null), { bar: 0, skip: 0, lead: 7 });
 });

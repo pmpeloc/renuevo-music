@@ -20,6 +20,8 @@ export const BEATS_RANGE = { min: 1, max: 32 };
 const FEWEST_CHORDS = 4;
 /** Pulsos de cuenta al empezar desde una línea. */
 const COUNT = 3;
+/** Lo que se escucha al empezar la canción, en pulsos: dos compases. Una introducción larga se saltea. */
+const ENTRY = 8;
 /** Pulsos por sílaba: los que se adelantan al acorde, y los que ocupa lo que se está terminando de cantar. */
 const EARLY = 0.4;
 const LATE = 0.3;
@@ -151,7 +153,7 @@ function slotEntries({ beats, own, early, starts }: Slot): Entry[] {
 }
 
 /**
- * Desde dónde suena. `null`: desde el comienzo, con los dos compases de entrada. Una línea: 3 pulsos enteros antes.
+ * Desde dónde suena. `null`: dos compases antes de la primera línea, para escuchar el tono. Una línea: 3 pulsos enteros antes.
  * `skip`: pulsos que se saltean de ese compás. `lead`: pulsos de cuenta.
  */
 export function startAt({ bars }: Arrangement, line: number | null): { bar: number; skip: number; lead: number } {
@@ -159,13 +161,12 @@ export function startAt({ bars }: Arrangement, line: number | null): { bar: numb
   let bar = bars.findIndex(({ entries }) => entries.some((entry) => entry.line === target));
   if (bar < 0) return { bar: 0, skip: 0, lead: 0 };
   const beat = Math.ceil(bars[bar].entries.find((entry) => entry.line === target)!.beat - HAIR);
-  if (line === null) {
-    return { bar: 0, skip: 0, lead: bars.slice(0, bar).reduce((sum, { beats }) => sum + beats, 0) + beat };
-  }
-  let skip = beat - COUNT;
+  const before = bars.slice(0, bar).reduce((sum, { beats }) => sum + beats, 0) + beat;
+  const lead = Math.min(before, line === null ? ENTRY : COUNT);
+  let skip = beat - lead;
   while (skip < 0) {
     bar--;
     skip += bars[bar].beats;
   }
-  return { bar, skip, lead: COUNT };
+  return { bar, skip, lead };
 }
