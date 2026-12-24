@@ -7,7 +7,7 @@ import IconButton from '@/components/ui/IconButton';
 import { useLeaveGuard } from '@/hooks/useLeaveGuard';
 import type { Chart } from '@/lib/chart';
 import { renderChord } from '@/lib/chords';
-import { BEATS_RANGE, USUAL_BEATS, type Timing } from '@/lib/sing/arrange';
+import { barOf, BEATS_RANGE, type Timing } from '@/lib/sing/arrange';
 import { USUAL_BPM } from '@/lib/sing/choose';
 import { BPM_RANGE, fixRows, readBpm, savedBeats, tempoChange } from '@/lib/sing/fix';
 import { saveTempo } from '@/lib/tempoStore';
@@ -69,6 +69,7 @@ function Editor({ songId, profileId, chart, route, signature, saved, chordView, 
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<'saved' | 'error' | null>(null);
   const bpmId = useId();
+  const usual = barOf(saved?.timing);
   const hintId = useId();
 
   // Vacío vale mientras nadie haya cargado el tempo.
@@ -123,7 +124,7 @@ function Editor({ songId, profileId, chart, route, signature, saved, chordView, 
     <>
       <div role='group' aria-label='Tiempos de cada línea' className='relative flex min-h-[200px] flex-1 flex-col gap-3 overflow-y-auto'>
         <p className='text-[15px] text-muted'>
-          Cada acorde dura cuatro pulsos si nadie dijo otra cosa. Lo que guardes acá les queda a todos.
+          Cada acorde dura {usual === 6 ? 'seis' : 'cuatro'} pulsos si nadie dijo otra cosa. Lo que guardes acá les queda a todos.
         </p>
         {outdated && (
           <p className='text-[15px] text-warning'>
@@ -172,13 +173,13 @@ function Editor({ songId, profileId, chart, route, signature, saved, chordView, 
               <div className='mt-2 flex flex-wrap gap-2'>
                 {chords.map(({ chord, index }) => {
                   const name = renderChord(chord, chordView);
-                  const value = beats[index] ?? USUAL_BEATS;
+                  const value = beats[index] ?? usual;
                   return (
                     <div
                       key={index}
                       role='group'
                       aria-label={`${name}, en pulsos`}
-                      className={`flex flex-col items-center rounded-xl border ${value === USUAL_BEATS ? 'border-border' : 'border-tint-border bg-tint'}`}>
+                      className={`flex flex-col items-center rounded-xl border ${value === usual ? 'border-border' : 'border-tint-border bg-tint'}`}>
                       <span className='max-w-32 truncate px-2 pt-1 text-[15px] font-semibold text-accent-soft'>{name}</span>
                       <div className='flex items-center'>
                         <IconButton
@@ -208,7 +209,7 @@ function Editor({ songId, profileId, chart, route, signature, saved, chordView, 
                 icon={Play}
                 disabled={badBpm}
                 className='mt-1 -ml-2 px-2'
-                onClick={() => onListen(line, { signature, beats }, bpm ?? USUAL_BPM)}>
+                onClick={() => onListen(line, { ...saved?.timing, signature, beats }, bpm ?? USUAL_BPM)}>
                 Escuchar desde acá
               </Button>
             )}

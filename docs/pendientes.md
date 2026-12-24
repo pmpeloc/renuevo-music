@@ -17,10 +17,10 @@ A definir en el diseño:
 - Cómo se ubica cada acorde sobre su sílaba, a partir de los tiempos de cada palabra.
 - Dónde se procesa y cuánto tiempo se guarda el audio.
 
-## Canciones en 6/8 en «Cantar con el piano»
+## Las notas del teclado de la introducción, desde la grabación
 
-Encontrado el 2026-12-23 al cargar los tempos. **Sigue después de la tarea 011.** El metrónomo acentúa de a 4 pulsos, y «Tu Sangre», por
-ejemplo, va en 6/8. Los tiempos de cada acorde se pueden corregir, pero los acentos no.
+Pedido de Misael, 2026-12-24: en la introducción del video el teclado hace una melodía, y la app toca solo los acordes. **Sigue después de
+las canciones de prueba.** Probarlo primero con «¿A Quién Iré?»: separar el teclado, pasarlo a notas y revisar cuántas salen bien.
 
 ## Avisos y saludos que entran como letra al importar
 
@@ -49,8 +49,7 @@ el puente o los instrumentales no acierta. Los tiempos salen de la grabación de
 - Herramientas gratuitas, en la computadora, una vez por canción. El audio es temporal: se borra al terminar y no va a la base ni al
   navegador. Hacerlo en el celular se ve más adelante, quizás con una app nativa.
 - Primero una prueba con «¿A Quién Iré?», después una rápida y «Tu Sangre» (6/8). Si mejoran, el resto por tandas.
-- Hecho: la entrada es el acorde donde empieza la voz, sostenido (`opening` en `src/lib/sing/arrange.ts`), y «¿A Quién Iré?» quedó con los
-  tiempos y el orden de su grabación. Falta que Misael la pruebe de oído.
+- Hecho: «¿A Quién Iré?» quedó con los tiempos y el orden de su grabación, y con la marca «Pista lista».
 
 ## El link de referencia define la versión
 
@@ -100,7 +99,7 @@ Pedido de Misael, 2026-12-24, para músicos novatos. **Sigue después del mapa d
 
 ## Dónde quedamos (2026-12-24)
 
-- **En producción:** «Cantar con el piano» con la entrada corta, y el botón «Enviar a Renuevo Music» que ya no corta las canciones
+- **En producción:** «Cantar con el piano», y el botón «Enviar a Renuevo Music» que ya no corta las canciones
   largas. Quien lo tenía guardado tiene que borrarlo y arrastrarlo de nuevo desde «Completar acordes».
 - **Acordes traídos completos de Cifra Club, todos «Sin revisar»:** «Hay Libertad», «Los muros caeran», «Algo Esta Pasando», «Glorioso
   Día», «Toda Lengua y Toda Nación», «Abre Mis Ojos» y «Al Que Esta Sentado en el Trono».

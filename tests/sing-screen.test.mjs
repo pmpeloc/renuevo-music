@@ -360,10 +360,10 @@ test('una versión nueva no recarga la app en plena canción', () => {
   assert.match(read('src/components/ServiceWorkerRegister.tsx'), /usePathname\(\) === '\/cantar'/);
 });
 
-test('la entrada corta no muestra los acordes de una introducción que no suena', () => {
-  assert.match(lines, /Entrada corta: 2 compases en/);
-  assert.match(lines, /!\(music && i === current && entry !== null\)/);
-  assert.match(screen, /setEntering\(from === null\)/);
+test('«Empezar» toca la canción desde el primer compás, con su introducción: ni recorta ni agrega', () => {
+  assert.match(screen, /sounding \? stop\(\) : play\(0\)/);
+  assert.doesNotMatch(lines + screen, /[Ee]ntrada corta/);
+  assert.match(screen, /music && rest === null \? 'Arranca en' : 'Entrás en'/);
 });
 
 test('«Pista lista» se marca acá, se ve en la lista y es aparte de los acordes', () => {
@@ -371,4 +371,13 @@ test('«Pista lista» se marca acá, se ve en la lista y es aparte de los acorde
   assert.match(sound, /Los acordes se revisan aparte/);
   assert.match(picker, /Pista lista/);
   assert.match(screen, /await saveReady\(/);
+});
+
+test('corregir los tiempos no le saca el 6/8 a la canción', () => {
+  const signature = 'C\nG';
+  const saved = { bpm: 165, timing: { signature, beats: {}, meter: 6 } };
+  assert.equal(tempoChange(saved, signature, { bpm: 165, beats: {} }), null);
+  assert.deepEqual(tempoChange(saved, signature, { bpm: 165, beats: { 1: 3 } }), { timing: { signature, beats: { 1: 3 }, meter: 6 } });
+  // Seis es lo de siempre en 6/8; cuatro, no.
+  assert.deepEqual(savedBeats({ signature, beats: { 0: 6, 1: 4 }, meter: 6 }, signature), { 1: 4 });
 });

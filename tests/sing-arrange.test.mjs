@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { parseChart } from '../src/lib/chart.ts';
-import { arrange, firstSung, opening, startAt, chordRows, entryChord } from '../src/lib/sing/arrange.ts';
+import { arrange, startAt, chordRows, entrance } from '../src/lib/sing/arrange.ts';
 import { SONG } from './helpers/song.mjs';
 
 /** El arreglo de un texto. `beats` lleva la firma que le corresponde. */
@@ -152,15 +152,13 @@ test('el interludio no queda marcado como el coro que lo rodea', () => {
   assert.deepEqual(lines.map(({ part, music }) => [part, Boolean(music)]), [['Coro', false], ['Interludio', true], ['Coro', false]]);
   // Un acorde suelto al final del coro sigue siendo del coro.
   assert.deepEqual(bars.flatMap(({ entries }, i) => entries.map(({ line }) => [i, line])), [[2, 0], [5, 1], [9, 2]]);
-  assert.equal(firstSung(lines), 0);
 });
 
-test('se empieza donde entra la voz, aunque antes haya una introducción', () => {
+test('la introducción también se empieza con tres golpes: el piano entra en su primer acorde', () => {
   const song = play('{Intro}\n[C] [G]\n{Coro}\n[Am]Luz [F]mía');
-  assert.equal(firstSung(song.lines), 1);
-  assert.equal(opening(song).arrangement.bars[0].chord.root, 9);
-  // Tocar la introducción la toca desde ahí, sin cuenta: no hay que cantar.
-  assert.deepEqual(startAt(song, 0), { bar: 2, skip: 0, lead: 0 });
+  const top = entrance(song, 0).arrangement;
+  assert.deepEqual(startAt(top, 0), { bar: 0, skip: 0, lead: 3 });
+  assert.deepEqual(top.bars.slice(0, 2).map(({ chord, beats, quiet }) => [chord.root, beats, Boolean(quiet)]), [[0, 3, true], [0, 4, false]]);
 });
 
 test('una línea que arranca con dos acordes se empieza a cantar en el segundo', () => {
@@ -193,26 +191,15 @@ test('sin letra, o con menos de 4 acordes, no hay qué cantar', () => {
   assert.equal(play(SONG, { route: 'X' }), null);
 });
 
-test('desde el comienzo se escuchan dos compases, y una introducción larga se saltea', () => {
-  assert.deepEqual(startAt(play(SONG), null), { bar: 0, skip: 0, lead: 8 });
-  assert.deepEqual(startAt(play('{Intro}\n[C] [G]\n{Coro}\n[Am]Luz [F]mía'), null), { bar: 2, skip: 0, lead: 8 });
-  // Aunque el último acorde de la introducción dure más que la entrada.
-  assert.deepEqual(startAt(play('{Intro}\n[C] [G]\n{Coro}\n[Am]Luz [F]mía', { beats: { 1: 12 } }), null), { bar: 3, skip: 4, lead: 8 });
-  // Si la letra se adelanta al acorde, la cuenta termina antes.
-  assert.deepEqual(startAt(play('{Verso}\nY cuando [C]llega [G]la [Am]luz [F]hoy'), null), { bar: 0, skip: 0, lead: 7 });
-});
-
-test('la entrada es el acorde donde empieza la voz, sostenido, y no el final de la introducción', () => {
-  const song = play('{Intro}\n[G] [A]\n{Coro}\n[C]Luz [F]mía');
-  const { arrangement, beat } = opening(song);
-  assert.deepEqual(arrangement.bars.slice(0, 3).map(({ chord, beats, held }) => [chord.root, beats, Boolean(held)]), [[0, 4, true], [0, 4, true], [0, 4, false]]);
-  assert.deepEqual(startAt(arrangement, null), { bar: 0, skip: 0, lead: 8 });
-  assert.equal(beat % 4, 0);
-  // Si la letra se adelanta, el compás donde entra suena normal y entre todo son dos compases.
-  const early = opening(play('{Verso}\nY cuando [C]llega [G]la [Am]luz [F]hoy'));
-  assert.equal(startAt(early.arrangement, null).lead, 8);
-  assert.equal(early.arrangement.bars.findIndex(({ held }) => !held), 1);
-  assert.equal(song.bars.some(({ held }) => held), false, 'el arreglo guardado no cambia');
+test('desde el comienzo suena lo que está cargado: ni un compás de más ni uno de menos', () => {
+  // Con introducción, entera y desde su primer acorde, después de los tres golpes.
+  const intro = play('{Intro}\n[C] [G] [Am] [F]\n{Coro}\n[Am]Luz [F]mía', { beats: { 1: 12 } });
+  const top = entrance(intro, 0).arrangement;
+  const { bar, skip, lead } = startAt(top, 0);
+  assert.deepEqual([skip, lead], [0, 3]);
+  assert.deepEqual(top.bars.slice(bar).map(({ chord, beats }) => [chord.root, beats]), [[0, 3], [0, 4], [7, 12], [9, 4], [5, 4], [9, 4], [5, 4]]);
+  // Si arranca cantada, tres golpes y la voz.
+  assert.equal(startAt(entrance(play(SONG), 0).arrangement, 0).lead, 3);
 });
 
 test('desde una línea hay siempre 3 pulsos de cuenta, y se entra enseguida', () => {
@@ -246,13 +233,14 @@ test('cada línea que se canta trae sus renglones con acordes, y ninguno se pier
   assert.deepEqual(chords, [['C G', 'Am F'], ['C G'], ['', 'Am'], ['F', 'G'], ['C G'], ['', 'Am']]);
 });
 
-test('la entrada dice el acorde que suena: el de la voz, no el primero de la introducción', () => {
-  const entry = (text) => {
-    const { chart } = parseChart(text);
-    return entryChord(chart, chart.route);
-  };
-  assert.equal(entry('{Intro}\n[G] [A]\n{Verso}\n[D]Luz [Bm7]mía'), 'D');
-  // Si la voz se adelanta, todavía suena el anterior.
-  assert.equal(entry('{Intro}\n[G] [A]\n{Verso}\nY cuando [D]llega [G]luz'), 'A');
-  assert.equal(entry('{Verso}\nY cuando [D]llega [G]la [A]luz [G]hoy'), 'D');
+test('en 6/8 cada acorde dura seis si nadie dijo otra cosa, y la cuenta es un compás', () => {
+  const text = '{Intro}\n[C] [G]\n{Verso}\n[Am]Luz [F]mía [C]hoy';
+  const { chart } = parseChart(text);
+  const song = arrange(chart, 'C', chart.route, { signature: 'C\nG\nAm\nF\nC', beats: { 3: 3 }, meter: 6 });
+  assert.equal(song.meter, 6);
+  assert.deepEqual(song.bars.slice(2).map(({ beats }) => beats), [6, 6, 6, 3, 6]);
+  assert.equal(startAt(entrance(song, 1).arrangement, 1).lead, 6);
+  // El compás es de la canción: sigue valiendo aunque cambien los acordes.
+  assert.equal(arrange(chart, 'C', chart.route, { signature: 'otra', beats: { 0: 2 }, meter: 6 }).bars[2].beats, 6);
+  assert.equal(arrange(chart, 'C', chart.route, null).meter, undefined);
 });

@@ -1,6 +1,6 @@
 import type { SongTempo } from '../../types/index.ts';
 import { hasWords, type Chart } from '../chart.ts';
-import { USUAL_BEATS, beatsOf, lineText, routeLines, type Timing } from './arrange.ts';
+import { barOf, beatsOf, lineText, routeLines, type Timing } from './arrange.ts';
 
 export const BPM_RANGE = { min: 40, max: 220 };
 
@@ -31,7 +31,7 @@ export function fixRows(chart: Chart, route: string[]): FixRow[] {
 export function savedBeats(timing: Timing | null, signature: string): Beats {
   const chords = signature ? signature.split('\n').length : 0;
   return Object.fromEntries(
-    Array.from({ length: chords }, (_, index) => [index, beatsOf(timing, signature, index)]).filter(([, beats]) => beats !== USUAL_BEATS),
+    Array.from({ length: chords }, (_, index) => [index, beatsOf(timing, signature, index)]).filter(([, beats]) => beats !== barOf(timing)),
   );
 }
 
@@ -42,10 +42,11 @@ export function tempoChange(
   { bpm, beats }: TempoDraft,
 ): Partial<Pick<SongTempo, 'bpm' | 'timing'>> | null {
   const before = savedBeats(saved?.timing ?? null, signature);
-  const after = savedBeats({ signature, beats }, signature);
+  const meter = saved?.timing?.meter === 6 ? { meter: 6 as const } : {};
+  const after = savedBeats({ signature, beats, ...meter }, signature);
   const change = {
     ...(bpm === (saved?.bpm ?? null) ? {} : { bpm }),
-    ...(JSON.stringify(before) === JSON.stringify(after) ? {} : { timing: { signature, beats: after } }),
+    ...(JSON.stringify(before) === JSON.stringify(after) ? {} : { timing: { signature, beats: after, ...meter } }),
   };
   return Object.keys(change).length ? change : null;
 }

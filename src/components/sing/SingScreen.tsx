@@ -4,10 +4,10 @@ import RouteBar from '@/components/play/RouteBar';
 import Sheet from '@/components/ui/Sheet';
 import { useWakeLock } from '@/hooks/useWakeLock';
 import type { Chart } from '@/lib/chart';
-import { renderChord, shiftKey } from '@/lib/chords';
+import { shiftKey } from '@/lib/chords';
 import { keyName } from '@/lib/playView';
 import { resolveRoute } from '@/lib/route';
-import { arrange, chordRows, entryChord, firstSung, signatureOf, type Timing } from '@/lib/sing/arrange';
+import { arrange, chordRows, signatureOf, type Timing } from '@/lib/sing/arrange';
 import { createBand, type Band, type BandState, type Count, type Mix } from '@/lib/sing/band';
 import { BPM_STEP, USUAL_BPM, nextBpm, tempoText } from '@/lib/sing/choose';
 import { loadMix, saveMix } from '@/lib/sing/mix';
@@ -57,7 +57,6 @@ export default function SingScreen({ song, chart, original, opening, keyFailed, 
   const [problem, setProblem] = useState<keyof typeof PROBLEMS | null>(null);
   const [panel, setPanel] = useState<'sound' | 'fix' | null>(null);
   const bandRef = useRef<Band | null>(null);
-  const entryLine = useRef(0);
 
   const known = saved === 'failed' ? null : saved;
   const route = useMemo(() => resolveRoute(chart, null), [chart]);
@@ -65,9 +64,6 @@ export default function SingScreen({ song, chart, original, opening, keyFailed, 
   const arrangement = useMemo(() => arrange(chart, original, route, known?.timing ?? null)!, [chart, original, route, known]);
 
   const [ready, setReady] = useState({ on: tempo !== 'failed' && Boolean(tempo?.ready_at), saving: false, failed: false });
-  // Suena la entrada: dos compases con el acorde del verso, y no la introducción.
-  const [entering, setEntering] = useState(false);
-  const entry = useMemo(() => entryChord(chart, route), [chart, route]);
   const rows = useMemo(() => chordRows(chart, route), [chart, route]);
 
   const songBpm = known?.bpm ?? USUAL_BPM;
@@ -83,8 +79,6 @@ export default function SingScreen({ song, chart, original, opening, keyFailed, 
       onLine(next) {
         setLine(next);
         setRest(null);
-        // La banda avisa una vez al empezar y otra cuando entra la voz.
-        setEntering((now) => now && next === entryLine.current);
       },
       onCount: setCount,
       onRest: setRest,
@@ -102,15 +96,13 @@ export default function SingScreen({ song, chart, original, opening, keyFailed, 
     return () => band.close();
   }, []);
 
-  function play(from: number | null, what = arrangement, tempo = bpm) {
+  function play(from: number, what = arrangement, tempo = bpm) {
     setPhase('loading');
     setStarted(true);
     setCount(null);
     setProblem(null);
     setRest(null);
-    entryLine.current = Math.max(0, firstSung(what.lines) - 1);
-    setEntering(from === null);
-    setLine(from ?? entryLine.current);
+    setLine(from);
     void bandRef.current?.play(what, from, { key, bpm: tempo, mix });
   }
 
@@ -221,7 +213,8 @@ export default function SingScreen({ song, chart, original, opening, keyFailed, 
                   'Escuchá el tono…'
                 ) : (
                   <>
-                    Entrás en{' '}
+                    {/* Antes de una introducción todavía no hay que cantar. */}
+                    {arrangement?.lines[line ?? 0]?.music && rest === null ? 'Arranca en' : 'Entrás en'}{' '}
                     <b className='inline-grid size-9 place-items-center rounded-full bg-button text-[22px] text-white tabular-nums'>{count}</b>
                   </>
                 )}
@@ -238,7 +231,7 @@ export default function SingScreen({ song, chart, original, opening, keyFailed, 
           started={started}
           sounding={sounding}
           locked={phase === 'loading'}
-          onToggle={() => (sounding ? stop() : play(null))}
+          onToggle={() => (sounding ? stop() : play(0))}
           keyStep={{
             name: 'Tono',
             value: keyName(key, notation),
@@ -267,8 +260,7 @@ export default function SingScreen({ song, chart, original, opening, keyFailed, 
         // Con acordes cambia de alto: vuelve a acomodarse en la línea que toca.
         key={String(singChords)}
         chords={singChords ? { rows, view: { original, sounding: key, capo: 0, notation } } : null}
-        lines={lines} current={line} rest={sounding ? rest : null}
-        entry={sounding && entering && entry ? renderChord(entry, { original, sounding: key, capo: 0, notation }) : null} onSing={(from) => play(from)} />
+        lines={lines} current={line} rest={sounding ? rest : null} onSing={(from) => play(from)} />
       <Sheet open={panel === 'sound'} onClose={() => setPanel(null)} title='Acordes y sonido'>
         <p className='mb-1 text-[15px] text-muted'>{status}</p>
         <SoundPanel chords={{ notation, singChords }} onChords={changePrefs} mix={mix} onMix={changeMix} onFix={openFix} ready={ready} onReady={changeReady} />

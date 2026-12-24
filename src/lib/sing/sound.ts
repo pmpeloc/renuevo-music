@@ -65,6 +65,9 @@ function room(context: AudioContext, o: { seconds: number; attack: number; decay
 
 export type Sound = ReturnType<typeof createSound>;
 
+/** El tono y la fuerza de cada golpe del metrónomo. `half`: el cuarto pulso de un 6/8. */
+const CLICKS = { strong: [1760, 1], half: [1480, 0.85], weak: [1175, 0.72] } as const;
+
 /** El piano, el pad y el metrónomo. Los números salen de la maqueta que aprobó Misael: cambiarlos cambia cómo suena. */
 export function createSound(context: AudioContext, samples: Samples) {
   const sounding = new Set<AudioScheduledSourceNode>();
@@ -217,8 +220,9 @@ export function createSound(context: AudioContext, samples: Samples) {
   }
 
   /** `counting`: antes de entrar a cantar. Después suena solo si eligieron el metrónomo durante toda la canción. */
-  function click(time: number, accent: boolean, counting: boolean) {
-    for (const [frequency, strength] of accent ? [[1760, 1], [3520, 0.35]] : [[1175, 0.72], [2350, 0.35 * 0.72]]) {
+  function click(time: number, accent: keyof typeof CLICKS, counting: boolean) {
+    const [pitch, force] = CLICKS[accent];
+    for (const [frequency, strength] of [[pitch, force], [pitch * 2, 0.35 * force]]) {
       const shape = gain(0, counting ? clicks : clicksWhileSinging);
       shape.gain.setValueAtTime(0, time);
       shape.gain.linearRampToValueAtTime(strength, time + 0.001);

@@ -1,7 +1,7 @@
 import type { MusicalKey } from '../../types/index.ts';
 import { interval } from '../chords.ts';
 import { audioSession } from '../voice/player.ts';
-import { entrance, firstSung, opening, restsOf, startAt, type Arrangement, type Bar } from './arrange.ts';
+import { barOf, entrance, restsOf, startAt, type Arrangement, type Bar } from './arrange.ts';
 import { createSound, loadSamples, type Mix, type Samples, type Sound } from './sound.ts';
 import { voicing } from './voicing.ts';
 
@@ -11,7 +11,7 @@ export type BandState = { key: MusicalKey; bpm: number; mix: Mix };
 export type Count = 3 | 2 | 1 | 'listen' | null;
 
 export type BandOptions = {
-  /** La línea que hay que cantar, medio pulso antes de que entre. La primera, apenas empieza a sonar. */
+  /** La línea que toca, medio pulso antes de que entre. La primera, apenas empieza a sonar. */
   onLine(line: number): void;
   onCount(n: Count): void;
   /** En una parte sin letra, los compases que faltan para volver a cantar. */
@@ -25,8 +25,8 @@ export type BandOptions = {
 };
 
 export type Band = {
-  /** Corta lo anterior y empieza desde una línea; `null`, desde el comienzo. Llamarlo desde un toque. Termina cuando ya suena. */
-  play(arrangement: Arrangement, line: number | null, state: BandState): Promise<void>;
+  /** Corta lo anterior y empieza desde una línea: la 0 es el comienzo, con su introducción. Llamarlo desde un toque. Termina cuando ya suena. */
+  play(arrangement: Arrangement, line: number, state: BandState): Promise<void>;
   /** El tono y el tempo cambian en el compás siguiente; los volúmenes, al instante. */
   update(change: Partial<BandState>): void;
   stop(): void;
@@ -178,7 +178,17 @@ export function createBand(o: BandOptions): Band {
       sound.note(bass + 12, start + 0.006, length - 0.05, 0.34);
       upper.forEach((midi, i) => sound.note(midi, start + 0.01 + i * 0.013, length - 0.1, 0.46));
     }
-    const figures: Figure[] = [
+    const meter = barOf(song.arrangement);
+    // En 6/8, dos grupos de tres: el segundo se apoya como el pulso 2 de un compás de cuatro.
+    const six: Figure[] = [
+      [1, 2, 0.2, [middle]],
+      [2, 1, 0.24, [high]],
+      [3, 2.8, 0.34, [fifth(bass, upper)]],
+      [3, 2.8, 0.3, upper],
+      [4, 1.5, 0.18, [middle]],
+      [5, 0.95, 0.24, [high]],
+    ];
+    const figures: Figure[] = meter === 6 ? six : [
       [1, 2.6, 0.27, [high]],
       [1.5, 2.2, 0.2, [middle]],
       [2, 1.9, 0.34, [fifth(bass, upper)]],
@@ -186,7 +196,7 @@ export function createBand(o: BandOptions): Band {
       [3, 0.95, 0.26, [high]],
       [3.5, 0.5, 0.17, [middle]],
     ];
-    for (const [beat, long, strength, notes] of last || bar.held || bar.quiet ? [] : figures) {
+    for (const [beat, long, strength, notes] of last || bar.quiet ? [] : figures) {
       if (beat >= beats) continue;
       notes.forEach((midi, i) => sound.note(midi, start + beat * pulse + i * 0.012, Math.min(long, beats - beat) * pulse, strength));
     }
@@ -196,19 +206,19 @@ export function createBand(o: BandOptions): Band {
       const left = song.lead - song.played;
       const cue = (n: Count) => song.cues.push({ time, run: () => o.onCount(n) });
       // El último acorde queda sonando solo.
-      if (left > 0 || !last) sound.click(time, song.beat % 4 === 0, left > 0);
+      if (left > 0 || !last) sound.click(time, song.beat % meter === 0 ? 'strong' : meter === 6 && song.beat % 3 === 0 ? 'half' : 'weak', left > 0);
       if (song.played === 0 && left > 3) cue('listen');
       if (left === 3 || left === 2 || left === 1) cue(left);
       if (left === 0 && song.lead > 0) cue(null);
 
-      // Antes de que vuelva la voz también se cuenta. Si se empezó con la cuenta, esa ya alcanza.
+      // Antes de que vuelva la voz también se cuenta. Mientras corre la del comienzo, esa alcanza.
       const now = song.position + song.skip + i;
-      const rest = left > 0 || (left === 0 && song.lead > 0) ? undefined : song.rests.find(({ from, to }) => to !== null && now >= from && now <= to);
+      const rest = left > 0 ? undefined : song.rests.find(({ from, to }) => to !== null && now >= from && now <= to);
       if (!rest) continue;
       const wait = rest.to! - now;
       if (wait === 3 || wait === 2 || wait === 1) cue(wait);
-      else if (wait === 0) cue(null);
-      if (wait > 0 && wait % 4 === 0) song.cues.push({ time, run: () => o.onRest(wait / 4) });
+      else if (wait === 0 && left < 0) cue(null);
+      if (wait > 0 && wait % meter === 0) song.cues.push({ time, run: () => o.onRest(wait / meter) });
     }
     song.position += bar.beats;
 
@@ -262,15 +272,12 @@ export function createBand(o: BandOptions): Band {
       } catch {
         return fail('blocked'); // un navegador al que le falta algo
       }
-      const top = line === null ? opening(arrangement) : entrance(arrangement, line);
+      const top = entrance(arrangement, line);
       const { bars } = top.arrangement;
       const { bar, skip, lead } = startAt(top.arrangement, line);
       const start = context.currentTime + (wasPlaying ? BREATH : 0.05);
       sound.mix(state.mix);
       sound.open(start);
-      // En la entrada suena la introducción o algo parecido: la primera línea se marca recién al cantarla.
-      const voice = firstSung(arrangement.lines);
-      const shown = line ?? Math.max(0, voice - 1);
       song = {
         arrangement: top.arrangement,
         bar,
@@ -281,11 +288,11 @@ export function createBand(o: BandOptions): Band {
         lead,
         position: bars.slice(0, bar).reduce((sum, { beats }) => sum + beats, 0),
         rests: restsOf(top.arrangement),
-        line: shown,
+        line,
         voices: null,
         cues: [{ time: start + 0.2, run: o.onStart }],
       };
-      o.onLine(shown);
+      o.onLine(line);
       timer = setInterval(tick, TICK);
       tick();
     },
