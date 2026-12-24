@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { parseChart } from '../src/lib/chart.ts';
-import { arrange, startAt, chordRows, entrance } from '../src/lib/sing/arrange.ts';
+import { arrange, startAt, chordRows, entrance, signatureOf } from '../src/lib/sing/arrange.ts';
 import { SONG } from './helpers/song.mjs';
 
 /** El arreglo de un texto. `beats` lleva la firma que le corresponde. */
@@ -269,4 +269,16 @@ test('con la voz medida en la grabación, cada línea entra donde se la oye', ()
   assert.deepEqual(top.bars.slice(0, 2).map(({ chord, beats, quiet }) => [chord.root, beats, Boolean(quiet)]), [[7, 11, true], [9, 6, false]]);
   // Con otros acordes, la medida ya no vale.
   assert.deepEqual(at(arrange(chart, 'C', chart.route, { ...timing, signature: 'otra' })), at(arrange(chart, 'C', chart.route, { signature, beats: {}, meter: 6 })));
+});
+
+test('con una banda la séptima suena, y el acento arranca de nuevo con cada parte', () => {
+  const { chart } = parseChart('{Verso}\n[Dm7]Luz [F7M]mía [A7]hoy [G]fin\n{Coro}\n[Am]Voz [C]luz');
+  const timing = { signature: signatureOf(chart), beats: { 3: 2 } };
+  const steps = (feel) => arrange(chart, 'C', chart.route, { ...timing, ...feel }).bars.slice(-6).map(({ chord }) => chord.steps.join());
+  assert.deepEqual(steps({ feel: 'drive' }), ['3,7,10', '4,7,11', '4,7,10', '0,4,7', '0,3,7', '0,4,7']);
+  assert.deepEqual(steps({}), ['0,3,7', '0,4,7', '0,4,7', '0,4,7', '0,3,7', '0,4,7']);
+  const song = arrange(chart, 'C', chart.route, timing);
+  assert.deepEqual(song.bars.slice(-6).map(({ down }) => Boolean(down)), [true, false, false, false, true, false]);
+  // Desde el coro: tres pulsos de cuenta y el acento en su primer acorde, aunque el verso termine en medio compás.
+  assert.equal(entrance(song, 1).beat, -3);
 });

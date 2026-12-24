@@ -43,7 +43,7 @@ El 2026-12-24 se ajustaron «Hay Libertad», «Los muros caeran» y «Poderoso (
 Pedido de Misael, 2026-12-24. Cifra Club dice qué acordes van, pero no cuánto duran: la app le pone 4 pulsos a cada uno y en el coro,
 el puente o los instrumentales no acierta. Los tiempos salen de la grabación de referencia.
 
-- **Manda la grabación.** Si no coincide con Cifra Club en un acorde o en el orden, Claude lo corrige y lo aplica. Después se puede editar.
+- **Cifra Club primero, se valida con lo que se oye en la grabación, y Misael tiene la palabra final** (regla del 2026-12-24). Si no coincide con Cifra Club en un acorde o en el orden, Claude lo corrige y lo aplica. Después se puede editar.
 - De la grabación salen el pulso, el primer tiempo de cada compás, lo que dura cada acorde, la entrada de la voz, las partes y la
   intensidad. No las notas del teclado: la separación del piano sale sucia.
 - Herramientas gratuitas, en la computadora, una vez por canción. El audio es temporal: se borra al terminar y no va a la base ni al
@@ -56,7 +56,7 @@ el puente o los instrumentales no acierta. Los tiempos salen de la grabación de
 Regla de Misael, 2026-12-24. **Va antes de cargar el resto de las canciones por tandas.**
 
 - Al cargar una canción, el link de YouTube es obligatorio. Los acordes y la pista se generan de ese video.
-- Orden de las fuentes: 1) la grabación; 2) Cifra Club, para la letra y la escritura; 3) una persona corrige acordes puntuales.
+- Orden de las fuentes: 1) Cifra Club; 2) se valida con lo que se oye en la grabación, de donde salen partes y tiempos; 3) la palabra final es de Misael, y una persona corrige acordes puntuales.
 - Al cambiar el link de una canción que ya tiene acordes o pista, avisar antes de guardar: se envía una solicitud para regenerarlos y se
   pierde la versión actual. Para conservarla, se crea otra canción, con el título y un agregado que la distinga («versión Bethel»), que
   también envía su solicitud.

@@ -16,8 +16,8 @@ export type Entry = { line: number; beat: number; ahead?: number };
  */
 /** Una nota escrita: pulso, duración y semitonos desde la tónica de la canción. */
 export type RiffNote = [beat: number, length: number, step: number];
-/** `riff`: lo que toca el piano en lugar del acorde. */
-export type Bar = { chord: SingChord; beats: number; entries: Entry[]; quiet?: true; riff?: RiffNote[] };
+/** `riff`: lo que toca el piano en lugar del acorde. `down`: acá empieza una parte, y con ella un compás. */
+export type Bar = { chord: SingChord; beats: number; entries: Entry[]; quiet?: true; riff?: RiffNote[]; down?: true };
 /** `part`: el nombre de la sección, solo en su primera línea. `music`: suena y no se canta; ahí `part` dice qué es. */
 export type SingLine = { text: string; part: string | null; music?: true };
 export type Arrangement = { bars: Bar[]; lines: SingLine[]; signature: string; meter?: 6; feel?: 'drive' };
@@ -140,7 +140,7 @@ export const lineText = (segments: Segment[]) => segments.map(({ text }) => text
  * Lo que se canta mientras suena un acorde: el resto de su renglón y, si se adelantan, comienzos de los que siguen. `before`: pulsos
  * desde el primer acorde de la línea que empieza hasta este; -1 si la voz va antes que sus acordes.
  */
-type Slot = { chord: SingChord | null; beats: number; own: number; early: { line: number | null; syllables: number; before: number }[]; starts: number | null; before: number; riff?: RiffNote[] };
+type Slot = { chord: SingChord | null; beats: number; own: number; early: { line: number | null; syllables: number; before: number }[]; starts: number | null; before: number; riff?: RiffNote[]; down?: true };
 
 /**
  * Pasa los acordes a compases. Las palabras que siguen a un acorde en su renglón arrancan con él; las del renglón
@@ -163,9 +163,11 @@ export function arrange(chart: Chart, original: MusicalKey, route: string[], tim
   let carry = false;
   /** Lo que queda del riff que está sonando, en pulsos desde el acorde que sigue. */
   let riff: RiffNote[] = [];
+  let down = false;
 
   for (const { part, first, segments, music } of routeLines(chart, route)) {
     if (first) {
+      down = true;
       named = false;
       ahead = 0;
       carry = true;
@@ -187,8 +189,10 @@ export function arrange(chart: Chart, original: MusicalKey, route: string[], tim
         if (Number.isFinite(early)) heard.push({ line: lines.length - 1, slot: slots.length, early: early! });
         own = true;
         const beats = beatsOf(timing, signature, index);
-        slots.push({ chord: readChord(chord, original), beats, own: 0, early: [], starts: opens ? lines.length - 1 : null, before: 0 });
+        slots.push({ chord: readChord(chord, original, timing?.feel === 'drive'), beats, own: 0, early: [], starts: opens ? lines.length - 1 : null, before: 0 });
         if (timing?.signature === signature) riff = timing.riffs?.find(({ at }) => at.includes(index))?.notes ?? riff;
+        if (down) slots.at(-1)!.down = true;
+        down = false;
         const now = riff.filter(([beat]) => beat < beats);
         if (now.length) slots.at(-1)!.riff = now;
         riff = later(riff, beats);
@@ -226,7 +230,7 @@ export function arrange(chart: Chart, original: MusicalKey, route: string[], tim
     sum += slot.beats;
     const entries = slotEntries(slot, pace);
     if (slot.chord || i === 0) {
-      bars.push({ chord: slot.chord ?? opening, beats: slot.beats, entries, ...(slot.riff && { riff: slot.riff }) });
+      bars.push({ chord: slot.chord ?? opening, beats: slot.beats, entries, ...(slot.riff && { riff: slot.riff }), ...(slot.down && { down: true }) });
     } else {
       // No se entiende: sigue sonando el anterior.
       const bar = bars.at(-1)!;
@@ -242,12 +246,15 @@ export function arrange(chart: Chart, original: MusicalKey, route: string[], tim
 const later = (riff: RiffNote[], beats: number) =>
   riff.filter(([beat]) => beat >= beats).map(([beat, length, step]): RiffNote => [beat - beats, length, step]);
 
-function readChord(text: string, original: MusicalKey): SingChord | null {
+/** `band`: el bajo ya da la raíz, y la derecha toca la séptima si la hay. */
+function readChord(text: string, original: MusicalKey, band = false): SingChord | null {
   const chord = parseChord(text);
   if (!chord) return null;
   const tonic = interval('C', original);
   const root = (chord.root - tonic + 12) % 12;
-  return { root, steps: triad(chord.quality), bass: chord.bass === null ? root : (chord.bass - tonic + 12) % 12 };
+  const seventh = band && /maj7|7M|M7/.test(chord.quality) ? 11 : band && /^m?7$/.test(chord.quality) ? 10 : null;
+  const [low, ...rest] = triad(chord.quality);
+  return { root, steps: seventh === null ? [low, ...rest] : [...rest, seventh], bass: chord.bass === null ? root : (chord.bass - tonic + 12) % 12 };
 }
 
 /** Pone la entrada de una línea donde se la oye en la grabación. Nunca antes que la línea anterior ni después que la que sigue. */
@@ -309,7 +316,9 @@ export function entrance(arrangement: Arrangement, line: number): { arrangement:
     cut > 0 && !early && after.length
       ? [{ chord, beats: count + rest.beats, entries: rest.entries.map((entry) => ({ ...entry, beat: entry.beat + count })), quiet: true }]
       : [...(count ? [{ chord, beats: count, entries: [], quiet: true as const }] : []), rest];
-  const before = bars.slice(0, first).reduce((sum, { beats }) => sum + beats, 0);
+  // El acento se cuenta desde que empezó la parte: la anterior puede terminar con un compás más corto.
+  const part = bars.slice(0, first + 1).findLastIndex(({ down }) => down);
+  const before = bars.slice(Math.max(0, part), first).reduce((sum, { beats }) => sum + beats, 0);
   return { arrangement: { ...arrangement, bars: [...head, ...after] }, beat: before + cut - count };
 }
 

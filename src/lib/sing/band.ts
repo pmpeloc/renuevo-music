@@ -166,6 +166,7 @@ export function createBand(o: BandOptions): Band {
     const pulse = 60 / state.bpm / (meter === 6 ? 2 : 1);
     const tonic = interval('C', state.key);
     const start = song.time;
+    if (bar.down && !song.skip) song.beat = 0;
     const beats = bar.beats - song.skip;
     const length = beats * pulse;
 
@@ -188,11 +189,11 @@ export function createBand(o: BandOptions): Band {
         sound.note(root + step + 12, start + beat * pulse + 0.004, long * pulse, 0.62 * accent);
       }
     } else if (!bar.quiet && drive && !last) {
-      // La izquierda en corcheas y la derecha en cada pulso, todo corto.
-      for (let i = 0; i < beats * 2; i++) {
-        const time = start + (i / 2) * pulse;
-        sound.note(bass, time, 0.42 * pulse, i % 2 ? 0.36 : 0.54);
-        if (i % 2 === 0) upper.forEach((midi, j) => sound.note(midi, time + 0.004 + j * 0.006, 0.7 * pulse, i ? 0.34 : 0.48));
+      // El bajo en corcheas, ligado, y la derecha sostiene el acorde y lo repite, más suave, cada dos pulsos.
+      for (let i = 0; i < beats * 2; i++) sound.note(bass, start + (i / 2) * pulse, 0.48 * pulse, i % 2 ? 0.34 : 0.5);
+      for (let beat = 0; beat < beats; beat += 2) {
+        const long = Math.min(2, beats - beat) * pulse - 0.03;
+        upper.forEach((midi, i) => sound.note(midi, start + beat * pulse + 0.004 + i * 0.008, long, beat ? 0.36 : 0.5));
       }
     } else if (!bar.quiet) {
       sound.note(bass, start, length - 0.05, 0.62);

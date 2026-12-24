@@ -690,9 +690,9 @@ test('un riff de la grabación se toca nota por nota, y lo demás empuja en corc
   web.run(24);
   const at = (beat) => pianoAt(web.context, start + beat);
   assert.deepEqual([-3, 0, 0.5, 1.5, 2, 4, 5].map(at), [[], [50, 62], [], [45, 57], [], [53, 65], []]);
-  // El verso, en fa (sol en re): el bajo en cada corchea y el acorde en cada pulso.
-  for (const beat of [8, 9, 10, 11]) assert.equal(at(beat).length, 4);
-  for (const beat of [8.5, 9.5, 11.5]) assert.deepEqual(at(beat), [43]);
+  // El verso, en fa (sol en re): el bajo en cada corchea y el acorde sostenido, cada dos pulsos.
+  for (const beat of [8, 10]) assert.equal(at(beat).length, 4);
+  for (const beat of [8.5, 9, 9.5, 11.5]) assert.deepEqual(at(beat), [43]);
   // El último acorde queda sonando solo.
   assert.ok(at(20).length > 1);
   assert.deepEqual(at(20.5), []);
