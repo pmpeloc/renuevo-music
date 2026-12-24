@@ -16,3 +16,8 @@ A definir en el diseño:
   ensayo. Probarlo con dos o tres canciones reales antes de elegir.
 - Cómo se ubica cada acorde sobre su sílaba, a partir de los tiempos de cada palabra.
 - Dónde se procesa y cuánto tiempo se guarda el audio.
+
+## Canciones en 6/8 en «Cantar con el piano»
+
+Encontrado el 2026-12-23 al cargar los tempos. **Sigue después de la tarea 011.** El metrónomo acentúa de a 4 pulsos, y «Tu Sangre», por
+ejemplo, va en 6/8. Los tiempos de cada acorde se pueden corregir, pero los acentos no.
