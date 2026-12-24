@@ -1,8 +1,9 @@
 'use client';
 
-import { Pencil, Trash2, Video } from 'lucide-react';
+import { Pencil, Trash2 } from 'lucide-react';
 import { extractYoutubeId } from '@/lib/utils';
 import { formatLastUsed, type CatalogSong } from '@/lib/catalogFilters';
+import VideoButton from '@/components/songs/VideoButton';
 import ChartAction from '@/components/chart/ChartAction';
 import KeyChip from '@/components/ui/KeyChip';
 import IconButton from '@/components/ui/IconButton';
@@ -18,20 +19,6 @@ type CatalogRowProps = {
 };
 
 const CATEGORY_LABELS = { alabanza: 'Alabanza', adoracion: 'Adoración' } as const;
-
-function YouTubeLink({ url, title }: { url: string; title: string }) {
-  return (
-    <a
-      href={url}
-      target='_blank'
-      rel='noopener noreferrer'
-      aria-label={`Ver referencia de «${title}» en YouTube`}
-      title='Ver referencia en YouTube'
-      className='inline-flex size-11 shrink-0 items-center justify-center rounded-xl text-muted transition-colors hover:bg-surface-2 hover:text-text'>
-      <Video size={20} aria-hidden='true' />
-    </a>
-  );
-}
 
 function usesLabel(uses: number) {
   return `${uses} ${uses === 1 ? 'vez' : 'veces'}`;
@@ -72,7 +59,7 @@ export default function CatalogRow({ song, today, onEdit, onDelete, hasChart, la
               hasChart={hasChart}
               labelClass='hidden pr-2 xl:inline'
             />
-            {youtubeUrl && <YouTubeLink url={youtubeUrl} title={song.title} />}
+            {youtubeUrl && <VideoButton url={youtubeUrl} title={song.title} />}
             <IconButton label={`Editar «${song.title}»`} icon={Pencil} onClick={onEdit} />
             <IconButton
               label={`Eliminar «${song.title}»`}
@@ -114,7 +101,7 @@ export default function CatalogRow({ song, today, onEdit, onDelete, hasChart, la
         {song.topKey && <KeyChip value={song.topKey} />}
       </button>
       {youtubeUrl ? (
-        <YouTubeLink url={youtubeUrl} title={song.title} />
+        <VideoButton url={youtubeUrl} title={song.title} />
       ) : (
         <span aria-hidden='true' className='size-11 shrink-0' />
       )}

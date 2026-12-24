@@ -1,8 +1,9 @@
 'use client';
 
-import { Pencil, Video } from 'lucide-react';
+import { Pencil } from 'lucide-react';
 import type { ServiceSong } from '@/types';
 import { extractYoutubeId } from '@/lib/utils';
+import VideoButton from '@/components/songs/VideoButton';
 import ChartAction from '@/components/chart/ChartAction';
 import KeyChip from '@/components/ui/KeyChip';
 import IconButton from '@/components/ui/IconButton';
@@ -15,20 +16,6 @@ type SongRowProps = {
   hasChart: boolean | null;
   layout: 'row' | 'table';
 };
-
-function YouTubeLink({ url, title }: { url: string; title: string }) {
-  return (
-    <a
-      href={url}
-      target='_blank'
-      rel='noopener noreferrer'
-      aria-label={`Ver referencia de «${title}» en YouTube`}
-      title='Ver referencia en YouTube'
-      className='inline-flex size-11 shrink-0 items-center justify-center rounded-xl text-muted transition-colors hover:bg-surface-2 hover:text-text'>
-      <Video size={20} aria-hidden='true' />
-    </a>
-  );
-}
 
 export default function SongRow({ song, index, onEdit, hasChart, layout }: SongRowProps) {
   const title = song.song?.title ?? 'Canción';
@@ -61,7 +48,7 @@ export default function SongRow({ song, index, onEdit, hasChart, layout }: SongR
         <td className='w-40 py-1.5 pr-2 align-middle'>
           <div className='flex items-center justify-end'>
             <ChartAction title={title} place={place} hasChart={hasChart} />
-            {youtubeUrl && <YouTubeLink url={youtubeUrl} title={title} />}
+            {youtubeUrl && <VideoButton url={youtubeUrl} title={title} />}
             <IconButton label={`Editar «${title}»`} icon={Pencil} onClick={onEdit} />
           </div>
         </td>
@@ -89,7 +76,7 @@ export default function SongRow({ song, index, onEdit, hasChart, layout }: SongR
         </span>
         {song.key && <KeyChip value={song.key} />}
       </button>
-      {youtubeUrl && <YouTubeLink url={youtubeUrl} title={title} />}
+      {youtubeUrl && <VideoButton url={youtubeUrl} title={title} />}
       <ChartAction title={title} place={place} hasChart={hasChart} labelClass='hidden pr-2 sm:inline' />
     </li>
   );

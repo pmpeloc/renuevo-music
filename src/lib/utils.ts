@@ -129,6 +129,14 @@ export function extractYoutubeId(url: string): string | null {
   return null;
 }
 
+/** El reproductor para ver el video dentro de la app; respeta desde qué segundo empieza el link. */
+export function youtubeEmbedUrl(url: string): string | null {
+  const id = extractYoutubeId(url);
+  if (!id) return null;
+  const start = url.match(/[?&](?:t|start)=(\d+)s?(?:&|#|$)/)?.[1];
+  return `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&playsinline=1&rel=0${start ? `&start=${start}` : ''}`;
+}
+
 export function getYoutubeThumbnail(videoId: string): string {
   return `https://img.youtube.com/vi/${videoId}/mqdefault.jpg`;
 }
