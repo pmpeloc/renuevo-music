@@ -52,6 +52,19 @@ el puente o los instrumentales no acierta. Los tiempos salen de la grabación de
 - Hecho: la entrada es el acorde donde empieza la voz, sostenido (`opening` en `src/lib/sing/arrange.ts`), y «¿A Quién Iré?» quedó con los
   tiempos y el orden de su grabación. Falta que Misael la pruebe de oído.
 
+## El link de referencia define la versión
+
+Regla de Misael, 2026-12-24. **Va antes de cargar el resto de las canciones por tandas.**
+
+- Al cargar una canción, el link de YouTube es obligatorio. Los acordes y la pista se generan de ese video.
+- Orden de las fuentes: 1) la grabación; 2) Cifra Club, para la letra y la escritura; 3) una persona corrige acordes puntuales.
+- Al cambiar el link de una canción que ya tiene acordes o pista, avisar antes de guardar: se envía una solicitud para regenerarlos y se
+  pierde la versión actual. Para conservarla, se crea otra canción, con el título y un agregado que la distinga («versión Bethel»), que
+  también envía su solicitud.
+- Una canción nueva con link envía la solicitud sola. Al regenerar se sacan «Pista lista» y la revisión de los acordes.
+- A confirmar con Misael: una tercera opción, «Es la misma grabación, solo corrijo el link», que no regenera nada.
+- Hoy hay 7 canciones sin link; de las que tienen acordes, solo «Jubilo».
+
 ## Letra comparada entre varias fuentes, y versiones de una canción
 
 Pedido de Misael, 2026-12-24. **Sigue después de probar el mapa desde la grabación**, que ya deja la voz separada.
