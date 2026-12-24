@@ -668,3 +668,13 @@ test('al empezar suenan solo el metrónomo y el pad; el piano entra en el primer
     assert.ok(Math.abs(heard.rests[0][1] - start - lead) < 0.05);
   });
 });
+
+test('si la voz entra en medio de un compás, desde el comienzo dice cuánto falta', async (t) => {
+  const { band, web, heard } = setup(t);
+  const { chart } = parseChart('{Intro}\n[C] [G]\n{Verso}\n[Am]Luz [F]mía [C]hoy');
+  await band.play(arrange(chart, 'C', chart.route, { signature: signatureOf(chart), beats: {}, voice: { 2: -2 } }), 0, STATE);
+  const start = web.context.currentTime + 0.25;
+  web.run(16);
+  assert.deepEqual(heard.rests.map(([bars, time]) => [bars, Math.round(time - start)]), [[2, 3], [2, 5], [1, 9]]);
+  assert.deepEqual(rounded(heard.counts.map(([, time]) => time - start)).map(Math.round), [0, 1, 2, 3, 10, 11, 12, 13]);
+});

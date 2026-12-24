@@ -219,7 +219,8 @@ export function createBand(o: BandOptions): Band {
       const wait = rest.to! - now;
       if (wait === 3 || wait === 2 || wait === 1) cue(wait);
       else if (wait === 0 && left < 0) cue(null);
-      if (wait > 0 && wait % meter === 0) song.cues.push({ time, run: () => o.onRest(wait / meter) });
+      // Si la voz entra en medio de un compás, el pedazo no se cuenta; pero se avisa desde el comienzo.
+      if (wait > 0 && (wait % meter === 0 || now === rest.from)) song.cues.push({ time, run: () => o.onRest(Math.max(1, Math.floor(wait / meter))) });
     }
     song.position += bar.beats;
 
