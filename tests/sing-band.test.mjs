@@ -706,6 +706,24 @@ test('la fuerza de la banda cambia dónde dice la grabación, y con otro orden n
   assert.ok(beats(12).every((notes) => notes >= 3));
 });
 
+test('una parte que arranca en la mitad del compás no corre el acento', async (t) => {
+  const { chart } = parseChart('{Verso}\n[C]Luz [F]mía\n{Coro}\n[C]Hoy [G]fin [C]ya');
+  const timing = { signature: signatureOf(chart), beats: { 1: 3, 2: 3 }, meter: 6 };
+  const strong = {};
+  for (const [name, half, line] of [['seguida', [2], 0], ['sin la marca', undefined, 0], ['desde esa parte', [2], 1]]) await t.test(name, async (t) => {
+    const { band, web } = setup(t);
+    await band.play(arrange(chart, 'C', chart.route, { ...timing, ...(half && { half }) }), line, SIX);
+    const start = web.context.currentTime + 0.25;
+    web.run(26);
+    strong[name] = clicks(web.context).filter(({ frequency }) => frequency.value === 1760).map(({ started }) => Math.round(started - start));
+  });
+  // Seis de cuenta, seis del primer acorde, y el coro entra tres después: el acento sigue de seis en seis.
+  assert.deepEqual(strong.seguida.slice(0, 4), [0, 6, 12, 18]);
+  assert.deepEqual(strong['sin la marca'].slice(0, 4), [0, 6, 12, 15]);
+  // Empezando por ahí, la cuenta termina en la mitad del compás y el acento cae tres pulsos después de entrar.
+  assert.deepEqual(strong['desde esa parte'].slice(0, 2), [3, 9]);
+});
+
 test('al empezar suenan solo el metrónomo y el pad; el piano entra en el primer acorde de la introducción', async (t) => {
   for (const meter of [undefined, 6]) await t.test(String(meter ?? 4), async (t) => {
     const { band, web, heard } = setup(t);

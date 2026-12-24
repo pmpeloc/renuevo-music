@@ -166,7 +166,7 @@ export function createBand(o: BandOptions): Band {
     const pulse = 60 / state.bpm / (meter === 6 ? 2 : 1);
     const tonic = interval('C', state.key);
     const start = song.time;
-    if (bar.down && !song.skip) song.beat = 0;
+    if (bar.down && !song.skip) song.beat = bar.half ? meter / 2 : 0;
     const beats = bar.beats - song.skip;
     const length = beats * pulse;
 
