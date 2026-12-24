@@ -64,6 +64,19 @@ Pedido de Misael, 2026-12-24. **Sigue después de probar el mapa desde la grabac
 - A definir en el diseño: cuánto tiene que cambiar para ser otra versión (repetir un coro no alcanza), cómo se nombra y se distingue
   en el catálogo, y cómo se lee y se envía la letra a Renuevo Presenter.
 
+## Elegir qué instrumentos escuchar
+
+Pedido de Misael, 2026-12-24. **Sigue después del mapa desde la grabación**, que hace falta para que la banda toque a tiempo.
+
+- Cada persona elige qué suena (piano, pad, bajo, batería, metrónomo) y a qué volumen.
+- Propuesta, a confirmar con Misael: que toque la banda de la app, con muestras propias o libres. Cambia de tono y de tempo sin
+  perder calidad y no guarda ninguna grabación. Las pistas separadas de un video se usan solo para analizar y se borran.
+- Con grabaciones propias de la iglesia sí se podrían usar las pistas reales.
+- Cuidar el gasto del celular: medir cada instrumento que se suma, como se hizo con el pad.
+
+**Rumbo general:** herramientas propias y gratuitas para la iglesia, de a un paso, en la línea de Playback, ChartBuilder y ProPresenter
+(esta última, con Renuevo Presenter).
+
 ## Acordes en versión simple o completa
 
 Pedido de Misael, 2026-12-24, para músicos novatos. **Sigue después del mapa desde la grabación.**
