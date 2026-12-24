@@ -5,12 +5,14 @@ import IconButton from '@/components/ui/IconButton';
 
 type PlayHeaderProps = {
   backHref: string;
+  backLabel?: string;
   title: string;
   /** Tono, capo y comienzo. */
   details?: ReactNode;
   /** Sin esto no aparecen: hay una sola canción. */
   step?: { previous: string | null; next: string | null; onStep: (by: 1 | -1) => void };
   onView?: () => void;
+  viewLabel?: string;
   /** El recorrido: va debajo, o en el mismo renglón con el celular acostado. */
   children?: ReactNode;
 };
@@ -44,13 +46,13 @@ export function DetailChip({ children, tone = 'key', onClick }: DetailChipProps)
   );
 }
 
-export default function PlayHeader({ backHref, title, details, step, onView, children }: PlayHeaderProps) {
+export default function PlayHeader({ backHref, backLabel = 'Volver', title, details, step, onView, viewLabel = 'Vista', children }: PlayHeaderProps) {
   return (
     <header className='flex shrink-0 flex-wrap items-center border-b border-border px-1 pt-[max(4px,env(safe-area-inset-top))]'>
       <Link
         href={backHref}
-        aria-label='Volver'
-        title='Volver'
+        aria-label={backLabel}
+        title={backLabel}
         className='inline-flex size-11 shrink-0 items-center justify-center rounded-xl text-muted hover:bg-surface-2 hover:text-text'>
         <ArrowLeft size={22} aria-hidden='true' />
       </Link>
@@ -80,7 +82,7 @@ export default function PlayHeader({ backHref, title, details, step, onView, chi
             />
           </>
         )}
-        {onView && <IconButton label='Vista' icon={SlidersHorizontal} onClick={onView} />}
+        {onView && <IconButton label={viewLabel} icon={SlidersHorizontal} onClick={onView} />}
       </div>
     </header>
   );

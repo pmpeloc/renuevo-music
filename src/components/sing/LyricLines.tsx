@@ -32,7 +32,7 @@ export default function LyricLines({ lines, current, onSing }: LyricLinesProps) 
   }, [current]);
 
   return (
-    <div ref={box} role='group' aria-label='Letra: tocá una línea para cantar desde ahí' className='no-scrollbar relative min-h-[140px] flex-1 overflow-y-auto'>
+    <div ref={box} role='group' aria-label='Letra: tocá una línea para cantar desde ahí' className='no-scrollbar relative min-h-[140px] flex-1 overflow-y-auto pb-[30%]'>
       {lines.map(({ text, part, music }, i) => (
         <button
           key={i}

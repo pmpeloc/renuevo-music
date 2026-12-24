@@ -2,16 +2,16 @@ import { Timer } from 'lucide-react';
 import Button from '@/components/ui/Button';
 import type { Mix } from '@/lib/sing/band';
 
-type SoundPanelProps = { id: string; mix: Mix; onMix: (mix: Mix) => void; onFix: () => void };
+type SoundPanelProps = { mix: Mix; onMix: (mix: Mix) => void; onFix: () => void };
 
 const LEVELS = [
   { field: 'pad', label: 'Pad' },
   { field: 'click', label: 'Metrónomo' },
 ] as const;
 
-export default function SoundPanel({ id, mix, onMix, onFix }: SoundPanelProps) {
+export default function SoundPanel({ mix, onMix, onFix }: SoundPanelProps) {
   return (
-    <div id={id} className='flex flex-col gap-1'>
+    <div className='flex flex-col gap-1'>
       {LEVELS.map(({ field, label }) => (
         <label key={field} className='grid min-h-11 grid-cols-[104px_1fr] items-center gap-3.5 text-[15px] font-semibold text-text'>
           {label}

@@ -91,7 +91,7 @@ export default function SingSong(props: SingSongProps) {
   }
 
   return (
-    <SingFrame>
+    <SingFrame title={loaded && 'title' in loaded ? loaded.title : ''}>
       {!loaded ? (
         <SingLoading />
       ) : loaded.status === 'error' ? (
@@ -114,7 +114,6 @@ export default function SingSong(props: SingSongProps) {
         <EmptyState title='No encontramos esa canción' description='Puede que la hayan borrado.' action={<Another />} />
       ) : (
         <>
-          <h1 className='font-display text-2xl font-bold text-text'>{loaded.title}</h1>
           <EmptyState
             title={loaded.status === 'no-chart' ? 'Esta canción todavía no tiene acordes' : 'A esta canción le faltan acordes o letra'}
             description={

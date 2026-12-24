@@ -1,21 +1,32 @@
 import type { ReactNode } from 'react';
-import Link from 'next/link';
-import { ChevronLeft } from 'lucide-react';
+import PlayHeader from '@/components/play/PlayHeader';
 import Skeleton from '@/components/ui/Skeleton';
 
-/** La pantalla entera, sin el menú. Con el celular acostado se desplaza toda. */
-export default function SingFrame({ children }: { children: ReactNode }) {
+type SingFrameProps = {
+  title?: string;
+  /** Abre «Sonido». Sin esto no aparece. */
+  onSound?: () => void;
+  /** Debajo del título: el recorrido o la cuenta. */
+  strip?: ReactNode;
+  /** La barra de abajo. */
+  dock?: ReactNode;
+  children: ReactNode;
+};
+
+/** La pantalla entera, sin el menú: la letra se queda con todo el lugar que se pueda. */
+export default function SingFrame({ title = '', onSound, strip, dock, children }: SingFrameProps) {
   return (
-    <div className='fixed inset-0 overflow-y-auto bg-bg'>
-      <main className='mx-auto flex h-full max-w-[560px] flex-col gap-3 px-4 pt-[max(8px,env(safe-area-inset-top))] *:last:pb-[max(16px,env(safe-area-inset-bottom))]'>
-        <Link
-          href='/cantar'
-          className='-mb-2 -ml-2 inline-flex h-11 w-fit shrink-0 items-center gap-1 rounded-xl pr-3 pl-1 text-[15px] font-medium text-accent-text hover:text-accent-soft'>
-          <ChevronLeft size={20} aria-hidden='true' />
-          Elegir otra
-        </Link>
+    <div className='fixed inset-0 flex flex-col bg-bg'>
+      <PlayHeader backHref='/cantar' backLabel='Elegir otra canción' title={title} onView={onSound} viewLabel='Sonido'>
+        {strip}
+      </PlayHeader>
+      <main
+        className={`mx-auto flex min-h-0 w-full max-w-[640px] flex-1 flex-col gap-3 overflow-y-auto px-3 pt-2 ${
+          dock ? '' : 'pb-[max(16px,env(safe-area-inset-bottom))]'
+        }`}>
         {children}
       </main>
+      {dock}
     </div>
   );
 }

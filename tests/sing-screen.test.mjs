@@ -296,11 +296,19 @@ test('la cuenta se anuncia y se borra al parar', () => {
 });
 
 test('los textos de la maqueta', () => {
-  for (const text of ['Me queda alto', 'Me queda bajo', 'Más lento', 'Más rápido', 'Empezar', 'Parar', 'Empezar de nuevo', 'Tono: '])
-    assert.ok(screen.includes(text), text);
+  for (const text of ['Me queda alto', 'Me queda bajo', 'Más lento', 'Más rápido', 'Tono: ']) assert.ok(screen.includes(text), text);
+  for (const text of ['Empezar', 'Parar', 'Empezar de nuevo']) assert.ok(read(`${SING}/SingDock.tsx`).includes(text), text);
   for (const text of ['Pad', 'Metrónomo', 'Metrónomo durante toda la canción', 'Corregir tiempos', 'Salamander Grand Piano, de Alexander Holm (CC BY 3.0)'])
     assert.ok(sound.includes(text), text);
   for (const text of ['Escuchar desde acá', 'Guardar para todos']) assert.ok(fixing.includes(text), text);
+});
+
+test('la letra se queda con el lugar: los controles van en un renglón y la cuenta no la mueve', () => {
+  const dock = read(`${SING}/SingDock.tsx`);
+  assert.match(dock, /grid-cols-\[1fr_auto_1fr\]/);
+  assert.match(screen, /strip=\{/);
+  assert.match(screen, /flex h-11 items-center/, 'la cuenta mide lo mismo que el recorrido');
+  assert.match(screen, /<RouteBar[\s\S]*onGo=\{\(i\) => play\(parts\[i\]\.line\)\}/);
 });
 
 test('sin acordes lo dice y ofrece cargarlos o elegir otra', () => {

@@ -1,7 +1,7 @@
 'use client';
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { Play, Square } from 'lucide-react';
-import Button from '@/components/ui/Button';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import RouteBar from '@/components/play/RouteBar';
+import Sheet from '@/components/ui/Sheet';
 import { useWakeLock } from '@/hooks/useWakeLock';
 import type { Chart } from '@/lib/chart';
 import { shiftKey } from '@/lib/chords';
@@ -16,6 +16,7 @@ import { loadPrefs } from '@/lib/viewPrefs';
 import type { MusicalKey, SongTempo } from '@/types';
 import FixTiming from './FixTiming';
 import LyricLines from './LyricLines';
+import SingDock from './SingDock';
 import SingFrame from './SingFrame';
 import SoundPanel from './SoundPanel';
 
@@ -53,7 +54,6 @@ export default function SingScreen({ song, chart, original, opening, keyFailed, 
   const [count, setCount] = useState<Count>(null);
   const [problem, setProblem] = useState<keyof typeof PROBLEMS | null>(null);
   const [panel, setPanel] = useState<'sound' | 'fix' | null>(null);
-  const soundId = useId();
   const bandRef = useRef<Band | null>(null);
 
   const known = saved === 'failed' ? null : saved;
@@ -145,48 +145,15 @@ export default function SingScreen({ song, chart, original, opening, keyFailed, 
   }
 
   const status = `Tono: ${keyName(key, notation)} · Tempo: ${tempoText(bpm, songBpm, known?.bpm != null)}`;
+  const { lines } = arrangement;
+  // El recorrido, con las repeticiones y las partes sin letra: cada una empieza en su primera línea.
+  const parts = useMemo(() => lines.flatMap(({ part }, i) => (part ? [{ id: String(i), title: part, line: i, lines: [] }] : [])), [lines]);
+  const active = line === null ? -1 : parts.findLastIndex((part) => part.line <= line);
 
-  return (
-    <SingFrame>
-      <div className='shrink-0'>
-        <h1 className='font-display text-2xl leading-tight font-bold text-text'>{song.title}</h1>
-        {panel !== 'fix' && (
-          <p role='status' className='mt-1 text-[15px] text-muted'>
-            {status}
-          </p>
-        )}
-        {!started && panel !== 'fix' && (
-          <p className='mt-2 text-base leading-normal text-muted'>
-            Escuchá el tono, esperá la cuenta 3, 2, 1 y cantá con el piano. Para repetir una parte, tocá esa línea.
-          </p>
-        )}
-        {keyFailed && !started && (
-          <p className='mt-2 text-[15px] text-warning'>No pudimos ver en qué tono la cantás. Fijate que sea el tuyo.</p>
-        )}
-        {problem && (
-          <p role='alert' className='mt-2 text-[15px] text-danger'>
-            {PROBLEMS[problem]}
-          </p>
-        )}
-        <div aria-live='polite'>
-          {(phase === 'loading' || count !== null) && (
-            <p className='mt-2 flex min-h-11 items-center gap-3 text-[22px] font-semibold text-text'>
-              {phase === 'loading' ? (
-                'Cargando el piano…'
-              ) : count === 'listen' ? (
-                'Escuchá el tono…'
-              ) : (
-                <>
-                  Entrás en{' '}
-                  <b className='inline-grid size-11 place-items-center rounded-full bg-button text-[26px] text-white'>{count}</b>
-                </>
-              )}
-            </p>
-          )}
-        </div>
-      </div>
-
-      {panel === 'fix' ? (
+  if (panel === 'fix') {
+    return (
+      <SingFrame title={song.title}>
+        <Problem problem={problem} />
         <FixTiming
           songId={song.id}
           profileId={profileId}
@@ -205,50 +172,81 @@ export default function SingScreen({ song, chart, original, opening, keyFailed, 
           }}
           onClose={closeFix}
         />
-      ) : (
+      </SingFrame>
+    );
+  }
+
+  return (
+    <SingFrame
+      title={song.title}
+      onSound={() => setPanel('sound')}
+      strip={
+        // La cuenta va en el lugar del recorrido, del mismo alto: la letra no se mueve.
         <>
-          <LyricLines lines={arrangement.lines} current={line} onSing={(from) => play(from)} />
-          <div className='flex shrink-0 flex-col gap-2.5'>
-            <Button variant='primary' size='lg' icon={sounding ? Square : Play} onClick={() => (sounding ? stop() : play(null))}>
-              {sounding ? 'Parar' : started ? 'Empezar de nuevo' : 'Empezar'}
-            </Button>
-            {started && (
-              <>
-                <div className='grid grid-cols-2 gap-2.5'>
-                  <Button variant='secondary' className='h-12' onClick={() => move(-1)}>
-                    Me queda alto
-                  </Button>
-                  <Button variant='secondary' className='h-12' onClick={() => move(1)}>
-                    Me queda bajo
-                  </Button>
-                  <Button
-                    variant='secondary'
-                    className='h-12'
-                    disabled={nextBpm(bpm, songBpm, -BPM_STEP) === bpm}
-                    onClick={() => speed(-BPM_STEP)}>
-                    Más lento
-                  </Button>
-                  <Button
-                    variant='secondary'
-                    className='h-12'
-                    disabled={nextBpm(bpm, songBpm, BPM_STEP) === bpm}
-                    onClick={() => speed(BPM_STEP)}>
-                    Más rápido
-                  </Button>
-                </div>
-                <Button
-                  variant='secondary'
-                  aria-expanded={panel === 'sound'}
-                  aria-controls={soundId}
-                  onClick={() => setPanel(panel === 'sound' ? null : 'sound')}>
-                  {panel === 'sound' ? 'Cerrar sonido' : 'Sonido'}
-                </Button>
-                {panel === 'sound' && <SoundPanel id={soundId} mix={mix} onMix={changeMix} onFix={openFix} />}
-              </>
+          <div aria-live='polite' className={phase === 'loading' || count !== null ? 'min-w-0 flex-1' : 'sr-only'}>
+            {(phase === 'loading' || count !== null) && (
+              <p className='flex h-11 items-center gap-2.5 px-1 text-lg font-semibold text-text'>
+                {phase === 'loading' ? (
+                  'Cargando el piano…'
+                ) : count === 'listen' ? (
+                  'Escuchá el tono…'
+                ) : (
+                  <>
+                    Entrás en{' '}
+                    <b className='inline-grid size-9 place-items-center rounded-full bg-button text-[22px] text-white tabular-nums'>{count}</b>
+                  </>
+                )}
+              </p>
             )}
           </div>
+          {phase !== 'loading' && count === null && (
+            <RouteBar sections={parts} route={parts.map(({ id }) => id)} names='full' active={active} onGo={(i) => play(parts[i].line)} />
+          )}
         </>
+      }
+      dock={
+        <SingDock
+          started={started}
+          sounding={sounding}
+          onToggle={() => (sounding ? stop() : play(null))}
+          keyStep={{
+            name: 'Tono',
+            value: keyName(key, notation),
+            less: { label: 'Me queda alto: bajar el tono', onClick: () => move(-1) },
+            more: { label: 'Me queda bajo: subir el tono', onClick: () => move(1) },
+          }}
+          tempoStep={{
+            name: 'BPM',
+            value: String(bpm).replace('.', ','),
+            less: { label: 'Más lento', disabled: nextBpm(bpm, songBpm, -BPM_STEP) === bpm, onClick: () => speed(-BPM_STEP) },
+            more: { label: 'Más rápido', disabled: nextBpm(bpm, songBpm, BPM_STEP) === bpm, onClick: () => speed(BPM_STEP) },
+          }}
+        />
+      }>
+      <p role='status' className='sr-only'>
+        {status}
+      </p>
+      <Problem problem={problem} />
+      {!started && (
+        <div className='shrink-0 px-1 text-[15px] leading-normal'>
+          <p className='text-muted'>Escuchá el tono, esperá la cuenta y cantá. Para ir a una parte, tocala arriba o en la letra.</p>
+          {keyFailed && <p className='mt-1 text-warning'>No pudimos ver en qué tono la cantás. Fijate que sea el tuyo.</p>}
+        </div>
       )}
+      <LyricLines lines={lines} current={line} onSing={(from) => play(from)} />
+      <Sheet open={panel === 'sound'} onClose={() => setPanel(null)} title='Sonido'>
+        <p className='mb-1 text-[15px] text-muted'>{status}</p>
+        <SoundPanel mix={mix} onMix={changeMix} onFix={openFix} />
+      </Sheet>
     </SingFrame>
+  );
+}
+
+function Problem({ problem }: { problem: keyof typeof PROBLEMS | null }) {
+  if (!problem) return null;
+  return (
+    <p role='alert' className='shrink-0 px-1 text-[15px] text-danger'>
+      {PROBLEMS[problem]}
+    </p>
   );
 }

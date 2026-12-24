@@ -22,7 +22,8 @@ export default function RouteBar({ sections, route, names, active, onGo, onEdit 
   const activeRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
-    activeRef.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    // Al medio, para ver también la parte que sigue.
+    activeRef.current?.scrollIntoView({ block: 'nearest', inline: 'center' });
   }, [active, names]);
 
   return (
