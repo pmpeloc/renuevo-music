@@ -19,7 +19,7 @@ function press({ pres = [CHART], visible = '', title = 'Luz de mi camino - Los d
     document: {
       title,
       body: { innerText: visible },
-      querySelectorAll: (selector) => (assert.equal(selector, 'pre'), pres.map((innerText) => ({ innerText }))),
+      querySelectorAll: (selector) => (assert.equal(selector, 'pre'), pres.map((textContent) => ({ textContent, innerText: textContent.slice(0, 20) }))),
     },
     location,
     open: (url) => (opened.push(url), popup ? {} : null),
@@ -41,6 +41,11 @@ test('manda el <pre> más largo, el título y la dirección, todo después del #
     title: 'Luz de mi camino - Los de Prueba - Cifra Club',
   });
   assert.equal(readIncoming(raw).source, 'cifraclub');
+});
+
+test('manda la canción entera aunque la página todavía no haya dibujado el final', () => {
+  const long = `${CHART}\n`.repeat(40).trim();
+  assert.equal(press({ pres: [long] }).raw.text, long);
 });
 
 test('suma los renglones visibles de tono y capo, y ningún otro', () => {
