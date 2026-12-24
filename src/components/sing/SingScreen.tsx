@@ -46,7 +46,7 @@ export default function SingScreen({ song, chart, original, opening, keyFailed, 
   // `null`: el de la canción.
   const [chosenBpm, setChosenBpm] = useState<number | null>(null);
   const [mix, setMix] = useState(() => loadMix());
-  const [{ notation, singChords }, setPrefs] = useState(() => loadPrefs());
+  const [{ notation, chords: version, singChords }, setPrefs] = useState(() => loadPrefs());
 
   const [phase, setPhase] = useState<'stopped' | 'loading' | 'playing'>('stopped');
   const [started, setStarted] = useState(false);
@@ -259,11 +259,11 @@ export default function SingScreen({ song, chart, original, opening, keyFailed, 
       <LyricLines
         // Con acordes cambia de alto: vuelve a acomodarse en la línea que toca.
         key={String(singChords)}
-        chords={singChords ? { rows, view: { original, sounding: key, capo: 0, notation } } : null}
+        chords={singChords ? { rows, view: { original, sounding: key, capo: 0, notation, simple: version === 'simple' } } : null}
         lines={lines} current={line} rest={sounding ? rest : null} onSing={(from) => play(from)} />
       <Sheet open={panel === 'sound'} onClose={() => setPanel(null)} title='Acordes y sonido'>
         <p className='mb-1 text-[15px] text-muted'>{status}</p>
-        <SoundPanel chords={{ notation, singChords }} onChords={changePrefs} mix={mix} onMix={changeMix} onFix={openFix} ready={ready} onReady={changeReady} />
+        <SoundPanel chords={{ notation, chords: version, singChords }} onChords={changePrefs} mix={mix} onMix={changeMix} onFix={openFix} ready={ready} onReady={changeReady} />
       </Sheet>
     </SingFrame>
   );

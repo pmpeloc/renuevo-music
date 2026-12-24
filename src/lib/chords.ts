@@ -151,16 +151,25 @@ export function chordMode(quality: string): 'major' | 'minor' | 'diminished' | '
   return 'major';
 }
 
+/** La calidad sin séptimas ni agregados. Los «sus» se quedan: sin la tercera no se sabe si es mayor o menor. */
+function plain(quality: string): string {
+  const mode = chordMode(quality);
+  if (mode === 'open') return quality.includes('sus2') ? 'sus2' : quality.includes('sus') ? 'sus4' : '5';
+  return { major: '', minor: 'm', diminished: 'dim', augmented: 'aug' }[mode];
+}
+
 /**
  * Escribe un acorde para quien lo va a tocar: en el tono que suena, menos los trastes del capo.
  * Los grados no dependen del capo. Lo que no es un acorde vuelve tal cual.
+ * `simple`: para quien recién empieza, sin séptimas, agregados ni bajo.
  */
 export function renderChord(
   text: string,
-  o: { original: MusicalKey; sounding: MusicalKey; capo: number; notation: Notation },
+  o: { original: MusicalKey; sounding: MusicalKey; capo: number; notation: Notation; simple?: boolean },
 ): string {
-  const chord = parseChord(text);
-  if (!chord) return text;
+  const full = parseChord(text);
+  if (!full) return text;
+  const chord = o.simple ? { ...full, quality: plain(full.quality), bass: null } : full;
 
   const originalTonic = notePitch(keyNote(o.original));
   const fromTonic = mod12(chord.root - originalTonic);

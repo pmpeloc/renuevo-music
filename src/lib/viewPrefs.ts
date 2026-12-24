@@ -8,6 +8,8 @@ export type ViewPrefs = {
   fullSize: number | null;
   content: 'both' | 'chords' | 'lyrics';
   notation: Notation;
+  /** `simple`: sin séptimas, agregados ni bajos, para quien recién empieza. No cambia lo que suena. */
+  chords: 'complete' | 'simple';
   /** Cómo se nombran las partes en el recorrido: «Coro» o C. */
   sections: 'full' | 'short';
   speed: number;
@@ -21,6 +23,11 @@ export const NOTATIONS = [
   ['degrees', 'Grados (I II III)'],
 ] as const;
 
+export const VERSIONS = [
+  ['complete', 'Versión completa'],
+  ['simple', 'Versión simple'],
+] as const;
+
 export const VIEW_KEY = 'renuevo:vista';
 export const DEFAULT_PREFS: ViewPrefs = {
   layout: null,
@@ -28,6 +35,7 @@ export const DEFAULT_PREFS: ViewPrefs = {
   fullSize: null,
   content: 'both',
   notation: 'american',
+  chords: 'complete',
   sections: 'full',
   speed: 3,
   singChords: true,
@@ -50,13 +58,14 @@ export function loadPrefs(storage: Storage = localStorage): ViewPrefs {
   } catch {
     return DEFAULT_PREFS;
   }
-  const { layout, listSize, fullSize, content, notation, sections, speed, singChords } = saved;
+  const { layout, listSize, fullSize, content, notation, chords, sections, speed, singChords } = saved;
   return {
     layout: oneOf(layout, ['list', 'full']) ? layout : DEFAULT_PREFS.layout,
     listSize: inRange(listSize, SIZE_RANGE) ? listSize : DEFAULT_PREFS.listSize,
     fullSize: inRange(fullSize, SIZE_RANGE) ? fullSize : DEFAULT_PREFS.fullSize,
     content: oneOf(content, ['both', 'chords', 'lyrics']) ? content : DEFAULT_PREFS.content,
     notation: oneOf(notation, ['american', 'latin', 'degrees']) ? notation : DEFAULT_PREFS.notation,
+    chords: oneOf(chords, ['complete', 'simple']) ? chords : DEFAULT_PREFS.chords,
     sections: oneOf(sections, ['full', 'short']) ? sections : DEFAULT_PREFS.sections,
     speed: inRange(speed, SPEED_RANGE) ? speed : DEFAULT_PREFS.speed,
     singChords: typeof singChords === 'boolean' ? singChords : DEFAULT_PREFS.singChords,

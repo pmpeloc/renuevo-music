@@ -9,7 +9,7 @@ import IconButton from '@/components/ui/IconButton';
 import Sheet from '@/components/ui/Sheet';
 import { MAX_CAPO } from '@/lib/capo';
 import { capoText } from '@/lib/playView';
-import { NOTATIONS, SIZE_RANGE, SPEED_RANGE, type ViewPrefs } from '@/lib/viewPrefs';
+import { NOTATIONS, SIZE_RANGE, SPEED_RANGE, VERSIONS, type ViewPrefs } from '@/lib/viewPrefs';
 import type { MusicalKey } from '@/types';
 import type { FullFit } from './FullView';
 
@@ -160,6 +160,9 @@ export default function ViewSheet({
         </Group>
         <Group title='Acordes'>
           <Choice options={NOTATIONS} value={prefs.notation} onPick={(notation) => onChange({ notation })} />
+          <div className='mt-2'>
+            <Choice options={VERSIONS} value={prefs.chords} onPick={(chords) => onChange({ chords })} />
+          </div>
         </Group>
         <Group title='Partes de la canción'>
           <Choice options={SECTIONS} value={prefs.sections} onPick={(sections) => onChange({ sections })} />

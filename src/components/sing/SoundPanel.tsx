@@ -2,9 +2,9 @@ import { CircleCheck, Timer } from 'lucide-react';
 import Button from '@/components/ui/Button';
 import Chip from '@/components/ui/Chip';
 import type { Mix } from '@/lib/sing/band';
-import { NOTATIONS, type ViewPrefs } from '@/lib/viewPrefs';
+import { NOTATIONS, VERSIONS, type ViewPrefs } from '@/lib/viewPrefs';
 
-type ChordPrefs = Pick<ViewPrefs, 'notation' | 'singChords'>;
+type ChordPrefs = Pick<ViewPrefs, 'notation' | 'chords' | 'singChords'>;
 type SoundPanelProps = {
   chords: ChordPrefs;
   onChords: (change: Partial<ChordPrefs>) => void;
@@ -21,7 +21,7 @@ const LEVELS = [
   { field: 'click', label: 'Metrónomo' },
 ] as const;
 
-export default function SoundPanel({ chords: { notation, singChords }, onChords, mix, onMix, onFix, ready, onReady }: SoundPanelProps) {
+export default function SoundPanel({ chords: { notation, chords, singChords }, onChords, mix, onMix, onFix, ready, onReady }: SoundPanelProps) {
   return (
     <div className='flex flex-col gap-1'>
       <section aria-label='Acordes' className='mt-3 mb-3'>
@@ -40,6 +40,14 @@ export default function SoundPanel({ chords: { notation, singChords }, onChords,
             Ocultos
           </Chip>
         </div>
+        <div className='mt-2 flex flex-wrap gap-2'>
+          {VERSIONS.map(([option, label]) => (
+            <Chip key={option} size='lg' pressed={singChords && option === chords} onClick={() => onChords({ chords: option, singChords: true })}>
+              {label}
+            </Chip>
+          ))}
+        </div>
+        <p className='mt-2 text-[13px] text-muted'>La simple saca séptimas y bajos. La pista suena igual.</p>
       </section>
       <h3 className='text-[13px] font-semibold text-muted'>Sonido</h3>
       {LEVELS.map(({ field, label }) => (

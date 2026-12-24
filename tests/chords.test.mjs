@@ -159,3 +159,15 @@ test('las tónicas y los acordes diatónicos se escriben como en la armadura', (
   assert.equal(scale('F'), 'F Gm Am Bb C Dm Edim');
   assert.equal(scale('F#'), 'F# G#m A#m B C# D#m Fdim'); // E# se escribe F
 });
+
+test('la versión simple saca séptimas, agregados y bajos, en cualquier tono y escritura', () => {
+  const simple = (text, sounding = 'C', notation = 'american') => renderChord(text, { original: 'C', sounding, capo: 0, notation, simple: true });
+  const cases = {
+    'F#m7': 'F#m', 'F#/A#': 'F#', F7M: 'F', Cmaj7: 'C', G7: 'G', Am: 'Am', 'A7/C#': 'A', Dadd9: 'D', 'Bm7b5': 'Bdim', 'C+': 'Caug', Asus4: 'Asus4', A7sus4: 'Asus4', Dsus2: 'Dsus2', E5: 'E5', 'G/B': 'G',
+  };
+  for (const [full, plain] of Object.entries(cases)) assert.equal(simple(full), plain, full);
+  assert.equal(simple('Dm7/C', 'D'), 'Em');
+  assert.equal(simple('F7M', 'C', 'latin'), 'Fa');
+  assert.equal(simple('Dm7', 'C', 'degrees'), 'ii');
+  assert.equal(simple('x2'), 'x2');
+});

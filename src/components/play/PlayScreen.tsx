@@ -230,6 +230,7 @@ function PlayItemView({
 
   const { key: itemKey, song } = item;
   const { notation, content } = prefs;
+  const simple = prefs.chords === 'simple';
   const original = chart?.original_key ?? null;
   const { key: sounding, status } = original
     ? displayKey(itemKey, original)
@@ -247,8 +248,8 @@ function PlayItemView({
     [parsed, route, content],
   );
   const view = useMemo<ChartView | null>(
-    () => (original && sounding ? { original, sounding, capo, notation, content } : null),
-    [original, sounding, capo, notation, content],
+    () => (original && sounding ? { original, sounding, capo, notation, simple, content } : null),
+    [original, sounding, capo, notation, simple, content],
   );
 
   const active = place.itemId === item.id ? place.index : 0;
@@ -306,7 +307,7 @@ function PlayItemView({
             {item.startsIn && startKey && (
               <DetailChip tone='plain'>
                 Comienza en{' '}
-                {renderChord(item.startsIn, { original: startKey, sounding: startKey, capo: shared ? capo : 0, notation })}
+                {renderChord(item.startsIn, { original: startKey, sounding: startKey, capo: shared ? capo : 0, notation, simple })}
               </DetailChip>
             )}
           </>

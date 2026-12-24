@@ -8,16 +8,17 @@ export type ChartView = {
   sounding: MusicalKey;
   capo: number;
   notation: Notation;
+  simple?: boolean;
   content: 'both' | 'chords' | 'lyrics';
 };
 
-function Chord({ text, original, sounding, capo, notation }: Omit<ChartView, 'content'> & { text: string }) {
+function Chord({ text, original, sounding, capo, notation, simple }: Omit<ChartView, 'content'> & { text: string }) {
   const known = parseChord(text) !== null;
   return (
     <b
       className={`font-bold ${known ? 'text-accent-soft' : 'text-warning underline decoration-dotted underline-offset-2'}`}
       title={known ? undefined : 'No se reconoce como acorde'}>
-      {renderChord(text, { original, sounding, capo, notation })}
+      {renderChord(text, { original, sounding, capo, notation, simple })}
     </b>
   );
 }

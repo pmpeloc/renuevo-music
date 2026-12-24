@@ -89,14 +89,6 @@ Pedido de Misael, 2026-12-24. **Sigue después del mapa desde la grabación**, q
 **Rumbo general:** herramientas propias y gratuitas para la iglesia, de a un paso, en la línea de Playback, ChartBuilder y ProPresenter
 (esta última, con Renuevo Presenter).
 
-## Acordes en versión simple o completa
-
-Pedido de Misael, 2026-12-24, para músicos novatos. **Sigue después del mapa desde la grabación.**
-
-- Al ver los acordes, elegir entre «Versión simple» y «Versión completa» (todos los que trae Cifra Club).
-- A definir en el diseño: qué se simplifica (por ejemplo F#m7 → F#m, F#/A# → F#), si la elección queda por persona y si también
-  cambia lo que toca «Cantar con el piano».
-
 ## Dónde quedamos (2026-12-24)
 
 - **En producción:** «Cantar con el piano», y el botón «Enviar a Renuevo Music» que ya no corta las canciones
