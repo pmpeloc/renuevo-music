@@ -38,6 +38,27 @@ El 2026-12-24 se ajustaron «Hay Libertad», «Los muros caeran» y «Poderoso (
   «Toda Lengua y Toda Nación».
 - Sin ajustar: «Glorioso Día», «Abre Mis Ojos» y «Al Que Esta Sentado en el Trono».
 
+## Mapa de la canción desde la grabación
+
+Pedido de Misael, 2026-12-24. Cifra Club dice qué acordes van, pero no cuánto duran: la app le pone 4 pulsos a cada uno y en el coro,
+el puente o los instrumentales no acierta. Los tiempos salen de la grabación de referencia.
+
+- **Manda la grabación.** Si no coincide con Cifra Club en un acorde o en el orden, Claude lo corrige y lo aplica. Después se puede editar.
+- De la grabación salen el pulso, el primer tiempo de cada compás, lo que dura cada acorde, la entrada de la voz, las partes y la
+  intensidad. No las notas del teclado: la separación del piano sale sucia.
+- Herramientas gratuitas, en la computadora, una vez por canción. El audio es temporal: se borra al terminar y no va a la base ni al
+  navegador. Hacerlo en el celular se ve más adelante, quizás con una app nativa.
+- Primero una prueba con «¿A Quién Iré?», después una rápida y «Tu Sangre» (6/8). Si mejoran, el resto por tandas.
+- La entrada: hoy suenan los dos últimos acordes de la introducción con el ritmo del verso, y confunde.
+
+## Acordes en versión simple o completa
+
+Pedido de Misael, 2026-12-24, para músicos novatos. **Sigue después del mapa desde la grabación.**
+
+- Al ver los acordes, elegir entre «Versión simple» y «Versión completa» (todos los que trae Cifra Club).
+- A definir en el diseño: qué se simplifica (por ejemplo F#m7 → F#m, F#/A# → F#), si la elección queda por persona y si también
+  cambia lo que toca «Cantar con el piano».
+
 ## Dónde quedamos (2026-12-24)
 
 - **En producción:** «Cantar con el piano» con la entrada corta, y el botón «Enviar a Renuevo Music» que ya no corta las canciones
