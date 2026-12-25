@@ -12,6 +12,8 @@ NAMES = [c[0] for c in CHORDS]
 MAJOR = ((0, ''), (2, 'm'), (4, 'm'), (5, ''), (7, ''), (9, 'm'))  # los acordes propios de un tono mayor
 INVENTED = re.compile(r'subt[ií]tul|amara\.org|gracias por ver|suscr[ií]b|www\.', re.I)  # lo que Whisper escribe donde no canta nadie
 CHANGE = {'bar': 1.2, 'half': 3.5, 'beat': 6}  # lo que cuesta cambiar de acorde según dónde cae; medido contra 66 canciones revisadas a mano
+# Cuánto se parece a un acorde lo que suena; por debajo, no hay instrumento. La más baja de 66 con banda da 0,68; una rapeada, 0,66.
+NO_CHORDS = .67
 BREATH = 1.0  # pulsos antes de la primera palabra en los que un acorde ya es de esa línea
 
 
@@ -161,7 +163,12 @@ def main(name, category=None):
 
     frames = librosa.time_to_frames(beats, sr=22050, hop_length=1024)
     chroma = librosa.feature.chroma_cqt(y=audio['other'] + audio['bass'], sr=22050, hop_length=1024, bins_per_octave=36, fmin=65.4, n_octaves=6)
-    low = librosa.feature.chroma_cqt(y=audio['bass'], sr=22050, hop_length=1024, fmin=32.7, n_octaves=3)
+    # Sin bajista, la pista del bajo es puro ruido: las notas graves se buscan en el teclado o la guitarra.
+    has_bass = np.sqrt(np.mean(audio['bass'] ** 2)) > .1 * np.sqrt(np.mean(audio['other'] ** 2))
+    if has_bass:
+        low = librosa.feature.chroma_cqt(y=audio['bass'], sr=22050, hop_length=1024, fmin=32.7, n_octaves=3)
+    else:
+        low = librosa.feature.chroma_cqt(y=audio['other'], sr=22050, hop_length=1024, fmin=41.2, n_octaves=2, bins_per_octave=36)
 
     def by_beat(x):
         y = np.array([np.median(x[:, a:max(z, a + 1)], 1) for a, z in zip(frames[:-1], frames[1:])])
@@ -170,6 +177,8 @@ def main(name, category=None):
     chroma, low = by_beat(chroma), by_beat(low)
     if os.environ.get('ESCUCHA_MEDIR'):
         np.savez(name + '-rasgos.npz', chroma=chroma, low=low, place=place, half=half, beats=beats)
+    shapes = np.array([[(1 / 3**.5) * (n in tones) for n in range(12)] for _, tones, _ in CHORDS])
+    fit = float(np.mean((chroma @ shapes.T).max(1)))
     path = find_chords(chroma, low, strong)
     tonic, key = find_key(path)
     # Segunda vuelta sabiendo el tono: a los acordes ajenos se les pide un poco más.
@@ -252,13 +261,16 @@ def main(name, category=None):
     if not lines and events:
         music('Instrumental', events)
 
+    if fit < NO_CHORDS:  # nadie acompaña: mejor sin acordes que inventados
+        blocks = [(title, [re.sub(r' *\[[^]]*\] *$|\[[^]]*\]', '', row) for row in rows]) for title, rows in blocks]
+        blocks = [(title, rows) for title, rows in blocks if any(row.strip() for row in rows)]
     limits = order + [n]
     body = '\n\n'.join('{%s}\n%s' % (title, '\n'.join(rows)) for title, rows in blocks) + '\n'
     bpm = round(float(np.clip(60 / beat, 40, 220)), 1)
     json.dump({'key': key, 'bpm': bpm, 'meter': meter, 'feel': 'drive' if bpm >= 100 and meter == 4 else 'steady', 'body': body,
                'beats': [z - a for a, z in zip(limits, limits[1:])], 'voice': voice, 'start': float(beats[0]),
                'times': [[float(beats[i]), NAMES[path[i]]] for i in order]}, open(name + '-cancion.json', 'w', encoding='utf8'), ensure_ascii=False)
-    print(name, key, bpm, 'compás de', meter, len(lines), 'renglones', len(order), 'acordes')
+    print(name, key, bpm, 'compás de', meter, len(lines), 'renglones', len(order), 'acordes', 'armonía %.2f' % fit)
 
 
 if __name__ == '__main__':
