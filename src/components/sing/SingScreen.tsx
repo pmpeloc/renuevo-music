@@ -174,6 +174,11 @@ export default function SingScreen({ song, chart, original, opening, keyFailed, 
     tell({ bpm: next });
   }
 
+  function originalSpeed() {
+    setChosenBpm(null);
+    tell({ bpm: songBpm });
+  }
+
   function changeMix(next: Mix) {
     setMix(next);
     saveMix(next);
@@ -294,6 +299,9 @@ export default function SingScreen({ song, chart, original, opening, keyFailed, 
             value: String(bpm).replace('.', ','),
             less: { label: 'Más lento', disabled: nextBpm(bpm, songBpm, -BPM_STEP) === bpm, onClick: () => speed(-BPM_STEP) },
             more: { label: 'Más rápido', disabled: nextBpm(bpm, songBpm, BPM_STEP) === bpm, onClick: () => speed(BPM_STEP) },
+            ...(bpm !== songBpm && {
+              reset: { label: `Volver a la velocidad original: ${String(songBpm).replace('.', ',')}`, text: String(songBpm).replace('.', ','), onClick: originalSpeed },
+            }),
           }}
         />
       }>

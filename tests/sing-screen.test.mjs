@@ -297,7 +297,7 @@ test('la cuenta se anuncia y se borra al parar', () => {
 });
 
 test('los textos de la maqueta', () => {
-  for (const text of ['Me queda alto', 'Me queda bajo', 'Más lento', 'Más rápido', 'Tono: ']) assert.ok(screen.includes(text), text);
+  for (const text of ['Me queda alto', 'Me queda bajo', 'Más lento', 'Más rápido', 'Volver a la velocidad original', 'Tono: ']) assert.ok(screen.includes(text), text);
   for (const text of ['Empezar', 'Parar', 'Empezar de nuevo']) assert.ok(read(`${SING}/SingDock.tsx`).includes(text), text);
   for (const text of ['Pad', 'Metrónomo', 'Metrónomo durante toda la canción', 'Corregir tiempos', 'Salamander Grand Piano, de Alexander Holm (CC BY 3.0)'])
     assert.ok(sound.includes(text), text);

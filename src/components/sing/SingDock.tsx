@@ -1,7 +1,8 @@
-import { Loader2, Minus, Play, Plus, Square } from 'lucide-react';
+import { Loader2, Minus, Play, Plus, RotateCcw, Square } from 'lucide-react';
 
 type Step = { label: string; disabled?: boolean; onClick: () => void };
-type StepperProps = { name: string; value: string; less: Step; more: Step };
+/** `reset`: solo cuando el valor no es el original. Su `text` es el valor al que vuelve. */
+type StepperProps = { name: string; value: string; less: Step; more: Step; reset?: Step & { text: string } };
 
 type SingDockProps = {
   started: boolean;
@@ -16,16 +17,32 @@ type SingDockProps = {
 const STEP =
   'inline-flex h-13 w-10 shrink-0 items-center justify-center rounded-xl text-muted transition-colors hover:bg-surface hover:text-text active:bg-tint active:text-accent-soft disabled:opacity-40 min-[350px]:w-11';
 
-function Stepper({ name, value, less, more }: StepperProps) {
+function Stepper({ name, value, less, more, reset }: StepperProps) {
+  const number = <span className='text-[17px] leading-tight font-bold whitespace-nowrap text-text tabular-nums'>{value}</span>;
   return (
     <div role='group' aria-label={name} className='flex min-w-0 items-center justify-center'>
       <button type='button' aria-label={less.label} title={less.label} disabled={less.disabled} onClick={less.onClick} className={STEP}>
         <Minus size={20} aria-hidden='true' />
       </button>
-      <span className='flex min-w-9 flex-col items-center'>
-        <span className='text-[17px] leading-tight font-bold whitespace-nowrap text-text tabular-nums'>{value}</span>
-        <span className='text-xs leading-tight text-muted'>{name}</span>
-      </span>
+      {reset ? (
+        <button
+          type='button'
+          aria-label={reset.label}
+          title={reset.label}
+          onClick={reset.onClick}
+          className='flex h-13 min-w-11 shrink-0 flex-col items-center justify-center rounded-xl bg-tint transition-[filter] hover:brightness-110 active:brightness-125'>
+          {number}
+          <span className='flex items-center gap-0.5 text-xs leading-tight font-semibold whitespace-nowrap text-accent-soft tabular-nums'>
+            <RotateCcw size={11} strokeWidth={2.5} aria-hidden='true' />
+            {reset.text}
+          </span>
+        </button>
+      ) : (
+        <span className='flex min-w-9 flex-col items-center'>
+          {number}
+          <span className='text-xs leading-tight text-muted'>{name}</span>
+        </span>
+      )}
       <button type='button' aria-label={more.label} title={more.label} disabled={more.disabled} onClick={more.onClick} className={STEP}>
         <Plus size={20} aria-hidden='true' />
       </button>
