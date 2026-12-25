@@ -58,7 +58,7 @@ Para cerrarlo cuando está sin ventana:
 Stop-Process -Id (Get-NetTCPConnection -LocalPort 47615 -State Listen).OwningProcess
 ```
 
-Medido el 2026-12-25 contra canciones revisadas a mano: el acorde coincide el 84 % del tiempo; el tono sale exacto en 38 de 51 y en otras 8 da su relativo. Con un ensayo grabado en el celular puede salir peor. Con tres videos en vivo de los jóvenes, el mismo día: sin bajista ni partitura, los acordes se sacaron bien donde sonaba el teclado, y la letra salió con muchos huecos por el público y las voces juntas. Si no suena ningún instrumento, la deja sin acordes. Siempre se corrige antes de cantarla.
+Medido el 2026-12-25 contra canciones revisadas a mano: el acorde coincide el 84 % del tiempo; el tono sale exacto en 38 de 51 y en otras 8 da su relativo. Con un ensayo grabado en el celular puede salir peor. Con tres videos en vivo de los jóvenes, el mismo día: sin bajista ni partitura, los acordes se sacaron bien donde sonaba el teclado, y la letra salió con muchos huecos por el público y las voces juntas. Si no suena ningún instrumento, el tono sale de la voz (exacto o relativo en 19 de 30 canciones de prueba) y los acordes son una propuesta que combina con la melodía: coinciden con los originales solo el 27 % del tiempo, porque una melodía admite varios acompañamientos. Siempre se corrige antes de cantarla.
 
 ## Verificación local
 

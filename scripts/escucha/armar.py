@@ -6,14 +6,18 @@ Escribe <nombre>-cancion.json: {key, bpm, meter, feel, body, beats, voice}. Es u
 import difflib, json, os, re, sys, unicodedata
 import librosa, numpy as np, soundfile as sf
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # con -I, Python no mira esta carpeta
+import melodia  # noqa: E402
+
 NOTES = 'C C# D Eb E F F# G Ab A Bb B'.split()
 CHORDS = [(NOTES[r] + q, [(r + x) % 12 for x in iv], r) for r in range(12) for q, iv in (('', (0, 4, 7)), ('m', (0, 3, 7)))]
 NAMES = [c[0] for c in CHORDS]
 MAJOR = ((0, ''), (2, 'm'), (4, 'm'), (5, ''), (7, ''), (9, 'm'))  # los acordes propios de un tono mayor
 INVENTED = re.compile(r'subt[ií]tul|amara\.org|gracias por ver|suscr[ií]b|www\.', re.I)  # lo que Whisper escribe donde no canta nadie
 CHANGE = {'bar': 1.2, 'half': 3.5, 'beat': 6}  # lo que cuesta cambiar de acorde según dónde cae; medido contra 66 canciones revisadas a mano
-# Cuánto se parece a un acorde lo que suena; por debajo, no hay instrumento. La más baja de 66 con banda da 0,68; una rapeada, 0,66.
+# Cuánto se parece a un acorde lo que suena; por debajo, no hay instrumento y se usa la voz. La más baja de 66 con banda da 0,68; una rapeada, 0,66.
 NO_CHORDS = .67
+ALONE = .69  # lo mismo, para un tramo
 BREATH = 1.0  # pulsos antes de la primera palabra en los que un acorde ya es de esa línea
 
 
@@ -178,13 +182,34 @@ def main(name, category=None):
     if os.environ.get('ESCUCHA_MEDIR'):
         np.savez(name + '-rasgos.npz', chroma=chroma, low=low, place=place, half=half, beats=beats)
     shapes = np.array([[(1 / 3**.5) * (n in tones) for n in range(12)] for _, tones, _ in CHORDS])
-    fit = float(np.mean((chroma @ shapes.T).max(1)))
+    fits = (chroma @ shapes.T).max(1)
+    fit = float(np.mean(fits))
+    # Dónde se canta sin acompañamiento: lo que queda en la pista de instrumentos no forma acordes y suena mucho menos que la voz.
+    loud = lambda x: np.array([np.mean(x[int(a * 22050):int(z * 22050)] ** 2) for a, z in zip(beats[:-1], beats[1:])])
+    smooth = lambda x: np.convolve(np.pad(x, 8, 'edge'), np.ones(17) / 17, 'valid')
+    alone = (smooth(fits) < ALONE) & (smooth(loud(audio['other']) + loud(audio['bass'])) < .2 * smooth(loud(audio['vocals'])))
+    if fit < NO_CHORDS:
+        alone[:] = True
     path = find_chords(chroma, low, strong)
-    tonic, key = find_key(path)
+    tonic, key = find_key(path if not alone.any() or alone.all() else [p for p, a in zip(path, alone) if not a])
+    extra = None
+    if alone.mean() > .05:
+        pitch = melodia.in_tune(melodia.sung_notes(audio['vocals'], 22050))
+        if alone.mean() > .5:
+            shift, root, minor = melodia.tune_key(pitch)
+        else:  # el resto de la canción ya dice el tono
+            shift, root, minor = 0, NOTES.index(key.rstrip('m')), key.endswith('m')
+        sung = melodia.scores(melodia.by_beat(pitch, shift, beats), root, minor, place, 2 * half)
+        chroma[alone] = low[alone] = 0
+        extra = np.where(alone[:, None], 3 * sung, 0)
+        if alone.mean() > .5:
+            tonic, key = (root + 3) % 12 if minor else root, NOTES[root] + ('m' if minor else '')
     # Segunda vuelta sabiendo el tono: a los acordes ajenos se les pide un poco más.
     own = diatonic(tonic)
-    path = find_chords(chroma, low, strong, np.array([.9 if n in own else 0 for n in NAMES]))
-    tonic, key = find_key(path)
+    own = np.array([.9 if n in own else 0 for n in NAMES])
+    path = find_chords(chroma, low, strong, own if extra is None else own + extra)
+    if extra is None:
+        tonic, key = find_key(path)
 
     level = lambda a, z: float(np.sqrt(np.mean(audio['vocals'][int(a * 22050):max(int(z * 22050), int(a * 22050) + 1)] ** 2) + 1e-12))
     segments = json.load(open(name + '-voz.json', encoding='utf8'))
@@ -261,16 +286,13 @@ def main(name, category=None):
     if not lines and events:
         music('Instrumental', events)
 
-    if fit < NO_CHORDS:  # nadie acompaña: mejor sin acordes que inventados
-        blocks = [(title, [re.sub(r' *\[[^]]*\] *$|\[[^]]*\]', '', row) for row in rows]) for title, rows in blocks]
-        blocks = [(title, rows) for title, rows in blocks if any(row.strip() for row in rows)]
     limits = order + [n]
     body = '\n\n'.join('{%s}\n%s' % (title, '\n'.join(rows)) for title, rows in blocks) + '\n'
     bpm = round(float(np.clip(60 / beat, 40, 220)), 1)
     json.dump({'key': key, 'bpm': bpm, 'meter': meter, 'feel': 'drive' if bpm >= 100 and meter == 4 else 'steady', 'body': body,
                'beats': [z - a for a, z in zip(limits, limits[1:])], 'voice': voice, 'start': float(beats[0]),
                'times': [[float(beats[i]), NAMES[path[i]]] for i in order]}, open(name + '-cancion.json', 'w', encoding='utf8'), ensure_ascii=False)
-    print(name, key, bpm, 'compás de', meter, len(lines), 'renglones', len(order), 'acordes', 'armonía %.2f' % fit)
+    print(name, key, bpm, 'compás de', meter, len(lines), 'renglones', len(order), 'acordes', 'armonía %.2f, sin instrumento %.0f%%' % (fit, 100 * alone.mean()))
 
 
 if __name__ == '__main__':

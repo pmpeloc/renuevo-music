@@ -44,3 +44,6 @@ next-env.d.ts
 
 # next dev (16.3+) lo genera con docs para agentes; el repo no usa uno propio
 AGENTS.md
+
+# Python
+__pycache__/
