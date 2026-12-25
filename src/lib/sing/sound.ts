@@ -162,6 +162,8 @@ export function createSound(context: AudioContext, samples: Samples) {
 
   const organ = filter('lowshelf', 160, -3, gain(ORGAN_LEVEL, master));
   organ.connect(gain(0.12, pianoRoom));
+  /** El pedal de volumen del órgano. */
+  const pedal = gain(1, organ);
 
   const clicks = gain(0, master);
   const clicksWhileSinging = gain(0, clicks);
@@ -188,7 +190,7 @@ export function createSound(context: AudioContext, samples: Samples) {
 
   /** Una tecla del órgano: suena pareja mientras está apretada y corta al soltarla. Pegar más fuerte casi no cambia. Devuelve cómo soltarla antes. */
   function organNote(midi: number, time: number, length: number, strength: number) {
-    const shape = gain(0.45 + strength * 0.55, organ);
+    const shape = gain(0.45 + strength * 0.55, pedal);
     const end = time + Math.max(0.06, length);
     shape.gain.setValueAtTime(shape.gain.value, end);
     shape.gain.setTargetAtTime(0, end, 0.018);
@@ -273,6 +275,13 @@ export function createSound(context: AudioContext, samples: Samples) {
   return {
     note,
     organ: organNote,
+    /** Lleva el pedal del órgano de un volumen a otro: 0, apenas se oye; 1, el de siempre. */
+    swell([from, to]: [from: number, to: number], time: number, length: number) {
+      const level = (at: number) => 0.12 + 0.88 * at ** 1.5;
+      pedal.gain.cancelScheduledValues(time);
+      pedal.gain.setValueAtTime(level(from), time);
+      if (from !== to) pedal.gain.linearRampToValueAtTime(level(to), time + length);
+    },
     pad: padChord,
     hold,
     release,

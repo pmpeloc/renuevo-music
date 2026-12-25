@@ -13,7 +13,7 @@ type LyricLinesProps = {
   chords: { rows: Segment[][][]; view: Omit<ChartView, 'content'> } | null;
   /** La letra, en px. */
   size: number;
-  /** Si es de solo música, los compases que faltan para cantar. */
+  /** Si es de solo música, los compases que le quedan. */
   rest: number | null;
   onSing: (line: number) => void;
 };

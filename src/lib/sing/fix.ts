@@ -51,6 +51,7 @@ export function tempoChange(
     ...(same?.voice && { voice: same.voice }),
     ...(same?.riffs && { riffs: same.riffs }),
     ...(same?.force && { force: same.force }),
+    ...(same?.rise && { rise: same.rise }),
     ...(same?.half && { half: same.half }),
   };
   const after = savedBeats({ signature, beats, ...meter }, signature);

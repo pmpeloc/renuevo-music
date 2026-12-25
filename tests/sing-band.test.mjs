@@ -851,3 +851,32 @@ test('si cambia el tono, el órgano suelta lo que tenía apretado', async (t) =>
   const long = web.context.sources.filter(({ buffer, started }) => /organo-/.test(buffer?.file ?? '') && started < 15).map(({ started, stopped }) => stopped - started);
   assert.ok(long.length >= 4 && long.every((seconds) => seconds < 9), String(long));
 });
+
+test('dos partes seguidas de música cuentan cada una hasta uno, y el 3, 2, 1 va solo antes de cantar', async (t) => {
+  const { chart } = parseChart('{Entrada}\n[C] [G]\n{Intro}\n[C] [G]\n{Verso}\n[F]Luz [C]mía');
+  const { band, web, heard } = setup(t);
+  await band.play(arrange(chart, 'C', chart.route, null), 0, STATE);
+  const start = web.context.currentTime + 0.25;
+  web.run(24);
+  assert.deepEqual(heard.lines.map(([line]) => line), [0, 1, 2]);
+  assert.deepEqual(heard.rests.map(([bars, time]) => [bars, Math.round(time - start)]), [[2, 3], [1, 7], [2, 11], [1, 15]]);
+  assert.deepEqual(heard.counts.map(([n]) => n), [3, 2, 1, null, 3, 2, 1, null]);
+  assert.equal(Math.round(heard.counts.at(-1)[1] - start), 19);
+});
+
+test('el órgano entra suave y crece hasta el final de la parte que lo pide', async (t) => {
+  const { chart } = parseChart('{Entrada}\n[C] [G]\n{Verso}\n[F]Luz [C]mía [G]hoy');
+  const timing = { signature: signatureOf(chart), beats: {}, feel: 'steady', sound: 'organ', rise: [[0, 1]] };
+  const arrangement = arrange(chart, 'C', chart.route, timing);
+  assert.deepEqual(arrangement.bars.slice(-5).map(({ rise }) => rise), [[0, 0.5], [0.5, 1], undefined, undefined, undefined]);
+  const { band, web } = setup(t);
+  await band.play(arrangement, 0, STATE);
+  web.run(16);
+  const key = web.context.sources.find(({ buffer }) => /organo-/.test(buffer?.file ?? ''));
+  const { steps } = key.outputs[0].outputs[0].gain;
+  const ramps = steps.filter(({ how }) => how === 'ramp').map(({ value }) => value);
+  assert.equal(ramps.length, 2);
+  assert.ok(ramps[0] < 0.5 && ramps[1] === 1, String(ramps));
+  assert.ok(steps.find(({ value }) => value < 0.2), 'arranca suave');
+  assert.equal(steps.at(-1).value, 1);
+});

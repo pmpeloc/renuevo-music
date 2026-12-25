@@ -17,7 +17,7 @@ export type Entry = { line: number; beat: number; ahead?: number };
 /** Una nota escrita: pulso, duración, semitonos desde la tónica de la canción y fuerza, de 0 a 1. */
 export type RiffNote = [beat: number, length: number, step: number, strength?: number];
 /** `riff`: lo que toca el piano en lugar del acorde; vacío, calla. `over`: lo toca encima del acorde. `force`: con cuánta fuerza, si no es la de siempre. `down`: acá empieza una parte, y con ella un compás; con `half`, la mitad de uno. */
-export type Bar = { chord: SingChord; beats: number; entries: Entry[]; quiet?: true; riff?: RiffNote[]; over?: true; force?: Force; down?: true; half?: true };
+export type Bar = { chord: SingChord; beats: number; entries: Entry[]; quiet?: true; riff?: RiffNote[]; over?: true; force?: Force; down?: true; half?: true; rise?: [from: number, to: number] };
 /** `part`: el nombre de la sección, solo en su primera línea. `music`: suena y no se canta; ahí `part` dice qué es. */
 export type SingLine = { text: string; part: string | null; music?: true };
 export type Arrangement = { bars: Bar[]; lines: SingLine[]; signature: string; meter?: 6; feel?: Feel; sound?: 'organ' };
@@ -40,6 +40,8 @@ export type Timing = {
   force?: { route: string; from: [pulse: number, force: Force][] };
   /** Con qué suena lo que toca el piano, si en la grabación es otro teclado. */
   sound?: 'organ';
+  /** Dónde el órgano entra suave y crece hasta su volumen: del primer acorde al último. */
+  rise?: [first: number, last: number][];
   /** Las partes que empiezan en la mitad de un compás, por su primer acorde. */
   half?: number[];
 };
@@ -149,7 +151,7 @@ export const lineText = (segments: Segment[]) => segments.map(({ text }) => text
  * Lo que se canta mientras suena un acorde: el resto de su renglón y, si se adelantan, comienzos de los que siguen. `before`: pulsos
  * desde el primer acorde de la línea que empieza hasta este; -1 si la voz va antes que sus acordes.
  */
-type Slot = { chord: SingChord | null; beats: number; own: number; early: { line: number | null; syllables: number; before: number }[]; starts: number | null; before: number; riff?: RiffNote[]; over?: true; force?: Force; down?: true; half?: true };
+type Slot = { chord: SingChord | null; beats: number; own: number; early: { line: number | null; syllables: number; before: number }[]; starts: number | null; before: number; riff?: RiffNote[]; over?: true; force?: Force; down?: true; half?: true; rise?: [from: number, to: number] };
 
 /**
  * Pasa los acordes a compases. Las palabras que siguen a un acorde en su renglón arrancan con él; las del renglón
@@ -217,6 +219,12 @@ export function arrange(chart: Chart, original: MusicalKey, route: string[], tim
         if (left > 0 && over) slots.at(-1)!.over = true;
         const force = forces.findLast(([from]) => from <= gone)?.[1];
         if (force && force !== 2) slots.at(-1)!.force = force;
+        const rise = timing?.signature === signature ? timing.rise?.find(([a, z]) => index >= a && index <= z) : undefined;
+        if (rise) {
+          const sum = (from: number, to: number) => Array.from({ length: to - from }, (_, i) => beatsOf(timing, signature, from + i)).reduce((a, b) => a + b, 0);
+          const [before, all] = [sum(rise[0], index), sum(rise[0], rise[1] + 1)];
+          slots.at(-1)!.rise = [before / all, (before + beats) / all];
+        }
         gone += beats;
         riff = later(riff, beats);
         left -= beats;
@@ -254,7 +262,7 @@ export function arrange(chart: Chart, original: MusicalKey, route: string[], tim
     sum += slot.beats;
     const entries = slotEntries(slot, pace);
     if (slot.chord || i === 0) {
-      bars.push({ chord: slot.chord ?? opening, beats: slot.beats, entries, ...(slot.riff && { riff: slot.riff }), ...(slot.over && { over: true }), ...(slot.force && { force: slot.force }), ...(slot.down && { down: true }), ...(slot.half && { half: true }) });
+      bars.push({ chord: slot.chord ?? opening, beats: slot.beats, entries, ...(slot.riff && { riff: slot.riff }), ...(slot.over && { over: true }), ...(slot.force && { force: slot.force }), ...(slot.down && { down: true }), ...(slot.half && { half: true }), ...(slot.rise && { rise: slot.rise }) });
     } else {
       // No se entiende: sigue sonando el anterior.
       const bar = bars.at(-1)!;
@@ -327,7 +335,7 @@ export function entrance(arrangement: Arrangement, line: number): { arrangement:
   let cut = voice - early;
   while (cut < 0) cut += bars[--first].beats;
   const count = Math.max(0, countOf(arrangement) - early);
-  const { chord, beats, entries, riff, over, force } = bars[first];
+  const { chord, beats, entries, riff, over, force, rise } = bars[first];
   const after = bars.slice(first + 1);
   const rest: Bar = {
     chord,
@@ -337,6 +345,7 @@ export function entrance(arrangement: Arrangement, line: number): { arrangement:
     ...(riff && { riff: later(riff, cut) }),
     ...(over && { over }),
     ...(force && { force }),
+    ...(rise && { rise }),
   };
   const head: Bar[] =
     cut > 0 && !early && after.length
@@ -351,8 +360,8 @@ export function entrance(arrangement: Arrangement, line: number): { arrangement:
 /** El primer pulso entero desde ahí. */
 const pulse = (beat: number) => Math.max(0, Math.ceil(beat - HAIR));
 
-/** Las partes sin letra, en pulsos desde el comienzo. `to`: dónde vuelve a entrar la voz; `null` si ya no vuelve. */
-export function restsOf({ bars, lines }: Arrangement): { from: number; to: number | null }[] {
+/** Las partes sin letra, en pulsos desde el comienzo. `to`: dónde terminan; `null`, con la canción. `sung`: ahí entra la voz. */
+export function restsOf({ bars, lines }: Arrangement): { from: number; to: number | null; sung: boolean }[] {
   const at: number[] = [];
   let sum = 0;
   for (const { beats, entries } of bars) {
@@ -360,10 +369,10 @@ export function restsOf({ bars, lines }: Arrangement): { from: number; to: numbe
     sum += beats;
   }
   return lines.flatMap(({ music }, i) => {
-    // Dos seguidas son una sola espera. Antes de donde se empezó no hay nada.
-    if (!music || at[i] === undefined || (lines[i - 1]?.music && at[i - 1] !== undefined)) return [];
-    const voice = lines.findIndex((line, j) => j > i && !line.music);
-    return [{ from: at[i], to: voice < 0 ? null : at[voice] }];
+    // Cada parte cuenta hasta que termina ella: si sigue otra de música, llega a uno y empieza de nuevo. Antes de donde se empezó no hay nada.
+    if (!music || at[i] === undefined) return [];
+    const next = lines[i + 1];
+    return [{ from: at[i], to: next ? at[i + 1] : null, sung: Boolean(next && !next.music) }];
   });
 }
 

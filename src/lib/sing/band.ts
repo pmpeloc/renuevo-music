@@ -14,7 +14,7 @@ export type BandOptions = {
   /** La línea que toca, medio pulso antes de que entre. La primera, apenas empieza a sonar. */
   onLine(line: number): void;
   onCount(n: Count): void;
-  /** En una parte sin letra, los compases que faltan para volver a cantar. */
+  /** En una parte sin letra, los compases que le quedan. */
   onRest(bars: number): void;
   /** Ya se escucha: hasta acá se estaba preparando. */
   onStart(): void;
@@ -185,6 +185,7 @@ export function createBand(o: BandOptions): Band {
     if (!drive || bar.quiet) sound.hold(tonic, start);
     else sound.release(start);
     if (!drive || bar.quiet || (!riff && bar.beats >= USUAL_BEATS)) sound.pad([[bass + 12, 0.9], [low, 0.8], [middle, 0.8], [high, 0.8], [high + 12, 0.25]], start, length - 0.1);
+    if (organ) sound.swell(bar.quiet ? [1, 1] : bar.rise ?? [1, 1], start, length);
     if (organ) holdChord(song, sound, tonic, bass, start, pulse, length);
     if (riff) {
       const root = voicing({ root: 0, steps: [0, 4, 7], bass: 0 }, tonic, null).bass;
@@ -258,11 +259,11 @@ export function createBand(o: BandOptions): Band {
 
       // Antes de que vuelva la voz también se cuenta. Mientras corre la del comienzo, esa alcanza.
       const now = song.position + song.skip + i;
-      const rest = left > 0 ? undefined : song.rests.find(({ from, to }) => to !== null && now >= from && now <= to);
+      const rest = left > 0 ? undefined : song.rests.findLast(({ from, to }) => to !== null && now >= from && now <= to);
       if (!rest) continue;
       const wait = rest.to! - now;
-      if (wait === 3 || wait === 2 || wait === 1) cue(wait);
-      else if (wait === 0 && left < 0) cue(null);
+      if (rest.sung && (wait === 3 || wait === 2 || wait === 1)) cue(wait);
+      else if (rest.sung && wait === 0 && left < 0) cue(null);
       // Si la voz entra en medio de un compás, el pedazo no se cuenta; pero se avisa desde el comienzo.
       if (wait > 0 && (wait % meter === 0 || now === rest.from)) song.cues.push({ time, run: () => o.onRest(Math.max(1, Math.floor(wait / meter))) });
     }
