@@ -167,10 +167,7 @@ begin
   -- Jueves
   insert into public.services (date, type) values (thursday, 'jueves')
   on conflict (date, type) do nothing;
-  -- Sábado adolescentes
-  insert into public.services (date, type) values (saturday, 'sabado_adolescentes')
-  on conflict (date, type) do nothing;
-  -- Sábado jóvenes
+  -- Sábado: jóvenes y adolescentes juntos
   insert into public.services (date, type) values (saturday, 'sabado_jovenes')
   on conflict (date, type) do nothing;
   -- Domingo niños

@@ -24,5 +24,5 @@ test('daysUntil cuenta días desde hoy', () => {
 test('serviceDisplayName', () => {
   assert.equal(serviceDisplayName('jueves'), 'Jueves · Reunión general');
   assert.equal(serviceDisplayName('domingo_general'), 'Domingo · Reunión general');
-  assert.equal(serviceDisplayName('sabado_jovenes'), 'Jóvenes');
+  assert.equal(serviceDisplayName('sabado_jovenes'), 'Jóvenes y Adolescentes');
 });

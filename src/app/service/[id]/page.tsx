@@ -26,7 +26,6 @@ import AppShell from '@/components/AppShell';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import PageHeader from '@/components/ui/PageHeader';
 import Button from '@/components/ui/Button';
-import IconButton from '@/components/ui/IconButton';
 import EmptyState from '@/components/ui/EmptyState';
 import Skeleton from '@/components/ui/Skeleton';
 import TeamPanel from '@/components/service/TeamPanel';
@@ -402,19 +401,6 @@ function ServiceDetail({ id }: { id: string }) {
     );
   }
 
-  // ── Compartir en WhatsApp ──
-  function shareToWhatsApp() {
-    if (!service) return;
-    const text = buildWhatsAppText({
-      service,
-      members,
-      songs,
-      url: `${window.location.origin}/service/${id}`,
-      firstProfileId: profile?.id,
-    });
-    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank');
-  }
-
   // Sin perfil todavía: useActiveProfile lo está cargando o redirige a «/».
   if (profileLoading || loading || !profile) {
     return (
@@ -480,6 +466,16 @@ function ServiceDetail({ id }: { id: string }) {
   // Canciones cargadas por alguien que ya no dirige: no desaparecen.
   const orphanSongs = songs.filter((s) => !directorIds.has(s.profile_id));
 
+  // ── Compartir en WhatsApp ── Un enlace y no `window.open`: el navegador puede bloquear la ventana sin avisar.
+  const shareText = buildWhatsAppText({
+    service,
+    members,
+    songs,
+    url: `${window.location.origin}/service/${id}`,
+    firstProfileId: profile.id,
+  });
+  const shareLink = { href: `https://wa.me/?text=${encodeURIComponent(shareText)}`, target: '_blank', rel: 'noopener noreferrer' };
+
   const canCopy = songs.length > 0 && siblingServices.length > 0;
   const copyButtons = siblingServices.map((sib) => (
     <Button
@@ -505,18 +501,14 @@ function ServiceDetail({ id }: { id: string }) {
             actions={
               <>
                 {canCopy && <div className='hidden gap-2 lg:flex'>{copyButtons}</div>}
-                <IconButton
-                  label='Compartir por WhatsApp'
-                  icon={Share2}
-                  onClick={shareToWhatsApp}
-                  className='text-accent-text lg:hidden'
-                />
-                {/* ponytail: wrapper porque `hidden` pierde contra el inline-flex propio de Button */}
-                <div className='hidden lg:block'>
-                  <Button variant='primary' icon={Share2} onClick={shareToWhatsApp}>
-                    Compartir por WhatsApp
-                  </Button>
-                </div>
+                <a
+                  {...shareLink}
+                  aria-label='Compartir por WhatsApp'
+                  title='Compartir por WhatsApp'
+                  className='inline-flex h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-xl font-semibold text-accent-text transition-[filter,background-color] hover:bg-surface-2 lg:bg-button lg:px-4 lg:text-[15px] lg:text-white lg:hover:bg-button lg:hover:brightness-110'>
+                  <Share2 aria-hidden='true' className='size-[22px] lg:size-[18px]' />
+                  <span className='hidden lg:inline'>Compartir por WhatsApp</span>
+                </a>
               </>
             }
           />

@@ -104,7 +104,7 @@ export function getDateRange(today: Date): Date[] {
 export function getServiceTypesForDate(date: Date): ServiceType[] {
   const day = date.getDay(); // 0=dom, 4=jue, 6=sáb
   if (day === 4) return ['jueves'];
-  if (day === 6) return ['sabado_adolescentes', 'sabado_jovenes'];
+  if (day === 6) return ['sabado_jovenes'];
   if (day === 0) return ['domingo_ninos', 'domingo_general'];
   return [];
 }

@@ -31,3 +31,8 @@ test('la práctica dice de quién es la versión y de qué video salió', () => 
   assert.match(source, /Sin video de referencia/);
   assert.match(source, /Canal: /);
 });
+
+test('al pegar o elegir un link se puede ver el video antes de guardar la canción', () => {
+  assert.match(read('src/components/AddSongModal.tsx'), /<VideoButton url=\{value\} title='Video elegido' preview \/>/);
+  assert.match(read('src/components/songs/VideoButton.tsx'), /preview \? \([\s\S]*?type='button'[\s\S]*?Ver el video/);
+});

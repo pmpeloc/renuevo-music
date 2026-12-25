@@ -162,3 +162,10 @@ test('los paréntesis entre acordes no cuentan como letra', () => {
   assert.equal(shownLines(lines, 'lyrics').length, 1);
   assert.equal(shownLines(lines, 'both').length, 2);
 });
+
+test('compartir por WhatsApp es un enlace: una ventana nueva la puede bloquear el navegador', () => {
+  const page = read('src/app/service/[id]/page.tsx');
+  assert.doesNotMatch(page, /window\.open\(/);
+  assert.match(page, /href: `https:\/\/wa\.me\/\?text=\$\{encodeURIComponent\(shareText\)\}`/);
+  assert.match(page, /<a\s+\{\.\.\.shareLink\}/);
+});

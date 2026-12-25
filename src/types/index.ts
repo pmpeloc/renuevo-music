@@ -175,7 +175,7 @@ export interface PushSubscription {
 export const SERVICE_LABELS: Record<ServiceType, string> = {
   jueves:               'Reunión general',
   sabado_adolescentes:  'Adolescentes',
-  sabado_jovenes:       'Jóvenes',
+  sabado_jovenes:       'Jóvenes y Adolescentes',
   domingo_ninos:        'Niños',
   domingo_general:      'Reunión general',
 };

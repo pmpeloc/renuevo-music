@@ -7,6 +7,7 @@ import KeyPicker from './songs/KeyPicker';
 import CategoryPicker from './CategoryPicker';
 import { X, Search, Video, Info, Plus, RotateCw } from 'lucide-react';
 import YouTubeSearchModal from './YouTubeSearchModal';
+import VideoButton from './songs/VideoButton';
 import Image from 'next/image';
 import Sheet from './ui/Sheet';
 import Button from './ui/Button';
@@ -48,7 +49,6 @@ function YoutubeField({
   onSearch: () => void;
 }) {
   const id = useId();
-  const videoId = extractYoutubeId(value);
   return (
     <div>
       <label htmlFor={id} className={LABEL}>
@@ -68,19 +68,7 @@ function YoutubeField({
           Buscar
         </Button>
       </div>
-      {videoId && (
-        <div className='mt-2 flex items-center gap-3'>
-          <Image
-            src={getYoutubeThumbnail(videoId)}
-            alt=''
-            width={80}
-            height={56}
-            className='rounded-lg object-cover'
-            style={{ width: 80, height: 56 }}
-          />
-          <p className='text-[13px] text-muted'>Video detectado</p>
-        </div>
-      )}
+      <VideoButton url={value} title='Video elegido' preview />
     </div>
   );
 }

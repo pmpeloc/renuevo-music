@@ -47,7 +47,7 @@ Tablas públicas definidas en `supabase/schema.sql`:
 
 `song_charts`, `song_chart_versions`, `profile_song_capo` y las columnas `key_changed_by`, `key_changed_at`, `previous_key`, `route` y `rev` de `service_songs` salen de `supabase/migrations/20261223000000_song_charts.sql`. `song_tempo` sale de `supabase/migrations/20261224000000_song_tempo.sql`.
 
-El trigger `trg_update_key_history` actualiza el historial al escribir `service_songs`. `generate_weekly_services` crea los servicios semanales previstos.
+El trigger `trg_update_key_history` actualiza el historial al escribir `service_songs`. `generate_weekly_services` crea los servicios semanales previstos. Desde `supabase/migrations/20261225210000_unified_saturday.sql`, los sábados hay uno solo (`sabado_jovenes`, «Jóvenes y Adolescentes»); los `sabado_adolescentes` anteriores quedan como historial.
 
 ### Acordes y tono
 
