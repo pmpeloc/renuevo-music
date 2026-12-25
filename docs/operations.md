@@ -50,7 +50,13 @@ uv venv -p 3.12 "$env:LOCALAPPDATA\renuevo-escucha\venv"
 uv pip install -p "$env:LOCALAPPDATA\renuevo-escucha\venv\Scripts\python.exe" -r scripts/escucha/requisitos.txt --extra-index-url https://download.pytorch.org/whl/cpu
 ```
 
-Abrir: doble clic en `scripts/escucha/Modo Escucha.cmd`. Mientras la ventana esté abierta, atiende los pedidos de a uno. Se puede cerrar en cualquier momento: lo que quedó a medias sigue al volver a abrirla.
+Abrir sin ventana: `scripts/escucha/segundo-plano.vbs`. Con un acceso directo a ese archivo en la carpeta de inicio (`shell:startup`), arranca con Windows. Atiende los pedidos de a uno y deja lo que va haciendo en `%LOCALAPPDATA%\renuevo-escucha\registro.txt`. Para verlo en vivo está `scripts/escucha/Modo Escucha.cmd`; no pueden estar los dos a la vez. Se puede cortar en cualquier momento: lo que quedó a medias sigue al volver a abrirlo.
+
+Para cerrarlo cuando está sin ventana:
+
+```powershell
+Stop-Process -Id (Get-NetTCPConnection -LocalPort 47615 -State Listen).OwningProcess
+```
 
 Medido el 2026-12-25 contra canciones revisadas a mano: el acorde coincide el 84 % del tiempo; el tono sale exacto en 38 de 51 y en otras 8 da su relativo. Con un ensayo grabado en el celular puede salir peor. Siempre se corrige antes de cantarla.
 
