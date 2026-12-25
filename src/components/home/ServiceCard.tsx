@@ -26,7 +26,7 @@ export default function ServiceCard({ service, members, songCount }: ServiceCard
       href={`/service/${service.id}`}
       className='flex min-w-0 flex-col gap-3 rounded-[18px] border border-border bg-surface p-4 transition-colors hover:border-border-strong'>
       <div className='flex min-w-0 flex-col gap-1'>
-        <h4 className='truncate font-display text-base font-semibold text-text'>
+        <h4 className='line-clamp-2 font-display text-base font-semibold text-text'>
           {/* El día ya está en el encabezado de la columna o de la lista: solo el nombre. */}
           {SERVICE_LABELS[service.type]}
         </h4>
