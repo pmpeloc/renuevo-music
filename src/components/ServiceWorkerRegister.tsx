@@ -5,9 +5,9 @@ import { usePathname } from 'next/navigation';
 export default function ServiceWorkerRegister() {
   const [updating, setUpdating] = useState(false);
   const pendingReload = useRef(false);
-  // En plena reunión no se recarga nada: la versión nueva espera a que se salga de «Tocar». Tampoco mientras cantan.
-  const singing = usePathname() === '/cantar';
-  const playing = usePathname() === '/tocar' || singing;
+  // En plena reunión no se recarga nada: la versión nueva espera a que se salga de «Tocar». Tampoco mientras cantan ni
+  // con los acordes abiertos, porque se perdería lo que se está escribiendo.
+  const playing = ['/tocar', '/cantar', '/acordes'].includes(usePathname());
   const playingRef = useRef(playing);
 
   function reloadWhenPossible() {
@@ -33,6 +33,8 @@ export default function ServiceWorkerRegister() {
 
   useEffect(() => {
     if (!('serviceWorker' in navigator)) return;
+    // La primera vez que se abre la app no hay versión anterior: no hace falta recargar.
+    let firstVisit = !navigator.serviceWorker.controller;
 
     navigator.serviceWorker
       .register('/sw.js')
@@ -50,7 +52,9 @@ export default function ServiceWorkerRegister() {
 
     // Escuchar el mensaje SW_UPDATED que manda el SW al activarse
     const handleMessage = (event: MessageEvent) => {
-      if (event.data?.type === 'SW_UPDATED') reloadWhenPossible();
+      if (event.data?.type !== 'SW_UPDATED') return;
+      if (!firstVisit) reloadWhenPossible();
+      firstVisit = false;
     };
 
     navigator.serviceWorker.addEventListener('message', handleMessage);

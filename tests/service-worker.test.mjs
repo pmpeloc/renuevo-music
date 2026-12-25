@@ -211,9 +211,15 @@ test('lo que se le pide a Supabase no pasa por la caché: un tono guardado no pu
 
 test('una versión nueva no recarga «Tocar»: espera a que se salga', () => {
   const register = read('src/components/ServiceWorkerRegister.tsx');
-  assert.match(register, /usePathname\(\) === '\/tocar'/);
+  assert.match(register, /\['\/tocar', '\/cantar', '\/acordes'\]\.includes\(usePathname\(\)\)/);
   assert.equal(register.match(/location\.reload/g).length, 1);
   assert.match(register, /if \(playingRef\.current\)/);
+});
+
+test('la primera vez que se abre la app no se recarga: no hay versión anterior', () => {
+  const register = read('src/components/ServiceWorkerRegister.tsx');
+  assert.match(register, /let firstVisit = !navigator\.serviceWorker\.controller;/);
+  assert.match(register, /if \(!firstVisit\) reloadWhenPossible\(\);\s*firstVisit = false;/);
 });
 
 test('«Tocar» trae todo su código de entrada', () => {

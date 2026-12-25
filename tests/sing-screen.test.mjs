@@ -357,7 +357,7 @@ test('Inicio invita a cantar, en prueba, debajo del próximo servicio', () => {
 });
 
 test('una versión nueva no recarga la app en plena canción', () => {
-  assert.match(read('src/components/ServiceWorkerRegister.tsx'), /usePathname\(\) === '\/cantar'/);
+  assert.match(read('src/components/ServiceWorkerRegister.tsx'), /'\/cantar'[^\n]*\.includes\(usePathname\(\)\)/);
 });
 
 test('«Empezar» toca la canción desde el primer compás, con su introducción: ni recorta ni agrega', () => {
