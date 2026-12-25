@@ -2,20 +2,13 @@
 
 Pedidos anotados, todavía sin diseño. Cada uno se diseña y se aprueba con Misael antes de programarlo.
 
-## Letra y acordes desde un audio propio
+## Modo Escucha: lo que sigue
 
-Pedido de Misael, 2026-12-23. Para canciones creadas por el equipo, que no están en ninguna web. **Sigue después del anterior**, que
-ya resuelve cómo grabar y enviar el audio.
+La primera versión salió el 2026-12-25 (`/escuchar`, ver `docs/operations.md`). Falta:
 
-- Se envía un audio y devuelve la letra con los acordes ubicados.
-- El resultado entra al editor de `/acordes` como «sin revisar», para corregirlo antes de guardar.
-
-A definir en el diseño:
-
-- Con qué se transcribe la letra y con qué se detectan los acordes, cuánto cuesta por canción y qué tan bien anda con grabaciones de
-  ensayo. Probarlo con dos o tres canciones reales antes de elegir.
-- Cómo se ubica cada acorde sobre su sílaba, a partir de los tiempos de cada palabra.
-- Dónde se procesa y cuánto tiempo se guarda el audio.
+- Probarla con canciones reales del equipo, grabadas con el celular, y ajustar con lo que salga.
+- Unir las partes que se repiten: hoy cada vuelta del coro queda escrita entera.
+- Otros links además de YouTube.
 
 ## Las notas del teclado de la introducción, desde la grabación
 

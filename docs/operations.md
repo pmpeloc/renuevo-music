@@ -37,6 +37,23 @@ node --env-file=.env.local scripts/importar-lacuerda.mjs --informe ../acordes-la
 
 Espera 5 segundos entre pedidos, así que tarda. Si se corta, se vuelve a correr con el mismo `--informe` y sigue desde ahí. Se detiene solo ante el primer rechazo de La Cuerda, si falla un guardado o con tres errores seguidos. `--guardar` escribe en la base que indiquen las variables: contra producción, pedir antes autorización explícita. No reemplaza acordes que ya existan.
 
+## Modo Escucha
+
+La app (`/escuchar`) deja el audio o el link en `listen_jobs`, y una computadora con Windows lo procesa: baja el audio, separa la voz, escribe la letra y saca tono, tempo y acordes. La canción entra al catálogo «sin revisar». El audio se borra de Supabase y de la computadora apenas termina; si algo falla, queda para reintentar.
+
+La migración `20261225000000_listen_jobs.sql` va antes de desplegar `/escuchar`. Solo agrega la tabla `listen_jobs` y el espacio privado `escucha`. Sus permisos están abiertos, como los demás, hasta que se sume el ingreso con Google: con la clave pública de la app se puede leer un audio mientras espera.
+
+Instalar, una sola vez (hacen falta `uv` y `ffmpeg`):
+
+```powershell
+uv venv -p 3.12 "$env:LOCALAPPDATA\renuevo-escucha\venv"
+uv pip install -p "$env:LOCALAPPDATA\renuevo-escucha\venv\Scripts\python.exe" -r scripts/escucha/requisitos.txt --extra-index-url https://download.pytorch.org/whl/cpu
+```
+
+Abrir: doble clic en `scripts/escucha/Modo Escucha.cmd`. Mientras la ventana esté abierta, atiende los pedidos de a uno. Se puede cerrar en cualquier momento: lo que quedó a medias sigue al volver a abrirla.
+
+Medido el 2026-12-25 contra canciones revisadas a mano: el acorde coincide el 84 % del tiempo; el tono sale exacto en 38 de 51 y en otras 8 da su relativo. Con un ensayo grabado en el celular puede salir peor. Siempre se corrige antes de cantarla.
+
 ## Verificación local
 
 Node 26 (`.nvmrc` y `engines` en `package.json`: `>=26 <27`).

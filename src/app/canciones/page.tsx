@@ -2,7 +2,7 @@
 import { Suspense, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { ListChecks, Plus, RotateCw } from 'lucide-react';
+import { ListChecks, Mic, Plus, RotateCw } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import type { Song } from '@/types';
 import { loadChartedSongs } from '@/lib/chartStore';
@@ -193,12 +193,20 @@ function CancionesScreen() {
             }
           />
 
-          <Link
-            href='/completar'
-            className='inline-flex h-11 w-fit items-center gap-2 rounded-xl border border-border-strong px-4 text-[15px] font-semibold text-text hover:bg-surface-2'>
-            <ListChecks size={18} aria-hidden='true' />
-            Completar acordes
-          </Link>
+          <div className='flex flex-wrap gap-2'>
+            <Link
+              href='/completar'
+              className='inline-flex h-11 w-fit items-center gap-2 rounded-xl border border-border-strong px-4 text-[15px] font-semibold text-text hover:bg-surface-2'>
+              <ListChecks size={18} aria-hidden='true' />
+              Completar acordes
+            </Link>
+            <Link
+              href='/escuchar'
+              className='inline-flex h-11 w-fit items-center gap-2 rounded-xl border border-border-strong px-4 text-[15px] font-semibold text-text hover:bg-surface-2'>
+              <Mic size={18} aria-hidden='true' />
+              Modo Escucha
+            </Link>
+          </div>
 
           <div className='flex flex-col gap-3'>
             {/* Mobile: búsqueda a lo ancho y el orden debajo; desde lg, en una fila. */}
