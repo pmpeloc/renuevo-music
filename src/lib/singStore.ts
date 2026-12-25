@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { MusicalKey } from '../types/index.ts';
+import type { MusicalKey, ServiceType } from '../types/index.ts';
 import { upcomingSongs, type SongRow, type UpcomingSong } from './sing/choose.ts';
 import { supabase } from './supabase.ts';
 
@@ -17,21 +17,21 @@ export async function loadMySongs(profileId: string, todayKey: string, client: C
   return upcomingSongs(data as unknown as SongRow[], todayKey);
 }
 
-/** Una canción en el próximo servicio en que está. `mine`: la dirige esta persona, y su tono es el mismo acá y allá. */
-export type NextTime = { id: string; key: MusicalKey | null; date: string; mine: boolean };
+/** Una canción en el próximo servicio en que está. `mine`: la dirige esta persona, y es quien confirma el tono. */
+export type NextTime = { id: string; key: MusicalKey | null; date: string; mine: boolean; service: { id: string; type: ServiceType } };
 
 /** Dónde se canta la próxima vez, desde hoy. Primero las que dirige esta persona. Solo lee. */
 export async function loadNextTime(songId: string, profileId: string, todayKey: string, client: Client = supabase): Promise<NextTime | null> {
   const { data, error } = await client
     .from('service_songs')
-    .select('id, key, profile_id, service:services!inner(date)')
+    .select('id, key, profile_id, service:services!inner(id, date, type)')
     .eq('song_id', songId)
     .gte('service.date', todayKey);
   if (error) throw new Error(`No se pudieron leer los servicios: ${error.message}`);
-  type Row = { id: string; key: MusicalKey | null; profile_id: string; service: { date: string } };
+  type Row = { id: string; key: MusicalKey | null; profile_id: string; service: { id: string; date: string; type: ServiceType } };
   return (
     (data as unknown as Row[])
-      .map(({ id, key, profile_id, service }) => ({ id, key, date: service.date, mine: profile_id === profileId }))
+      .map(({ id, key, profile_id, service }) => ({ id, key, date: service.date, mine: profile_id === profileId, service: { id: service.id, type: service.type } }))
       .sort((a, b) => Number(b.mine) - Number(a.mine) || a.date.localeCompare(b.date) || a.id.localeCompare(b.id))[0] ?? null
   );
 }

@@ -235,17 +235,26 @@ function reachable(entry) {
   return [...found].map((file) => file.replaceAll('\\', '/'));
 }
 
-test('en un servicio solo cambia el tono, con la función de la base: ni listas, ni historial, ni avisos al teléfono', () => {
+test('en un servicio solo cambia el tono, con la función de la base: ni listas, ni historial', () => {
   const files = reachable('src/app/cantar/page.tsx');
   for (const file of ['SingSong', 'SingScreen', 'LyricLines', 'SoundPanel', 'FixTiming', 'SongPicker'])
     assert.ok(files.includes(`${SING}/${file}.tsx`), file);
   assert.ok(files.includes('src/lib/sing/band.ts'));
   for (const file of files) {
     const source = read(file);
-    assert.doesNotMatch(source, /api\/push|usePushSubscription|web-push/, file);
     assert.doesNotMatch(source, /'(?:services|service_songs|service_members|song_key_history)'\)\s*\.(?:insert|update|upsert|delete)/, file);
     if (/sing(?:Store|\/)|app\/cantar/.test(file)) assert.doesNotMatch(source, /\.(?:insert|update|upsert|rpc)\(\s*[{[']/, file);
   }
+});
+
+test('probar tonos es privado: solo confirmar lo guarda en el servicio y avisa al equipo, una vez', () => {
+  assert.equal(screen.match(/changeServiceKey\(/g).length, 1);
+  assert.equal(screen.match(/notifyTeam\(/g).length, 1);
+  const confirm = screen.slice(screen.indexOf('async function confirmKey'), screen.indexOf('const undecided'));
+  assert.match(confirm, /changeServiceKey\([\s\S]*if \(result\) return false;[\s\S]*notifyTeam\(/);
+  const move = screen.slice(screen.indexOf('function move('), screen.indexOf('async function confirmKey'));
+  assert.doesNotMatch(move, /changeServiceKey|notifyTeam|confirmKey/);
+  assert.match(screen, /\{mine && \(\s*<SingKeyBar/);
 });
 
 test('lo grabado o cantado no se guarda ni se manda: la pantalla no usa el micrófono', () => {

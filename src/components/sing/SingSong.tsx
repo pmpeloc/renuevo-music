@@ -14,7 +14,7 @@ import { loadMyKey, loadNextTime, type NextTime } from '@/lib/singStore';
 import { supabase } from '@/lib/supabase';
 import { loadTempo } from '@/lib/tempoStore';
 import { toLocalDateKey } from '@/lib/utils';
-import type { MusicalKey } from '@/types';
+import type { MusicalKey, Profile } from '@/types';
 import SingFrame, { SingLoading } from './SingFrame';
 import type { SongInfo } from './SongSource';
 import SingScreen, { type SavedTempo } from './SingScreen';
@@ -23,7 +23,7 @@ type SingSongProps = {
   songId: string;
   /** El tono que viene en la dirección. */
   asked: string | null;
-  profileId: string;
+  profile: Profile;
 };
 
 type Loaded =
@@ -35,7 +35,7 @@ type Loaded =
 /** `null` si no se pudo leer. */
 const orNull = <T,>(promise: Promise<T>) => promise.then((value) => ({ value }), () => null);
 
-async function load({ songId, asked, profileId }: SingSongProps): Promise<Loaded> {
+async function load({ songId, asked, profileId }: Omit<SingSongProps, 'profile'> & { profileId: string }): Promise<Loaded> {
   const [song, row, tempo, service, last] = await Promise.all([
     supabase.from('songs').select('title, artist, youtube_url').eq('id', songId).maybeSingle(),
     loadChart(songId),
@@ -60,7 +60,8 @@ async function load({ songId, asked, profileId }: SingSongProps): Promise<Loaded
 }
 
 export default function SingSong(props: SingSongProps) {
-  const { songId, asked, profileId } = props;
+  const { songId, asked, profile } = props;
+  const profileId = profile.id;
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [attempt, setAttempt] = useState(0);
 
@@ -87,7 +88,7 @@ export default function SingSong(props: SingSongProps) {
         keyFailed={keyFailed}
         next={next}
         tempo={tempo}
-        profileId={profileId}
+        profile={profile}
       />
     );
   }

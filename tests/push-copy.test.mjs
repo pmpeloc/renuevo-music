@@ -29,12 +29,13 @@ test('quitar a un miembro notifica, salvo que se quite a sí mismo', () => {
 });
 
 test('los mensajes usan solo el primer nombre', () => {
-  assert.match(page, /const firstName = \(name\?: string \| null\) =>/);
+  assert.match(readFileSync('src/lib/utils.ts', 'utf8'), /const firstName = \(name\?: string \| null\) =>/);
   assert.match(page, /\$\{firstName\(profile\?\.name\)\} asignó a \$\{assignedName\}/);
 });
 
 test('el título de la push nombra al servicio', () => {
-  assert.match(page, /title: service\s*\?\s*`\$\{SERVICE_DAY\[service\.type\]\} — \$\{SERVICE_LABELS\[service\.type\]\}`\s*:\s*'Renuevo Music'/);
+  assert.match(page, /sendNotice\(\{ profile, service: \{ id, type: service\?\.type \}, body: message \}\)/);
+  assert.match(readFileSync('src/lib/notifyTeam.ts', 'utf8'), /title: service\.type\s*\?\s*`\$\{SERVICE_DAY\[service\.type\]\} — \$\{SERVICE_LABELS\[service\.type\]\}`\s*:\s*'Renuevo Music'/);
 });
 
 test('los servicios de sábado y domingo se desambiguan con su etiqueta', () => {

@@ -34,6 +34,9 @@ export function keyName(key: MusicalKey, notation: Notation): string {
   });
 }
 
+/** «Sol (G)»: para lo que lee todo el equipo, cada uno con su cifrado. */
+export const bothNames = (key: MusicalKey) => `${keyName(key, 'latin')} (${keyName(key, 'american')})`;
+
 /** Qué se toca y qué suena con ese capo. */
 export function capoText(sounding: MusicalKey, capo: number, notation: Notation): string {
   const key = keyName(sounding, notation);

@@ -4,28 +4,33 @@ import { DetailChip } from '@/components/play/PlayHeader';
 import RouteBar from '@/components/play/RouteBar';
 import ReadingOptions from '@/components/settings/ReadingOptions';
 import SettingsSheet from '@/components/settings/SettingsSheet';
+import Button from '@/components/ui/Button';
+import Sheet from '@/components/ui/Sheet';
 import { useCapos } from '@/hooks/useCapos';
+import { useLeaveGuard } from '@/hooks/useLeaveGuard';
 import { useWakeLock } from '@/hooks/useWakeLock';
 import type { Chart } from '@/lib/chart';
 import { editHref } from '@/lib/chartLinks';
 import { shiftKey } from '@/lib/chords';
-import { keyName } from '@/lib/playView';
+import { notifyTeam } from '@/lib/notifyTeam';
+import { bothNames, keyName } from '@/lib/playView';
 import { resolveRoute } from '@/lib/route';
 import { arrange, chordRows, signatureOf, type Timing } from '@/lib/sing/arrange';
 import { createBand, type Band, type BandState, type Count, type Mix } from '@/lib/sing/band';
 import { BPM_STEP, USUAL_BPM, nextBpm, tempoText } from '@/lib/sing/choose';
-import { changeServiceKey, createKeySender } from '@/lib/serviceKey';
+import { changeServiceKey } from '@/lib/serviceKey';
 import { loadMix, saveMix } from '@/lib/sing/mix';
 import { rememberKey, rememberedKey } from '@/lib/sing/myKey';
 import type { NextTime } from '@/lib/singStore';
 import { loadTempo, saveReady } from '@/lib/tempoStore';
-import { formatDate } from '@/lib/utils';
+import { firstName, formatDate } from '@/lib/utils';
 import { SIZE_RANGE, loadPrefs, savePrefs, type ViewPrefs } from '@/lib/viewPrefs';
-import type { MusicalKey, SongTempo } from '@/types';
+import type { MusicalKey, Profile, SongTempo } from '@/types';
 import FixTiming from './FixTiming';
 import LyricLines from './LyricLines';
 import SingDock from './SingDock';
 import SingFrame from './SingFrame';
+import SingKeyBar from './SingKeyBar';
 import SongSource, { type SongInfo } from './SongSource';
 import SoundPanel from './SoundPanel';
 
@@ -43,7 +48,7 @@ type SingScreenProps = {
   /** El próximo servicio en que está. */
   next: NextTime | null;
   tempo: SavedTempo;
-  profileId: string;
+  profile: Profile;
 };
 
 const CONTENT = [
@@ -53,21 +58,26 @@ const CONTENT = [
 
 const dayOf = (date: string) => formatDate(new Date(`${date}T12:00:00`)).toLowerCase();
 
+/** «sábado 26» */
+const shortDay = (date: string) =>
+  new Date(`${date}T12:00:00`).toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric' }).replace(',', '');
+
 const PROBLEMS = {
   load: 'No se pudo cargar el piano. Revisá la conexión y empezá de nuevo.',
   blocked: 'El navegador no dejó sonar el piano. Empezá de nuevo.',
 };
 
-export default function SingScreen({ song, chart, original, opening, keyFailed, next, tempo, profileId }: SingScreenProps) {
-  // La dirige esta persona: su tono y su capo son los mismos acá y en el servicio.
+export default function SingScreen({ song, chart, original, opening, keyFailed, next, tempo, profile }: SingScreenProps) {
+  const profileId = profile.id;
+  // La dirige esta persona: su capo es el mismo acá y en el servicio, y el tono lo confirma acá.
   const mine = next?.mine ? next : null;
   const guestItem = next && !next.mine ? next.id : null;
 
   const [saved, setSaved] = useState(tempo);
   const [key, setKey] = useState(() => (mine ? opening : rememberedKey(profileId, song.id, opening)));
-  // Lo que no llegó al servicio.
-  const [unsent, setUnsent] = useState<'gone' | 'failed' | null>(null);
-  const senderRef = useRef<ReturnType<typeof createKeySender> | null>(null);
+  // El que ya ve el equipo. Mientras prueba otros, no cambia.
+  const [confirmed, setConfirmed] = useState(mine?.key ?? null);
+  const [keySave, setKeySave] = useState<'saving' | 'gone' | 'failed' | null>(null);
   // `null`: el de la canción.
   const [chosenBpm, setChosenBpm] = useState<number | null>(null);
   const [mix, setMix] = useState(() => loadMix());
@@ -126,19 +136,6 @@ export default function SingScreen({ song, chart, original, opening, keyFailed, 
     return () => band.close();
   }, []);
 
-  const itemId = mine?.id;
-  useEffect(() => {
-    if (!itemId) return;
-    const sender = createKeySender({ send: (key) => changeServiceKey(itemId, key, profileId), onResult: setUnsent });
-    senderRef.current = sender;
-    const onHide = () => document.visibilityState === 'hidden' && void sender.flush();
-    document.addEventListener('visibilitychange', onHide);
-    return () => {
-      document.removeEventListener('visibilitychange', onHide);
-      void sender.flush();
-    };
-  }, [itemId, profileId]);
-
   function play(from: number, what = arrangement, tempo = bpm) {
     setPhase('loading');
     setStarted(true);
@@ -163,10 +160,31 @@ export default function SingScreen({ song, chart, original, opening, keyFailed, 
   function move(semitones: number) {
     const next = shiftKey(key, semitones);
     setKey(next);
-    if (mine) senderRef.current?.change(next);
-    else rememberKey(profileId, song.id, { key: next, from: opening });
+    if (keySave === 'failed') setKeySave(null);
+    if (!mine) rememberKey(profileId, song.id, { key: next, from: opening });
     tell({ key: next });
   }
+
+  /** Recién acá lo ve el equipo. `true` si quedó guardado. */
+  async function confirmKey(): Promise<boolean> {
+    if (!mine) return false;
+    setKeySave('saving');
+    const result = await changeServiceKey(mine.id, key, profileId).then((done) => (done ? null : ('gone' as const)), () => 'failed' as const);
+    setKeySave(result);
+    if (result) return false;
+    setConfirmed(key);
+    void notifyTeam({
+      profile,
+      service: { id: mine.service.id, type: mine.service.type },
+      body: `${firstName(profile.name)} va a cantar "${song.title}" en ${bothNames(key)}`,
+      tag: `tono-${mine.id}`,
+    });
+    return true;
+  }
+
+  // Solo si probó otro tono: quien entró a escuchar sale sin preguntas.
+  const undecided = Boolean(mine) && keySave !== 'gone' && key !== (confirmed ?? opening);
+  const guard = useLeaveGuard(undecided && panel !== 'fix', { closing: false });
 
   function speed(by: number) {
     const next = nextBpm(bpm, songBpm, by);
@@ -283,46 +301,44 @@ export default function SingScreen({ song, chart, original, opening, keyFailed, 
         </>
       }
       dock={
-        <SingDock
-          started={started}
-          sounding={sounding}
-          locked={phase === 'loading'}
-          onToggle={() => (sounding ? stop() : play(0))}
-          keyStep={{
-            name: 'Tono',
-            value: keyName(key, notation),
-            less: { label: 'Me queda alto: bajar el tono', onClick: () => move(-1) },
-            more: { label: 'Me queda bajo: subir el tono', onClick: () => move(1) },
-          }}
-          tempoStep={{
-            name: 'BPM',
-            value: String(bpm).replace('.', ','),
-            less: { label: 'Más lento', disabled: nextBpm(bpm, songBpm, -BPM_STEP) === bpm, onClick: () => speed(-BPM_STEP) },
-            more: { label: 'Más rápido', disabled: nextBpm(bpm, songBpm, BPM_STEP) === bpm, onClick: () => speed(BPM_STEP) },
-            ...(bpm !== songBpm && {
-              reset: { label: `Volver a la velocidad original: ${String(songBpm).replace('.', ',')}`, text: String(songBpm).replace('.', ','), onClick: originalSpeed },
-            }),
-          }}
-        />
+        <>
+          {mine && (
+            <SingKeyBar
+              day={shortDay(mine.date)}
+              trying={key}
+              confirmed={confirmed}
+              saving={keySave === 'saving'}
+              problem={keySave === 'saving' ? null : keySave}
+              onConfirm={() => void confirmKey()}
+            />
+          )}
+          <SingDock
+            started={started}
+            sounding={sounding}
+            locked={phase === 'loading'}
+            onToggle={() => (sounding ? stop() : play(0))}
+            keyStep={{
+              name: 'Tono',
+              value: keyName(key, notation),
+              less: { label: 'Me queda alto: bajar el tono', onClick: () => move(-1) },
+              more: { label: 'Me queda bajo: subir el tono', onClick: () => move(1) },
+            }}
+            tempoStep={{
+              name: 'BPM',
+              value: String(bpm).replace('.', ','),
+              less: { label: 'Más lento', disabled: nextBpm(bpm, songBpm, -BPM_STEP) === bpm, onClick: () => speed(-BPM_STEP) },
+              more: { label: 'Más rápido', disabled: nextBpm(bpm, songBpm, BPM_STEP) === bpm, onClick: () => speed(BPM_STEP) },
+              ...(bpm !== songBpm && {
+                reset: { label: `Volver a la velocidad original: ${String(songBpm).replace('.', ',')}`, text: String(songBpm).replace('.', ','), onClick: originalSpeed },
+              }),
+            }}
+          />
+        </>
       }>
       <p role='status' className='sr-only'>
         {status}
       </p>
       <Problem problem={problem} />
-      {unsent && (
-        <p role='alert' className='shrink-0 px-1 text-[15px] text-warning'>
-          {unsent === 'gone' ? (
-            'Esta canción ya no está en tu servicio: el tono cambió solo acá.'
-          ) : (
-            <>
-              No se pudo cambiar el tono en el servicio.{' '}
-              <button type='button' onClick={() => senderRef.current?.change(key)} className='min-h-11 font-semibold text-accent-text'>
-                Reintentar
-              </button>
-            </>
-          )}
-        </p>
-      )}
       {/* Con el piano parado: mientras suena, el lugar es de la letra. */}
       {!sounding && <SongSource song={song} />}
       {!started && (
@@ -331,7 +347,7 @@ export default function SingScreen({ song, chart, original, opening, keyFailed, 
           {next && (
             <p className='mt-1 text-text'>
               {next.mine
-                ? `La dirigís el ${dayOf(next.date)}: el tono que elijas cambia también en el servicio.`
+                ? `La dirigís el ${dayOf(next.date)}. Probá los tonos que quieras: el equipo ve el tono recién cuando lo confirmás abajo.`
                 : `Está en el servicio del ${dayOf(next.date)}: el tono que elijas acá queda solo para vos.`}
             </p>
           )}
@@ -370,6 +386,31 @@ export default function SingScreen({ song, chart, original, opening, keyFailed, 
           content: <SoundPanel mix={mix} onMix={changeMix} onFix={openFix} ready={ready} onReady={changeReady} />,
         }}
       />
+      <Sheet
+        open={guard.leaving}
+        onClose={guard.stay}
+        title={`¿Vas a cantar en ${bothNames(key)}?`}
+        footer={
+          <div className='flex flex-col gap-2'>
+            <Button
+              variant='primary'
+              size='lg'
+              loading={keySave === 'saving'}
+              onClick={async () => {
+                if (await confirmKey()) guard.leave();
+                else guard.stay();
+              }}>
+              Sí, cantar en {bothNames(key)}
+            </Button>
+            <Button variant='secondary' size='lg' disabled={keySave === 'saving'} onClick={guard.leave}>
+              No, solo estaba probando
+            </Button>
+          </div>
+        }>
+        <p className='text-[15px] text-muted'>
+          {mine && `Por ahora, para el ${shortDay(mine.date)} el equipo ve ${confirmed ? bothNames(confirmed) : 'la canción sin tono'}.`}
+        </p>
+      </Sheet>
     </SingFrame>
   );
 }

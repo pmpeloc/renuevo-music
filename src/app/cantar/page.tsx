@@ -28,7 +28,7 @@ function Cantar() {
 
   const songId = params.get('cancion');
   return songId ? (
-    <SingSong key={songId} songId={songId} asked={params.get('tono')} profileId={profile.id} />
+    <SingSong key={songId} songId={songId} asked={params.get('tono')} profile={profile} />
   ) : (
     <SongPicker profileId={profile.id} />
   );

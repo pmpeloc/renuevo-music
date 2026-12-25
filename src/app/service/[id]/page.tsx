@@ -14,7 +14,7 @@ import {
   SERVICE_DAY,
   ROLE_LABELS,
 } from '@/types';
-import { formatDate, getActiveProfileId, serviceDisplayName } from '@/lib/utils';
+import { formatDate, getActiveProfileId, serviceDisplayName, firstName } from '@/lib/utils';
 import { loadChartedSongs } from '@/lib/chartStore';
 import { keepPlayPage, keepService } from '@/lib/keepService';
 import { READ_EVERY } from '@/lib/liveSongs';
@@ -34,9 +34,9 @@ import { saveTeamChanges, type TeamEdit, type TeamSave, type TeamStore } from '@
 import DirectorSongList from '@/components/service/DirectorSongList';
 import CopyListDialog from '@/components/service/CopyListDialog';
 import ServiceNotice from '@/components/service/ServiceNotice';
+import { notifyTeam as sendNotice } from '@/lib/notifyTeam';
 import { Copy, RotateCw, Share2, UserCog } from 'lucide-react';
 
-const firstName = (name?: string | null) => name?.split(' ')[0] ?? '';
 
 // "jueves", "sábado de jóvenes", "domingo de niños"… para el copy de las push
 function serviceRefOf(svc: Service | null | undefined): string {
@@ -243,34 +243,8 @@ function ServiceDetail({ id }: { id: string }) {
     };
   }, [id]);
 
-  function getProfileIcon(): string {
-    if (profile?.photo_url) return profile.photo_url;
-    const initials = profile?.initials ?? '?';
-    const color = profile?.color ?? 'purple';
-    const base = typeof window !== 'undefined' ? window.location.origin : '';
-    return `${base}/api/avatar?initials=${encodeURIComponent(initials)}&color=${encodeURIComponent(color)}`;
-  }
-
-  async function notifyTeam(message: string) {
-    try {
-      await fetch('/api/push', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          title: service
-            ? `${SERVICE_DAY[service.type]} — ${SERVICE_LABELS[service.type]}`
-            : 'Renuevo Music',
-          body: message,
-          url: `/service/${id}`,
-          icon: getProfileIcon(),
-          tag: `service-${id}`,
-          excludeProfileId: profile?.id,
-        }),
-      });
-    } catch {
-      /* silencioso */
-    }
-  }
+  const notifyTeam = (message: string) =>
+    sendNotice({ profile, service: { id, type: service?.type }, body: message });
 
   // Asignarse o quitarse a uno mismo no notifica a nadie
   async function notifyAssigned(profileId: string, role: MemberRole) {

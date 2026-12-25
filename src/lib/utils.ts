@@ -255,3 +255,5 @@ export function setActiveProfileId(id: string): void {
 export function clearActiveProfileId(): void {
   localStorage.removeItem(PROFILE_KEY);
 }
+
+export const firstName = (name?: string | null) => name?.split(' ')[0] ?? '';
