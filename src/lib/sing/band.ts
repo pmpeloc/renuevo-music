@@ -76,6 +76,9 @@ type Song = {
   /** La última línea avisada o por avisar. */
   line: number;
   voices: number[] | null;
+  /** Las teclas del órgano que siguen apretadas: hasta cuándo, y cómo soltarlas. `tuning`: el tono y el tempo con que se apretaron. */
+  held: Map<number, { until: number; release(at: number): void }>;
+  tuning: string;
   cues: { time: number; run(): void }[];
 };
 
@@ -174,13 +177,15 @@ export function createBand(o: BandOptions): Band {
     const [low, middle, high] = upper;
     song.voices = upper;
 
-    const play = song.arrangement.sound === 'organ' ? sound.organ : sound.note;
+    const organ = song.arrangement.sound === 'organ';
+    const play = organ ? sound.organ : sound.note;
     const drive = song.arrangement.feel === 'drive' && meter === 4;
     const riff = !last && !bar.quiet && bar.riff;
     // Una banda no tiene pad: acompaña la cuenta y los acordes largos. En un riff, un corte o acordes que corren, los embarraba.
     if (!drive || bar.quiet) sound.hold(tonic, start);
     else sound.release(start);
     if (!drive || bar.quiet || (!riff && bar.beats >= USUAL_BEATS)) sound.pad([[bass + 12, 0.9], [low, 0.8], [middle, 0.8], [high, 0.8], [high + 12, 0.25]], start, length - 0.1);
+    if (organ) holdChord(song, sound, tonic, bass, start, pulse, length);
     if (riff) {
       const root = voicing({ root: 0, steps: [0, 4, 7], bass: 0 }, tonic, null).bass;
       for (const [at, long, step, strength = 0.5] of riff) {
@@ -188,7 +193,7 @@ export function createBand(o: BandOptions): Band {
         if (beat < 0) continue;
         play(root + step, start + beat * pulse, long * pulse, strength * (beat % 1 === 0 ? 1 : 0.8));
       }
-    } else if (!bar.quiet && drive && !last) {
+    } else if (!bar.quiet && drive && !last && !organ) {
       // El bajo en corcheas, ligado, y la derecha sostiene el acorde y lo repite, más suave, cada dos pulsos.
       for (let i = 0; i < beats * 2; i++) play(bass, start + (i / 2) * pulse, 0.48 * pulse, i % 2 ? 0.34 : 0.5);
       for (let beat = 0; beat < beats; beat += 2) {
@@ -226,7 +231,7 @@ export function createBand(o: BandOptions): Band {
     const push = force === 1 ? 0.7 : force === 3 ? 1.2 : 1;
     const strikes = [0];
     if (song.arrangement.feel === 'steady' && !last) for (let beat = meter - (song.beat % meter); beat < beats; beat += meter) strikes.push(beat);
-    if (!bar.quiet && (!riff || bar.over) && (!drive || last)) strikes.forEach((from, n) => {
+    if (!organ && !bar.quiet && (!riff || bar.over) && (!drive || last)) strikes.forEach((from, n) => {
       const time = start + from * pulse;
       const room = (strikes[n + 1] ?? beats) - from;
       const rings = room * pulse;
@@ -271,6 +276,36 @@ export function createBand(o: BandOptions): Band {
     // Las que entran apenas empieza el compás que sigue se marcan durante este.
     const next = bars[song.bar];
     if (next) mark(song, { ...next, entries: next.entries.filter(({ beat }) => beat < look) }, song.time, pulse, look);
+  }
+
+  /**
+   * El órgano no vuelve a marcar: aprieta el acorde y lo sostiene hasta el que sigue. Lo que tienen en común los dos no se
+   * suelta.
+   */
+  function holdChord(song: Song, sound: Sound, tonic: number, bass: number, start: number, pulse: number, length: number) {
+    const { bars } = song.arrangement;
+    const bar = bars[song.bar];
+    // Si cambió el tono o el tempo, lo que se dejó apretado ya no sirve.
+    const tuning = `${tonic} ${pulse}`;
+    if (song.tuning !== tuning) for (const { release } of song.held.values()) release(start);
+    if (song.tuning !== tuning) song.held.clear();
+    song.tuning = tuning;
+    const holds = (at: Bar | undefined) => at && !at.quiet && (!at.riff || at.over);
+    if (!holds(bar)) return;
+    const strength = [0.38, 0.5, 0.66][(bar.force ?? 2) - 1];
+    const keys = (low: number, voices: number[]) => new Set([low, low + 12, ...voices]);
+    for (const midi of keys(bass, song.voices!)) {
+      if ((song.held.get(midi)?.until ?? 0) > start + 0.01) continue;
+      let until = start + length;
+      let voices = song.voices!;
+      for (let i = song.bar + 1; holds(bars[i]); i++) {
+        const next = voicing(bars[i].chord, tonic, voices);
+        voices = next.upper;
+        if (!keys(next.bass, voices).has(midi)) break;
+        until += bars[i].beats * pulse;
+      }
+      song.held.set(midi, { until, release: sound.organ(midi, start, until - start, midi === bass ? strength + 0.1 : strength) });
+    }
   }
 
   function mark(song: Song, { entries }: Bar, start: number, pulse: number, look: number) {
@@ -333,6 +368,8 @@ export function createBand(o: BandOptions): Band {
         rests: restsOf(top.arrangement),
         line,
         voices: null,
+        held: new Map(),
+        tuning: '',
         cues: [{ time: start + 0.2, run: o.onStart }],
       };
       o.onLine(line);

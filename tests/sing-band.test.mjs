@@ -814,3 +814,40 @@ test('si en la grabación es un órgano, toca con ese sonido y corta al soltar l
   assert.ok(Math.abs(first.stopped - first.started - 0.62) < 0.01, 'medio pulso y se calla');
   band.stop();
 });
+
+test('el órgano sostiene el acorde y no suelta las notas que siguen en el próximo', async (t) => {
+  // do dura dos compases escritos; de do a la menor quedan do y mi.
+  const { chart } = parseChart('{Verso}\n[C]Luz [C]mía [Am]hoy [G]fin [C]ya');
+  const { band, web } = setup(t);
+  await band.play(arrange(chart, 'C', chart.route, { signature: signatureOf(chart), beats: {}, feel: 'steady', sound: 'organ' }), 0, { ...STATE, key: 'C' });
+  web.run(24);
+  const ORGAN = Object.fromEntries([36, 42, 48, 54, 60, 66, 72, 78, 84].map((midi) => [`organo-${midi}`, midi]));
+  const keys = web.context.sources
+    .filter(({ buffer }) => /organo-/.test(buffer?.file ?? ''))
+    .map(({ buffer, playbackRate, started, stopped }) => ({
+      midi: Math.round(ORGAN[buffer.file.match(/(organo-\d+)/)[1]] + 12 * Math.log2(playbackRate.value)),
+      started,
+      long: Math.round(stopped - started),
+    }));
+  const from = Math.min(...keys.map(({ started }) => started));
+  const at = (beat) => keys.filter(({ started }) => Math.abs(started - from - beat) < 0.05);
+  // Nada suena entre un acorde y otro.
+  assert.ok(keys.every(({ started }) => Math.abs((started - from) / 4 - Math.round((started - from) / 4)) < 0.02));
+  // El segundo do no aprieta nada, y en la menor siguen sonando el do y el mi de antes.
+  assert.equal(at(4).length, 0);
+  const kept = at(0).filter(({ long }) => long === 12).map(({ midi }) => midi % 12);
+  assert.deepEqual([...new Set(kept)].sort((a, b) => a - b), [0, 4]);
+  assert.ok(at(0).every(({ long }) => long >= 8));
+  assert.ok(at(8).length > 0 && at(8).every(({ midi }) => midi % 12 === 9));
+});
+
+test('si cambia el tono, el órgano suelta lo que tenía apretado', async (t) => {
+  const { chart } = parseChart('{Verso}\n[C]Luz [C]mía [C]hoy [C]fin [C]ya');
+  const { band, web } = setup(t);
+  await band.play(arrange(chart, 'C', chart.route, { signature: signatureOf(chart), beats: {}, feel: 'steady', sound: 'organ' }), 0, { ...STATE, key: 'C' });
+  web.run(6);
+  band.update({ key: 'D' });
+  web.run(12);
+  const long = web.context.sources.filter(({ buffer, started }) => /organo-/.test(buffer?.file ?? '') && started < 15).map(({ started, stopped }) => stopped - started);
+  assert.ok(long.length >= 4 && long.every((seconds) => seconds < 9), String(long));
+});

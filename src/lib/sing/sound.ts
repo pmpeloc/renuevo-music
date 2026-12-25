@@ -25,7 +25,7 @@ const PAD_FILE = 0.57;
 const PAD_LEVEL = 0.4;
 const CLICK_LEVEL = 0.42;
 /** Para que el órgano suene tan fuerte como el piano. */
-const ORGAN_LEVEL = 0.42;
+const ORGAN_LEVEL = 0.36;
 const USUAL = 6;
 /** Lo que tardan en entrar y en irse los acordes del pad y su fondo, en segundos. */
 const PAD_IN = 1;
@@ -186,7 +186,7 @@ export function createSound(context: AudioContext, samples: Samples) {
     sound(source, from, from + length + 0.75);
   }
 
-  /** Una tecla del órgano: suena pareja mientras está apretada y corta al soltarla. Pegar más fuerte casi no cambia. */
+  /** Una tecla del órgano: suena pareja mientras está apretada y corta al soltarla. Pegar más fuerte casi no cambia. Devuelve cómo soltarla antes. */
   function organNote(midi: number, time: number, length: number, strength: number) {
     const shape = gain(0.45 + strength * 0.55, organ);
     const end = time + Math.max(0.06, length);
@@ -195,6 +195,12 @@ export function createSound(context: AudioContext, samples: Samples) {
     const source = looped(samples.organ!, midi);
     source.connect(shape);
     sound(source, time, end + 0.12);
+    return (at: number) => {
+      if (at >= end) return;
+      shape.gain.cancelScheduledValues(at);
+      shape.gain.setTargetAtTime(0, at, 0.018);
+      source.stop(at + 0.12);
+    };
   }
 
   function padChord(notes: [midi: number, strength: number][], time: number, length: number) {
