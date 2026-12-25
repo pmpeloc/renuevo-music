@@ -689,6 +689,19 @@ test('un riff con `over` suena encima del acompañamiento, y no en su lugar', as
   assert.ok(played.true.every((notes) => notes > 0));
 });
 
+test('con empuje, un riff con `over` también se suma al acompañamiento', async (t) => {
+  const { band, web } = setup(t);
+  const { chart } = parseChart('{Intro}\n[C] [G]\n{Verso}\n[F]Luz [C]mía [G]hoy [C]fin');
+  const riffs = [{ notes: [[2.5, 0.4, 12, 0.3]], at: [2], beats: 4, over: true }];
+  await band.play(arrange(chart, 'C', chart.route, { signature: signatureOf(chart), beats: {}, feel: 'drive', riffs }), 0, STATE);
+  const start = web.context.currentTime + 0.25 + 3;
+  web.run(24);
+  const at = (beat) => pianoAt(web.context, start + beat);
+  // Lo de siempre: el acorde cada dos pulsos y el bajo en cada corchea. En el «3 y», además, la nota del riff.
+  assert.deepEqual([8, 8.5, 10, 10.5, 11].map((beat) => at(beat).length), [4, 1, 4, 2, 1]);
+  assert.ok(web.context.sources.filter(isPad).some(({ started }) => Math.abs(started - start - 8) < 0.05), 'sigue el pad de los acordes largos');
+});
+
 test('la fuerza de la banda cambia dónde dice la grabación, y con otro orden no se usa', async (t) => {
   const { chart } = parseChart('{Verso}\n[C]Luz [F]mía [C]hoy [G]fin [C]ya');
   const timing = { signature: signatureOf(chart), beats: {}, meter: 6, feel: 'steady', force: { route: chart.route.join(' '), from: [[0, 1], [6, 2], [12, 3]] } };

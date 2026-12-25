@@ -184,7 +184,7 @@ export function createBand(o: BandOptions): Band {
     // Una banda no tiene pad: acompaña la cuenta y los acordes largos. En un riff, un corte o acordes que corren, los embarraba.
     if (!drive || bar.quiet) sound.hold(tonic, start);
     else sound.release(start);
-    if (!drive || bar.quiet || (!riff && bar.beats >= USUAL_BEATS)) sound.pad([[bass + 12, 0.9], [low, 0.8], [middle, 0.8], [high, 0.8], [high + 12, 0.25]], start, length - 0.1);
+    if (!drive || bar.quiet || ((!riff || bar.over) && bar.beats >= USUAL_BEATS)) sound.pad([[bass + 12, 0.9], [low, 0.8], [middle, 0.8], [high, 0.8], [high + 12, 0.25]], start, length - 0.1);
     if (organ) sound.swell(bar.quiet ? [1, 1] : bar.rise ?? [1, 1], start, length);
     if (organ) holdChord(song, sound, tonic, bass, start, pulse, length);
     if (riff) {
@@ -194,7 +194,8 @@ export function createBand(o: BandOptions): Band {
         if (beat < 0) continue;
         play(root + step, start + beat * pulse, long * pulse, strength * (beat % 1 === 0 ? 1 : 0.8));
       }
-    } else if (!bar.quiet && drive && !last && !organ) {
+    }
+    if ((!riff || bar.over) && !bar.quiet && drive && !last && !organ) {
       // El bajo en corcheas, ligado, y la derecha sostiene el acorde y lo repite, más suave, cada dos pulsos.
       for (let i = 0; i < beats * 2; i++) play(bass, start + (i / 2) * pulse, 0.48 * pulse, i % 2 ? 0.34 : 0.5);
       for (let beat = 0; beat < beats; beat += 2) {

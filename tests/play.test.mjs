@@ -27,6 +27,12 @@ test('se pasa de canción en el mismo orden en que se ven en el servicio', () =>
   assert.deepEqual(directorsInOrder(members, 'beto').map((m) => m.profile_id), ['beto', 'caro']);
 });
 
+test('quienes dirigen van como se los sumó, aunque la base los devuelva en otro orden', () => {
+  const members = [{ ...member('nati'), created_at: '2026-12-26T00:00:02Z' }, { ...member('marcos'), created_at: '2026-12-26T00:00:01Z' }];
+  assert.deepEqual(directorsInOrder(members, null).map((m) => m.profile_id), ['marcos', 'nati']);
+  assert.deepEqual(directorsInOrder(members, 'nati').map((m) => m.profile_id), ['nati', 'marcos']);
+});
+
 test('quien dirige alabanzas y adoraciones no repite sus canciones', () => {
   const members = [member('caro'), member('caro', 'director_adoraciones')];
   assert.deepEqual(songsInOrder([song('c1', 'caro', 0)], members, null).map((s) => s.id), ['c1']);

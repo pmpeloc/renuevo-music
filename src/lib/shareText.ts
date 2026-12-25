@@ -1,5 +1,6 @@
 import type { Service, ServiceMember, ServiceSong } from '../types/index.ts';
 import { ROLE_LABELS, SERVICE_LABELS } from '../types/index.ts';
+import { directorsInOrder } from './serviceOrder.ts';
 import { formatDate } from './utils.ts';
 
 type ShareInput = {
@@ -13,9 +14,7 @@ type ShareInput = {
 
 // Texto del listado para pegar en WhatsApp (negritas con *, cursivas con _).
 export function buildWhatsAppText({ service, members, songs, url, firstProfileId }: ShareInput): string {
-  const directors = members.filter(
-    (m) => m.role === 'director_alabanzas' || m.role === 'director_adoraciones',
-  );
+  const directors = directorsInOrder(members, null);
   const coro = members.filter((m) => m.role === 'coro');
   const sections = [...directors]
     .sort((a, b) => Number(b.profile_id === firstProfileId) - Number(a.profile_id === firstProfileId))

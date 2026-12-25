@@ -31,7 +31,7 @@ type Extras = {
 
 async function loadMembers(serviceId: string): Promise<Pick<Extras, 'members' | 'names'>> {
   const [members, profiles] = await Promise.all([
-    supabase.from('service_members').select('profile_id, role').eq('service_id', serviceId),
+    supabase.from('service_members').select('profile_id, role, created_at').eq('service_id', serviceId),
     supabase.from('profiles').select('id, name'),
   ]);
   if (members.error) throw members.error;
