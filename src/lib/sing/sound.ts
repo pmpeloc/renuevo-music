@@ -1,6 +1,9 @@
+import { createPercussion, type Kit, type Reverb } from './percussionSound.ts';
+
 /** Volúmenes de 0 a 10. */
 /** `clickStart`: el metrónomo en la cuenta con que empieza la canción. `clickAlways`: en todo lo demás. Fuera de eso, no suena nunca. */
-export type Mix = { pad: number; click: number; clickStart: boolean; clickAlways: boolean };
+/** `percussion`: el volumen del cajón y del shaker, que se prenden por separado. */
+export type Mix = { pad: number; click: number; clickStart: boolean; clickAlways: boolean; cajon: boolean; shaker: boolean; percussion: number; reverb: Reverb };
 
 /** Notas grabadas, por su número midi. Las demás salen de la más cercana, más rápido o más lento. */
 type Notes = Map<number, AudioBuffer>;
@@ -80,6 +83,8 @@ const CLICKS = { strong: [1760, 1], half: [1480, 0.85], weak: [1175, 0.72] } as 
 /** El piano, el pad y el metrónomo. Los números salen de la maqueta que aprobó Misael: cambiarlos cambia cómo suena. */
 export function createSound(context: AudioContext, samples: Samples) {
   const sounding = new Set<AudioScheduledSourceNode>();
+  let mixed: Mix | null = null;
+  let percussion: ReturnType<typeof createPercussion> | null = null;
   let drone: { tonic: number; gain: GainNode; sources: AudioScheduledSourceNode[] } | null = null;
 
   // --- Nodos ---
@@ -288,8 +293,18 @@ export function createSound(context: AudioContext, samples: Samples) {
     hold,
     release,
     click,
+    /** El cajón y el shaker. Se arman la primera vez que hacen falta: si nadie los prende, no hay ni un nodo de más. */
+    percussion(kit: Kit) {
+      if (!percussion) {
+        percussion = createPercussion({ context, master, gain, filter, pan, sounding }, kit);
+        if (mixed) percussion.mix(level(mixed.percussion), mixed.reverb);
+      }
+      return percussion;
+    },
     mix(mix: Mix) {
       const now = context.currentTime;
+      mixed = mix;
+      percussion?.mix(level(mix.percussion), mix.reverb);
       padLevel.gain.setTargetAtTime(level(mix.pad) * PAD_LEVEL, now, 0.05);
       clicks.gain.setTargetAtTime(level(mix.click) * CLICK_LEVEL, now, 0.02);
       clicksAtStart.gain.setTargetAtTime(mix.clickStart ? 1 : 0, now, 0.02);

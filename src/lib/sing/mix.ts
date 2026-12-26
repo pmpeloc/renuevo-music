@@ -1,7 +1,7 @@
 import type { Mix } from './sound.ts';
 
 export const MIX_KEY = 'renuevo:cantar';
-export const DEFAULT_MIX: Mix = { pad: 6, click: 6, clickStart: true, clickAlways: false };
+export const DEFAULT_MIX: Mix = { pad: 6, click: 6, clickStart: true, clickAlways: false, cajon: false, shaker: false, percussion: 6, reverb: 'soft' };
 
 type Storage = Pick<globalThis.Storage, 'getItem' | 'setItem'>;
 
@@ -12,12 +12,16 @@ const keyOf = (profileId: string) => `${MIX_KEY}:${profileId}`;
 /** El sonido que eligió esta persona, para todas las canciones; si todavía no eligió, el que tenía este dispositivo. Lo dañado vuelve al de fábrica, campo por campo. */
 export function loadMix(profileId: string, storage: Storage = localStorage): Mix {
   try {
-    const { pad, click, clickStart, clickAlways }: Partial<Record<keyof Mix, unknown>> = Object(JSON.parse(storage.getItem(keyOf(profileId)) ?? storage.getItem(MIX_KEY) ?? '{}'));
+    const { pad, click, clickStart, clickAlways, cajon, shaker, percussion, reverb }: Partial<Record<keyof Mix, unknown>> = Object(JSON.parse(storage.getItem(keyOf(profileId)) ?? storage.getItem(MIX_KEY) ?? '{}'));
     return {
       pad: isLevel(pad) ? pad : DEFAULT_MIX.pad,
       click: isLevel(click) ? click : DEFAULT_MIX.click,
       clickStart: clickStart !== false,
       clickAlways: clickAlways === true,
+      cajon: cajon === true,
+      shaker: shaker === true,
+      percussion: isLevel(percussion) ? percussion : DEFAULT_MIX.percussion,
+      reverb: reverb === 'off' || reverb === 'more' ? reverb : 'soft',
     };
   } catch {
     return DEFAULT_MIX;

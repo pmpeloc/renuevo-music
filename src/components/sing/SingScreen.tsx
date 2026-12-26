@@ -17,15 +17,16 @@ import { isMinor, shiftKey } from '@/lib/chords';
 import { notifyTeam } from '@/lib/notifyTeam';
 import { bothNames, keyName } from '@/lib/playView';
 import { resolveRoute } from '@/lib/route';
-import { arrange, chordRows, practice, signatureOf, type Timing } from '@/lib/sing/arrange';
-import { createBand, type Band, type BandState, type Count, type Mix } from '@/lib/sing/band';
+import { arrange, chordRows, practice, signatureOf, type Rhythm, type Timing } from '@/lib/sing/arrange';
+import { createBand, type Band, type BandState, type Count, type Mix, type PercussionNow } from '@/lib/sing/band';
 import { BPM_STEP, USUAL_BPM, nextBpm, tempoText } from '@/lib/sing/choose';
 import { hintsOf, notebook, type Found } from '@/lib/sing/find';
 import { changeServiceKey } from '@/lib/serviceKey';
 import { loadMix, saveMix } from '@/lib/sing/mix';
 import { rememberKey, rememberedKey } from '@/lib/sing/myKey';
+import { rhythmOf } from '@/lib/sing/percussion';
 import type { NextTime } from '@/lib/singStore';
-import { loadTempo, saveReady } from '@/lib/tempoStore';
+import { loadTempo, saveReady, saveRhythm } from '@/lib/tempoStore';
 import { firstName, formatDate } from '@/lib/utils';
 import { SIZE_RANGE, loadPrefs, savePrefs, type ViewPrefs } from '@/lib/viewPrefs';
 import { updateAttempt } from '@/lib/voiceStore';
@@ -34,6 +35,7 @@ import FindKey from './FindKey';
 import FixTiming from './FixTiming';
 import FoundKey from './FoundKey';
 import LyricLines, { type Painter } from './LyricLines';
+import PercussionBar from './PercussionBar';
 import SingDock from './SingDock';
 import SingFrame from './SingFrame';
 import SingKeyBar from './SingKeyBar';
@@ -77,6 +79,13 @@ const PROBLEMS = {
   blocked: 'El navegador no dejó sonar el piano. Empezá de nuevo.',
 };
 
+/** Por qué no puede haber percusión. */
+const NO_PERCUSSION = {
+  failed: 'No se pudo leer el tempo. Volvé a abrir la canción.',
+  meter: 'Por ahora la percusión toca solo en 4/4.',
+  tempo: 'Para sumar percusión, marcá el tempo en «Corregir tiempos».',
+};
+
 export default function SingScreen({ song, chart, original, opening, keyFailed, next, tempo, profile, finding = false, backHref = '/cantar' }: SingScreenProps) {
   const profileId = profile.id;
   // La dirige esta persona: su capo es el mismo acá y en el servicio, y el tono lo confirma acá.
@@ -105,6 +114,11 @@ export default function SingScreen({ song, chart, original, opening, keyFailed, 
   // Los compases de música que faltan para volver a cantar.
   const [rest, setRest] = useState<number | null>(null);
   const [problem, setProblem] = useState<keyof typeof PROBLEMS | null>(null);
+  // El compás de percusión que se escucha, y si pidieron que calle: se olvida al parar.
+  const [percussion, setPercussion] = useState<PercussionNow | null>(null);
+  const [muted, setMuted] = useState(false);
+  const [percussionLoad, setPercussionLoad] = useState<'loading' | 'ready' | 'failed' | null>(null);
+  const [rhythmSave, setRhythmSave] = useState<'saving' | 'failed' | null>(null);
   const [panel, setPanel] = useState<'settings' | 'fix' | 'find' | null>(finding ? 'find' : null);
   // Lo que salió de cantar, y en cuál de las opciones se supone que cantó.
   const [found, setFound] = useState<Found | null>(null);
@@ -127,6 +141,9 @@ export default function SingScreen({ song, chart, original, opening, keyFailed, 
   const songBpm = known?.bpm ?? USUAL_BPM;
   const bpm = chosenBpm ?? songBpm;
   const sounding = phase !== 'stopped';
+  const noPercussion = saved === 'failed' ? NO_PERCUSSION.failed : known?.timing?.meter === 6 ? NO_PERCUSSION.meter : known?.bpm == null ? NO_PERCUSSION.tempo : null;
+  // Con el tempo de la canción, y no el que está probando.
+  const rhythm = known?.timing?.rhythm ?? rhythmOf(songBpm, known?.timing?.feel).rhythm;
   useWakeLock(sounding);
 
   useEffect(() => {
@@ -148,27 +165,33 @@ export default function SingScreen({ song, chart, original, opening, keyFailed, 
       onEnd() {
         setPhase('stopped');
         setCount(null);
+        setMuted(false);
       },
       onProblem(what) {
         setPhase('stopped');
         setCount(null);
+        setMuted(false);
         setProblem(what);
       },
+      onPercussion: setPercussion,
+      onPercussionLoad: setPercussionLoad,
     });
     bandRef.current = band;
     return () => band.close();
   }, []);
 
-  function play(from: number, what = arrangement, tempo = bpm) {
+  /** `measured`: el tempo de la canción. Sin él no hay percusión. */
+  function play(from: number, what = arrangement, tempo = bpm, measured: number | null = known?.bpm ?? null) {
     setPhase('loading');
     setStarted(true);
     setCount(null);
     setProblem(null);
     setRest(null);
+    setPercussion(null);
     setLine(from);
     painter.current?.clear();
     void note?.({ status: 'sung', used: key });
-    void bandRef.current?.play(what, from, { key, bpm: tempo, mix });
+    void bandRef.current?.play(what, from, { key, bpm: tempo, mix }, measured ?? undefined);
   }
 
   function stop() {
@@ -176,11 +199,12 @@ export default function SingScreen({ song, chart, original, opening, keyFailed, 
     bandRef.current?.stop();
     setPhase('stopped');
     setCount(null);
+    setMuted(false);
   }
 
-  /** Con la banda parada no hace falta avisarle: lo recibe todo al empezar. */
-  function tell(change: Partial<BandState>) {
-    if (sounding) bandRef.current?.update(change);
+  /** Con la banda parada no cambia nada: lo recibe todo al empezar. */
+  function tell(change: Partial<BandState & { rhythm: Rhythm }>) {
+    bandRef.current?.update(change);
   }
 
   function changeKey(next: MusicalKey) {
@@ -243,6 +267,30 @@ export default function SingScreen({ song, chart, original, opening, keyFailed, 
     setMix(next);
     saveMix(profileId, next);
     tell({ mix: next });
+    if (!next.cajon && !next.shaker) setPercussion(null);
+    // Así ya está lista al empezar.
+    if ((next.cajon && !mix.cajon) || (next.shaker && !mix.shaker)) bandRef.current?.loadPercussion();
+  }
+
+  function mute(next: boolean) {
+    setMuted(next);
+    bandRef.current?.mute(next);
+  }
+
+  /** El ritmo es para todos. Se escucha ya; si no se pudo guardar, vuelve el que estaba. */
+  async function changeRhythm(next: Rhythm) {
+    const before = known?.timing?.rhythm;
+    if (next === before) return;
+    const put = (value: Rhythm | undefined) =>
+      setSaved((saved) => (saved && saved !== 'failed' ? { ...saved, timing: { ...(saved.timing ?? { signature, beats: {} }), rhythm: value } } : saved));
+    put(next);
+    tell({ rhythm: next });
+    setRhythmSave('saving');
+    const done = await saveRhythm(song.id, signature, next, profileId);
+    setRhythmSave(done ? null : 'failed');
+    if (done) return;
+    put(before);
+    tell({ rhythm });
   }
 
   function changePrefs(change: Partial<ViewPrefs>) {
@@ -272,7 +320,8 @@ export default function SingScreen({ song, chart, original, opening, keyFailed, 
   /** Para escuchar lo que se está corrigiendo, todavía sin guardar. */
   function listen(from: number, timing: Timing, tempo: number) {
     const draft = arrange(chart, original, route, timing);
-    if (draft) play(from, draft, tempo);
+    // Acá se corrigen los acordes: solo el piano y el metrónomo.
+    if (draft) play(from, draft, tempo, null);
   }
 
   const status = `Tono: ${keyName(key, notation)} · Tempo: ${tempoText(bpm, songBpm, known?.bpm != null)}`;
@@ -280,6 +329,10 @@ export default function SingScreen({ song, chart, original, opening, keyFailed, 
   // El recorrido, con las repeticiones y las partes sin letra: cada una empieza en su primera línea.
   const parts = useMemo(() => lines.flatMap(({ part }, i) => (part ? [{ id: String(i), title: part, line: i, lines: [] }] : [])), [lines]);
   const active = line === null ? -1 : parts.findLastIndex((part) => part.line <= line);
+
+  const drumming = sounding && Boolean(written) && !noPercussion && (mix.cajon || mix.shaker) && percussionLoad !== 'failed';
+  // Cuando solo dice en qué tono la canta, le deja su lugar a la percusión.
+  const keySettled = key === confirmed && keySave === null;
 
   const leaving = (
     <Sheet
@@ -391,7 +444,8 @@ export default function SingScreen({ song, chart, original, opening, keyFailed, 
       }
       dock={
         <>
-          {mine && (
+          {drumming && <PercussionBar cajon={mix.cajon} shaker={mix.shaker} now={percussion} loading={percussionLoad === 'loading'} muted={muted} onMute={mute} />}
+          {mine && !(drumming && keySettled) && (
             <SingKeyBar
               day={shortDay(mine.date)}
               trying={key}
@@ -496,7 +550,20 @@ export default function SingScreen({ song, chart, original, opening, keyFailed, 
             }
             own={{
               label: 'Sonido',
-              content: <SoundPanel mix={mix} onMix={changeMix} pista={{ onFix: openFix, ready, onReady: changeReady }} />,
+              content: (
+                <SoundPanel
+                  mix={mix}
+                  onMix={changeMix}
+                  percussion={{
+                    reason: noPercussion,
+                    load: percussionLoad,
+                    onRetry: () => bandRef.current?.loadPercussion(),
+                    rhythm: { value: rhythm, saving: rhythmSave === 'saving', failed: rhythmSave === 'failed' },
+                    onRhythm: changeRhythm,
+                  }}
+                  pista={{ onFix: openFix, ready, onReady: changeReady }}
+                />
+              ),
             }}
           />
         </>

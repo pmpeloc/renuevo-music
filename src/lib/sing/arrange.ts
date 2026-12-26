@@ -16,19 +16,21 @@ export type Entry = { line: number; beat: number; ahead?: number };
  */
 /** Una nota escrita: pulso, duración, semitonos desde la tónica de la canción y fuerza, de 0 a 1. */
 export type RiffNote = [beat: number, length: number, step: number, strength?: number];
-/** `riff`: lo que toca el piano en lugar del acorde; vacío, calla. `over`: lo toca encima del acorde. `force`: con cuánta fuerza, si no es la de siempre. `down`: acá empieza una parte, y con ella un compás; con `half`, la mitad de uno. */
+/** `riff`: lo que toca el piano en lugar del acorde; vacío, calla. `over`: lo toca encima del acorde. `force`: con cuánta fuerza, si no es la de siempre. `down`: acá empieza una parte, y con ella un compás; con `half`, la mitad de uno. `part`: cómo se llama esa parte. */
 /** Una sílaba cantada: `index`, cuál de su línea; `beat`, en qué pulso del compás empieza, y cuánto se la estira. */
 export type Sung = { line: number; index: number; beat: number; length: number };
-export type Bar = { chord: SingChord; beats: number; entries: Entry[]; quiet?: true; riff?: RiffNote[]; over?: true; force?: Force; down?: true; half?: true; rise?: [from: number, to: number]; sung?: Sung[] };
+export type Bar = { chord: SingChord; beats: number; entries: Entry[]; quiet?: true; riff?: RiffNote[]; over?: true; force?: Force; down?: true; part?: string; half?: true; rise?: [from: number, to: number]; sung?: Sung[] };
 /** `part`: el nombre de la sección, solo en su primera línea. `music`: suena y no se canta; ahí `part` dice qué es. */
 /** `cuts`: en qué letra empieza cada sílaba, sin contar los espacios, si se midió cuándo se canta. */
 export type SingLine = { text: string; part: string | null; music?: true; cuts?: number[] };
-export type Arrangement = { bars: Bar[]; lines: SingLine[]; signature: string; meter?: 6; feel?: Feel; sound?: 'organ' };
+export type Arrangement = { bars: Bar[]; lines: SingLine[]; signature: string; meter?: 6; feel?: Feel; sound?: 'organ'; rhythm?: Rhythm };
 /** Cuántos pulsos dura cada acorde, de 1 a 32. La clave es su lugar entre los acordes del texto guardado. */
 /** `meter: 6`: va en 6/8 y el pulso es la corchea; el tempo se da en negras. Es de la canción, no de sus acordes: vale aunque cambien. */
 /** `voice`: cuántos pulsos antes de su primer acorde se empieza a cantar cada línea, medido en la grabación; negativo, después. Sin eso se calcula por las sílabas. */
 /** `drive`: el piano empuja en corcheas, como una banda de rock, y no como en una balada. `steady`: toca como en una balada, pero un acorde largo se vuelve a marcar en cada compás. Es de la canción, como `meter`. */
 export type Feel = 'drive' | 'steady';
+/** Con qué frases toca la percusión, si alguien eligió otras que las que salen del tempo. */
+export type Rhythm = 'slow' | 'medium' | 'fast';
 /** Cuánto toca el piano: 1, dos acordes suaves por compás; 2, lo de siempre; 3, el acorde lleno en cada pulso. */
 export type Force = 1 | 2 | 3;
 /** `force`: desde qué pulso de la canción cambia la fuerza, medido en la grabación. Es de ese orden: con otro no se usa. */
@@ -38,6 +40,7 @@ export type Timing = {
   beats: Record<string, number>;
   meter?: 6;
   feel?: Feel;
+  rhythm?: Rhythm;
   voice?: Record<string, number>;
   riffs?: { notes: RiffNote[]; at: number[]; beats?: number; over?: true }[];
   force?: { route: string; from: [pulse: number, force: Force][] };
@@ -159,7 +162,7 @@ export const lineText = (segments: Segment[]) => segments.map(({ text }) => text
  * Lo que se canta mientras suena un acorde: el resto de su renglón y, si se adelantan, comienzos de los que siguen. `before`: pulsos
  * desde el primer acorde de la línea que empieza hasta este; -1 si la voz va antes que sus acordes.
  */
-type Slot = { chord: SingChord | null; beats: number; own: number; early: { line: number | null; syllables: number; before: number }[]; starts: number | null; before: number; riff?: RiffNote[]; over?: true; force?: Force; down?: true; half?: true; rise?: [from: number, to: number] };
+type Slot = { chord: SingChord | null; beats: number; own: number; early: { line: number | null; syllables: number; before: number }[]; starts: number | null; before: number; riff?: RiffNote[]; over?: true; force?: Force; down?: true; part?: string; half?: true; rise?: [from: number, to: number] };
 
 /**
  * Pasa los acordes a compases. Las palabras que siguen a un acorde en su renglón arrancan con él; las del renglón
@@ -223,7 +226,7 @@ export function arrange(chart: Chart, original: MusicalKey, route: string[], tim
         own = true;
         const beats = beatsOf(timing, signature, index);
         slots.push({ chord: readChord(chord, original, timing?.feel === 'drive'), beats, own: 0, early: [], starts: opens ? lines.length - 1 : null, before: 0 });
-        if (down) slots.at(-1)!.down = true;
+        if (down) Object.assign(slots.at(-1)!, { down: true, part });
         if (down && timing?.signature === signature && timing.half?.includes(index)) slots.at(-1)!.half = true;
         down = false;
         const starts = timing?.signature === signature ? timing.riffs?.find(({ at }) => at.includes(index)) : undefined;
@@ -279,7 +282,7 @@ export function arrange(chart: Chart, original: MusicalKey, route: string[], tim
     sum += slot.beats;
     const entries = slotEntries(slot, pace);
     if (slot.chord || i === 0) {
-      bars.push({ chord: slot.chord ?? opening, beats: slot.beats, entries, ...(slot.riff && { riff: slot.riff }), ...(slot.over && { over: true }), ...(slot.force && { force: slot.force }), ...(slot.down && { down: true }), ...(slot.half && { half: true }), ...(slot.rise && { rise: slot.rise }) });
+      bars.push({ chord: slot.chord ?? opening, beats: slot.beats, entries, ...(slot.riff && { riff: slot.riff }), ...(slot.over && { over: true }), ...(slot.force && { force: slot.force }), ...(slot.down && { down: true, part: slot.part }), ...(slot.half && { half: true }), ...(slot.rise && { rise: slot.rise }) });
     } else {
       // No se entiende: sigue sonando el anterior.
       const bar = bars.at(-1)!;
@@ -291,7 +294,7 @@ export function arrange(chart: Chart, original: MusicalKey, route: string[], tim
   for (const { line, slot, words } of sung) {
     for (let i = 0; i < words.length; i += 3) place(bars, { line, index: i / 3, beat: starts[slot] + words[i + 1], length: words[i + 2] - words[i + 1] });
   }
-  return { bars, lines, signature, ...(usual === 6 && { meter: 6 }), ...(timing?.feel && { feel: timing.feel }), ...(timing?.sound && { sound: timing.sound }) };
+  return { bars, lines, signature, ...(usual === 6 && { meter: 6 }), ...(timing?.feel && { feel: timing.feel }), ...(timing?.sound && { sound: timing.sound }), ...(timing?.rhythm && { rhythm: timing.rhythm }) };
 }
 
 /** Las notas que quedan pasados esos pulsos. */

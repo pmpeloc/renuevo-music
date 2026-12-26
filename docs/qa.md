@@ -30,7 +30,12 @@ Con el sonido encendido, en `/cantar`, sin guardar tiempos de canciones reales: 
 - Tocar otra línea, dos veces seguidas: suena una sola vez, desde esa línea.
 - «Me queda alto», «Me queda bajo», «Más lento» y «Más rápido» se escuchan en el compás siguiente y se ven arriba.
 - «Parar», «Atrás», bloquear el celular y una llamada cortan todo, y después se puede empezar de nuevo.
-- Los volúmenes siguen iguales al volver a abrir. En «Sonido» se ve el crédito del piano.
+- Los volúmenes siguen iguales al volver a abrir. En «Sonido» se ven los créditos del piano y de los ritmos.
+- Percusión: la primera vez, «Cajón» y «Shaker» vienen apagados y todo suena como siempre. Al prenderlos se bajan una vez y entran en el compás siguiente; en la cuenta no suenan.
+- Con la percusión sonando, abajo se ve en qué parte va. «Callar» y «Que vuelva» hacen efecto en el compás siguiente, y al parar se olvida. En 360 × 640 la letra sigue teniendo lugar.
+- Percusión sin tempo cargado o en 6/8: los botones están deshabilitados y dicen por qué.
+- «Ritmo, para todos», solo en la canción QA: otra persona lo ve al abrirla, y «Corregir tiempos» no lo borra.
+- Sin internet, con la percusión ya bajada: suena. Si no se había bajado: el piano sigue y el panel ofrece «Probar de nuevo».
 - En la canción QA, «Corregir tiempos» guarda y otra persona lo ve al abrirla. En un servicio, el tono y el historial no cambian.
 
 ## Registro vocal
