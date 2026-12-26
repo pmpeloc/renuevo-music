@@ -43,7 +43,8 @@ export async function loadKit(): Promise<Kit> {
 
 type Eq = [type: BiquadFilterType, frequency: number, q: number, boost: number];
 
-const LEVEL: Record<Instrument, number> = { cajon: 0.225, shaker: 0.06 };
+/** 4 dB más que en la maqueta, que era contra una guitarra: medido contra el piano en canciones enteras, casi no se oía. Con 6 dB ya aprieta el limitador (2026-12-26). */
+const LEVEL: Record<Instrument, number> = { cajon: 0.36, shaker: 0.096 };
 /** El shaker va apenas a un costado, como si lo tocara otra persona al lado. */
 const SHAKER_SIDE = 0.22;
 type Chain = 'low' | 'dry' | 'open' | 'tips' | 'shaker';

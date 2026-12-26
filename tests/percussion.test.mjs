@@ -108,7 +108,7 @@ test('la sala suena igual que en la maqueta, a cualquier frecuencia', () => {
     }
 });
 
-test('cada golpe pasa por los filtros, el paneo y los volúmenes de la maqueta', () => {
+test('cada golpe pasa por los filtros y el paneo de la maqueta, con el volumen ajustado al piano', () => {
   const node = (extra) => ({ ...extra, to: [], connect(next) { this.to.push(next); } });
   const param = (value) => ({ value, setTargetAtTime(next) { this.value = next; } });
   const master = node({});
@@ -154,7 +154,8 @@ test('cada golpe pasa por los filtros, el paneo y los volúmenes de la maqueta',
       assert.equal(at.pan, PANEO.shaker);
       at = at.to[0];
     }
-    assert.equal(at.gain.value, VOLUMEN[instrument]);
+    // 1,6 veces la maqueta: ahí se midió contra una guitarra y contra el piano casi no se oía.
+    near(at.gain.value, VOLUMEN[instrument] * 1.6, instrument);
     const [dry, send] = at.to;
     assert.equal(dry, master);
     near(send.gain.value, REVERB.envio[instrument] * REVERB.nivel.mas, kind);

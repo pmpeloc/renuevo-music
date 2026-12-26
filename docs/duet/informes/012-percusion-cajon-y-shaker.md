@@ -81,3 +81,24 @@ La 013 (`duet/013-recomendar-tono`) sale del mismo `main`. La que se mergee segu
 - **Le toca a Misael:** escucharla en un Android y en un iPhone con auriculares, y en el templo empezar con la reverb en «Sin».
 - Se actualizaron `docs/architecture.md`, `docs/qa.md`, `docs/pendientes.md`, `docs/duet/README.md` y `public/piano/LICENCIA.md`.
 - El repo no tiene `progress.md`, `CLAUDE.md` ni `AGENTS.md` en la raíz. Si se crean, el cierre de esta tarea va ahí también.
+
+## Revisión de Claude Code (2026-12-26)
+
+Revisada en la PC, con Chrome sin ventana a 360×640. Sin mergear ni publicar: espera el OK de Misael. Ninguna prueba escribió en la base.
+
+**Corregido: el volumen.** Se grabaron enteras «¿A Quién Iré?» y «Hay Libertad» desde la app, con percusión y sin ella. Con el valor de la maqueta, los golpes fuertes quedaban de 8 a 14 dB por debajo del piano. Se subió 4 dB (`LEVEL` 0,36 y 0,096) y quedan de 5 a 10 dB por debajo. Se probó también con 6 dB más y se descartó: el limitador apretaba de más y había muestras al tope. El test del volumen pide ahora 1,6 veces la maqueta.
+
+| Limitador, primeros 120 s | Mediana | 1 % más alto | Máximo |
+|---|---|---|---|
+| «¿A Quién Iré?», sin percusión | 0,0 dB | 2,5 dB | 3,6 dB |
+| «¿A Quién Iré?», con percusión | 0,2 dB | 3,4 dB | 5,4 dB |
+| «Hay Libertad», sin percusión | 0,3 dB | 2,3 dB | 3,3 dB |
+| «Hay Libertad», con percusión | 0,6 dB | 3,9 dB | 5,6 dB |
+
+Con el volumen final, «Hay Libertad» se grabó hasta los 125 s. «Digno eres tú» se grabó entera solo con el volumen de la maqueta.
+
+**Procesador,** hilo de audio en la PC, mediana de dos pasadas: piano solo 23-25 %; con percusión sin reverb 21-29 %; con reverb «Suave» 29-35 %. Las pasadas varían entre sí. La reverb es lo que más suma; en un celular no se midió.
+
+**Pantalla, bien:** apagada no baja nada; panel y barra sin desborde, también con letra al 130 % en el panel; la barra junto con la del tono deja leer la letra; «Callar» y «Que vuelva» entran en el compás siguiente y se olvidan al parar; ritmo guardado y con falla; 6/8 y sin tempo, apagados con su motivo; descarga bloqueada y «Probar de nuevo»; sin internet suena si ya se había bajado.
+
+**Falta:** escucharla. Las medidas no dicen si gusta. En un Android y un iPhone, con auriculares y parlante, y en el templo con la reverb en «Sin».
