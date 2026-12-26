@@ -14,12 +14,32 @@ Renuevo Music es una aplicación Next.js con App Router. Las superficies interac
 - `/completar`: qué canciones faltan, con la búsqueda en Cifra Club y el botón «Enviar a Renuevo Music».
 - `/recibir`: llegada de los acordes que manda ese botón o «Compartir» de Android.
 - `/tocar?servicio=<id>&item=<service_song_id>` o `/tocar?cancion=<id>`: letra y acordes a pantalla completa, para tocar.
-- `/cantar` o `/cantar?cancion=<id>&tono=<tono>`: cantar con el piano para encontrar un tono cómodo. Si esa persona dirige la canción en un próximo servicio, puede probar tonos sin que nadie lo vea: el tono cambia en el servicio y se le notifica al equipo recién cuando toca «Voy a cantar en…». Es lo único que escribe en un servicio.
+- `/cantar` o `/cantar?cancion=<id>&tono=<tono>`: «Modo ensayo»: cantar con el piano para encontrar un tono cómodo. «No sé mi tono» lo saca de escuchar cantar. Si esa persona dirige la canción en un próximo servicio, puede probar tonos sin que nadie lo vea: el tono cambia en el servicio y se le notifica al equipo recién cuando toca «Voy a cantar en…». Es lo único que escribe en un servicio.
+- `/registro-vocal` o `/registro-vocal?cancion=<id>`: «Registro vocal». Arriba, hasta dónde canta cómoda esa persona («Mi voz», que también está en Perfil); abajo, elegir una canción, cantarla sin música y seguir en Modo ensayo en el tono que salió.
+- `/escuchar`: «Modo Escucha», para canciones nuevas del equipo: saca tono, letra y acordes de un audio (ver `docs/operations.md`).
 - `/metricas`: agregados de canciones, servicios y miembros.
 - `/perfil`: datos del perfil activo, historial, foto, notificaciones y baja.
 - `/offline`: fallback de la PWA cuando no hay conexión.
 
-`AppShell` comparte la navegación Inicio, Canciones, Métricas y Perfil entre sidebar y barra móvil. `/tocar` no la usa: ocupa toda la pantalla y toma el perfil del teléfono, sin consultar la red. Con una canción abierta, `/cantar` también ocupa toda la pantalla, pero necesita red para abrir.
+### Menú
+
+`AppShell` (`src/components/AppShell.tsx`) arma la barra de abajo del celular y la barra lateral de la computadora con una sola lista, `NAV_ITEMS`:
+
+| Sección | Ruta | Celular | Computadora | También queda marcada en |
+| --- | --- | --- | --- | --- |
+| Inicio | `/home` | Barra | Lateral | `/service` |
+| Canciones | `/canciones` | Barra | Lateral | `/acordes`, `/completar`, `/recibir` |
+| Modo ensayo | `/cantar` | Barra | Lateral | |
+| Registro vocal | `/registro-vocal` | Barra | Lateral | |
+| Modo Escucha | `/escuchar` | «Ver más» | Lateral | |
+| Métricas | `/metricas` | «Ver más» | Lateral | |
+| Perfil | `/perfil` | «Ver más» | Tarjeta al pie | |
+
+«Ver más» abre una hoja y queda marcado cuando se está en una de las suyas. En el celular entran cinco lugares, y ya están ocupados.
+
+**Sumar una herramienta:** una fila en `NAV_ITEMS`, en el lugar en que va en la computadora, con un ícono que no use otra sección y sus rutas en `matchPrefixes` (cada ruta, en una sola sección); su ruta en `MORE`, para que en el celular vaya en «Ver más»; el orden nuevo en `tests/app-shell.test.mjs`, y una fila en esta tabla. Para que vaya en la barra del celular hay que pasar otra a «Ver más». Si la pantalla usa el micrófono o tiene algo a medio escribir, va también en la lista de `ServiceWorkerRegister`, para que una versión nueva no la recargue.
+
+`/tocar` no la usa: ocupa toda la pantalla y toma el perfil del teléfono, sin consultar la red. Con una canción abierta, `/cantar` y `/registro-vocal` también ocupan toda la pantalla, pero necesitan red para abrir.
 
 ## Componentes y estado
 
@@ -33,10 +53,10 @@ Tablas públicas definidas en `supabase/schema.sql`:
 
 | Tabla | Responsabilidad | Borrado en cascada |
 | --- | --- | --- |
-| `profiles` | Integrantes y preferencias visibles | Elimina `service_members`, `song_key_history`, `service_songs`, `push_subscriptions` y `profile_song_capo` relacionados; en `song_charts` y sus versiones queda vacío quién editó, y en `song_tempo`, quién corrigió |
+| `profiles` | Integrantes y preferencias visibles; hasta dónde canta cómoda esa persona (`voice_low`, `voice_high`, como «A2» y «E4») y cuándo lo midió | Elimina `service_members`, `song_key_history`, `service_songs`, `push_subscriptions`, `profile_song_capo` y `key_attempts` relacionados; en `song_charts` y sus versiones queda vacío quién editó, y en `song_tempo`, quién corrigió |
 | `services` | Reuniones por fecha y tipo | Elimina `service_members` y `service_songs` relacionados |
 | `service_members` | Perfil y rol dentro de un servicio | Depende de `services` y `profiles` |
-| `songs` | Catálogo de canciones | Elimina `song_key_history`, `service_songs`, `song_charts`, `song_tempo` y `profile_song_capo` relacionados |
+| `songs` | Catálogo de canciones | Elimina `song_key_history`, `service_songs`, `song_charts`, `song_tempo`, `profile_song_capo` y `key_attempts` relacionados |
 | `song_key_history` | Último tono/comienzo por perfil y canción | Depende de `profiles` y `songs` |
 | `service_songs` | Canción, director, orden y ejecución por servicio | Depende de `services`, `profiles` y `songs` |
 | `push_subscriptions` | Suscripción Web Push de un perfil | Depende de `profiles` |
@@ -44,8 +64,9 @@ Tablas públicas definidas en `supabase/schema.sql`:
 | `song_chart_versions` | Las 10 versiones anteriores de cada `song_charts` | Depende de `song_charts` |
 | `profile_song_capo` | Traste del capo por perfil y canción | Depende de `profiles` y `songs` |
 | `song_tempo` | Tempo original, cuántos pulsos dura cada acorde y si alguien probó la pista (`ready_at`, «Pista lista»; los acordes se revisan aparte, en `song_charts.reviewed`), una fila por canción y para todos | Depende de `songs` |
+| `key_attempts` | Cada vez que alguien canta para sacar su tono: las notas que se entendieron, las opciones que salieron, en cuál cantó después y, si alguien lo dijo con un teclado, el tono real. Sirve para medir la prueba. Sin audio | Depende de `profiles` y `songs` |
 
-`song_charts`, `song_chart_versions`, `profile_song_capo` y las columnas `key_changed_by`, `key_changed_at`, `previous_key`, `route` y `rev` de `service_songs` salen de `supabase/migrations/20261223000000_song_charts.sql`. `song_tempo` sale de `supabase/migrations/20261224000000_song_tempo.sql`.
+`song_charts`, `song_chart_versions`, `profile_song_capo` y las columnas `key_changed_by`, `key_changed_at`, `previous_key`, `route` y `rev` de `service_songs` salen de `supabase/migrations/20261223000000_song_charts.sql`. `song_tempo` sale de `supabase/migrations/20261224000000_song_tempo.sql`. `key_attempts` y las columnas `voice_*` de `profiles` salen de `supabase/migrations/20261226000000_voice_range.sql`.
 
 El trigger `trg_update_key_history` actualiza el historial al escribir `service_songs`. `generate_weekly_services` crea los servicios semanales previstos. Desde `supabase/migrations/20261225210000_unified_saturday.sql`, los sábados hay uno solo (`sabado_jovenes`, «Jóvenes y Adolescentes»); los `sabado_adolescentes` anteriores quedan como historial.
 
@@ -65,15 +86,15 @@ Lo que entra desde esas dos páginas queda «Sin revisar» hasta que alguien toc
 
 Dentro de un servicio, `/tocar` mantiene el tono y el recorrido al día con `useLiveService`; la posición en la pantalla no se comparte. `src/lib/liveSongs.ts` decide cuándo un tono está confirmado (`live`): solo cuando termina bien una lectura completa que empezó con los avisos ya andando y después de la última conexión, vuelta a la app o recuperación de la red. Mientras tanto la barra dice «Comprobando el tono…» o «Sin conexión, el tono puede haber cambiado», el tono pierde el color y no se puede cambiar. Con la pantalla a la vista se relee cada 20 segundos, con 5 de espera máxima: si se pierde un aviso, un tono viejo figura como confirmado 25 segundos a lo sumo. «Deshacer» manda la revisión que se está viendo, así que no pisa un cambio posterior.
 
-La vista para tocar y «Cantar con el piano» comparten la hoja «Ajustes» (`src/components/settings/`): la solapa «Lectura» es la misma, con las mismas opciones en el mismo orden, y la otra es de cada pantalla («Pantalla» o «Sonido»). Una opción de lectura nueva va en `ReadingOptions`, para que aparezca en las dos. El tamaño de letra y mostrar u ocultar los acordes se recuerdan aparte en cada una. Las preferencias de vista quedan en cada dispositivo (`localStorage`, `renuevo:vista`). El capo, que comparten la vista para tocar y «Cantar con el piano», se guarda primero ahí (`renuevo:capo`, por perfil) y después en `profile_song_capo`; lo que no se pudo mandar se reintenta al volver a abrir. Si en un servicio la canción la dirige otra persona, el capo es aparte: arranca en 0 y queda en el dispositivo (`renuevo:capo-servicio`, por perfil y `service_songs.id`). Si la dirige uno mismo, tono y capo son los mismos al cantar y en el servicio. En los demás casos, el tono elegido al cantar se recuerda en el dispositivo (`renuevo:cantar-tono`, por perfil y canción) para que vuelva junto con el capo; si la canción pasa a abrir en otro tono, vale el nuevo. El capo sugerido (`src/lib/capoSuggest.ts`) no se guarda: sale de los acordes de la canción en el tono que suena, contando cejillas, hasta el traste 7.
+La vista para tocar y Modo ensayo comparten la hoja «Ajustes» (`src/components/settings/`): la solapa «Lectura» es la misma, con las mismas opciones en el mismo orden, y la otra es de cada pantalla («Pantalla» o «Sonido»). Una opción de lectura nueva va en `ReadingOptions`, para que aparezca en las dos. El tamaño de letra y mostrar u ocultar los acordes se recuerdan aparte en cada una. Las preferencias de vista quedan en cada dispositivo (`localStorage`, `renuevo:vista`). El capo, que comparten la vista para tocar y Modo ensayo, se guarda primero ahí (`renuevo:capo`, por perfil) y después en `profile_song_capo`; lo que no se pudo mandar se reintenta al volver a abrir. Si en un servicio la canción la dirige otra persona, el capo es aparte: arranca en 0 y queda en el dispositivo (`renuevo:capo-servicio`, por perfil y `service_songs.id`). Si la dirige uno mismo, tono y capo son los mismos al cantar y en el servicio. En los demás casos, el tono elegido al cantar se recuerda en el dispositivo (`renuevo:cantar-tono`, por perfil y canción) para que vuelva junto con el capo; si la canción pasa a abrir en otro tono, vale el nuevo. El capo sugerido (`src/lib/capoSuggest.ts`) no se guarda: sale de los acordes de la canción en el tono que suena, contando cejillas, hasta el traste 7.
 
 Cada edición de `song_charts` sube `version` y guarda la anterior (`trg_keep_song_chart_version`). Cada cambio de una fila de `service_songs` sube `rev` (`trg_bump_service_song_rev`), que sirve para quedarse con el dato más nuevo cuando los avisos llegan desordenados. El tono de un servicio se cambia con `change_service_song_key`, que corre «comienza en» el mismo intervalo y, si recibe la revisión esperada, no pisa un cambio posterior.
 
 `service_songs.key_changed_by` guarda un perfil sin clave foránea: una segunda relación con `profiles` volvería ambiguas las consultas `profile:profiles(*)`.
 
-### Cantar con el piano
+### Modo ensayo
 
-`/cantar` arma un acompañamiento con los acordes de la canción y va marcando la línea que toca. Está en prueba: lo único que escribe es `song_tempo`, desde «Corregir tiempos». Nada de `service_songs`, `song_key_history` ni avisos, y no usa el micrófono.
+`/cantar` arma un acompañamiento con los acordes de la canción y va marcando la línea que toca. Está en prueba: escribe `song_tempo`, desde «Corregir tiempos», y `key_attempts`, al sacar el tono cantando. En `service_songs` solo el tono, y recién con «Voy a cantar en…». El micrófono se usa únicamente para sacar el tono (ver «Registro vocal»).
 
 - **`src/lib/sing/arrange.ts`** pasa los acordes y la letra a compases, en el recorrido habitual de la canción. Cada acorde dura 4 pulsos si nadie dijo otra cosa. Las palabras que en el renglón van antes de su primer acorde se cantan al final del acorde anterior; por eso la marca espera ahí y no salta cuando empieza el acorde. Las partes sin letra (introducción, interludio, instrumental, final) tienen su propia línea, con `music`: `routeLines` numera todas las líneas, para cantar y para corregir los tiempos.
 - **`src/lib/sing/band.ts`** toca. Al empezar, en cualquier parte, suenan primero solo el metrónomo y el pad; el piano entra donde le toca (`entrance` en `arrange.ts`). Lo que suena es lo cargado: ni se saltea ni se agrega un compás. Una línea tocada mientras otra suena o mientras carga el piano reemplaza a la anterior. Los cambios de tono y tempo entran en el compás siguiente; los volúmenes, al instante. Pide un cuarto de segundo de sonido de reserva (`latencyHint`) contra los cortes; la marca descuenta `outputLatency`, para ir con lo que se escucha. El sonido se abre al empezar y se cierra al parar, al terminar, al salir, al esconder la página o con una llamada.
@@ -83,6 +104,16 @@ Cada edición de `song_charts` sube `version` y guarda la anterior (`trg_keep_so
 `timing.voice` dice cuántos pulsos antes de su primer acorde se empieza a cantar cada línea, medido en la grabación; sin eso se calcula por las sílabas. `timing.riffs` son melodías de la grabación, en semitonos desde la tónica, y los acordes donde empieza cada una: el piano las toca en lugar del acorde, y donde no hay notas calla (los cortes de la banda; en los largos suena el metrónomo). Con `over: true` esas notas suenan encima del acompañamiento: son los golpes de la banda al final de una frase. `timing.force` dice desde qué pulso la banda toca suave (1), como siempre (2) o fuerte (3), medido en la grabación; vale solo para el orden con que se midió. `timing.half` son las partes que arrancan en la mitad de un compás: las demás empiezan uno. `timing.feel: 'drive'` hace que lo demás suene como una banda (bajo en corcheas, acordes sostenidos y con su séptima, y pad solo en la cuenta y en los acordes largos); sin eso el piano toca como en una balada. `timing.feel: 'steady'` es la balada con la banda pareja: un acorde de varios compases se vuelve a marcar en cada uno, en vez de sonar una sola vez. `timing.meter: 6` es el 6/8: el tempo se da en negras y el pulso es la corchea, un acorde dura seis si nadie dijo otra cosa y el metrónomo acentúa el primero y, más suave, el cuarto. `song_tempo.timing` guarda los acordes del momento en que se corrigió (`signature`) y los pulsos por el lugar de cada acorde en el texto. Si después cambian los acordes, esos tiempos no se usan y la pantalla pide corregirlos de nuevo. Sin fila, o si no se puede leer, la canción suena a 72 BPM y dice «estimado». Dos personas que corrigen a la vez: queda lo último que se guardó, por separado para el tempo y para los tiempos.
 
 Los volúmenes quedan en cada dispositivo (`localStorage`, `renuevo:cantar`). El piano es Salamander Grand Piano, de Alexander Holm (CC BY 3.0); el crédito tiene que seguir a la vista en «Sonido».
+
+### Registro vocal
+
+Sale el tono de escuchar cantar, y de qué nota a qué nota le queda cómodo. Está en prueba. **El audio no sale del celular ni se guarda:** se graba en memoria, se analiza ahí y se descarta; a la base van notas y tonos.
+
+- **Una sola función para las tres entradas.** Medir la voz es `MyVoice` + `MeasureVoice`, en `/registro-vocal`, en Perfil y al lado del tono encontrado. Sacar el tono es `FindKey`, dentro de `SingScreen`: `/registro-vocal?cancion=<id>` la abre de entrada y «No sé mi tono», cuando se toca.
+- **`src/lib/voice/listener.ts`** maneja una grabación por vez, del micrófono al resultado, y **`src/hooks/useListener.ts`** la ata a la pantalla: al salir se apaga y se descarta. El resultado llega recién con el micrófono apagado, así que el piano nunca suena con el micrófono abierto; al empezar, `band.ts` le pide al iPhone el parlante (`audioSession`).
+- **`src/lib/sing/find.ts`** junta las notas (`listenInParts`) y el tono (`readKey`); si la canción tiene acordes, los usa para decidir y solo propone tonos del mismo modo. `notebook` completa la fila de `key_attempts` en orden y sin hacer esperar a nadie: si no se puede guardar, la pantalla sigue igual.
+- **`src/lib/sing/fit.ts`** dice cómo queda la canción en el tono que se está probando, según «Mi voz», y qué tono probar si queda justo. Nunca cambia el tono solo.
+- **Sin acordes, o con muy pocos,** el piano toca una vuelta de acordes comunes en ese tono (`practice` en `arrange.ts`).
 
 ## Tiempo real, PWA y notificaciones
 
@@ -96,7 +127,7 @@ Supabase Realtime publica cambios de `services`, `service_members`, `service_son
 
 **Tocar sin internet.** Al abrir un servicio, o `/tocar`, `src/lib/serviceCache.ts` guarda en `localStorage` las canciones, los acordes, los nombres y el equipo (`renuevo:servicio:<id>`); quedan los últimos 8 servicios y, si no hay lugar, se borra el más viejo. Los capos ya estaban en `renuevo:capo`. `/tocar` abre desde ahí, siempre sin confirmar. El service worker (caché `renuevo-v4`) guarda una copia de `/tocar` y de los archivos de `/_next/static/` que nombra su HTML, al instalarse y cuando la pantalla de servicio manda `GUARDAR_TOCAR`; la usa si no hay red, si el servidor falla o si no responde en 4 segundos, sin mirar los parámetros. Para que esa lista esté completa, `/tocar` no usa imports dinámicos. Los pedidos `_rsc` de `/tocar` y todo lo que va a Supabase no pasan por la caché. Las notas de `/piano/` se guardan la primera vez que se bajan y después salen de la caché.
 
-Cuando hay una versión nueva, `ServiceWorkerRegister` recarga la app, salvo en `/tocar` y `/cantar`: ahí espera a que se salga de esa pantalla.
+Cuando hay una versión nueva, `ServiceWorkerRegister` recarga la app, salvo en `/tocar`, `/cantar`, `/registro-vocal` y `/acordes`: ahí espera a que se salga de esa pantalla.
 
 ## Límite de seguridad
 

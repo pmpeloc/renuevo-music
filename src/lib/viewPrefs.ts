@@ -13,9 +13,9 @@ export type ViewPrefs = {
   /** Cómo se nombran las partes en el recorrido: «Coro» o C. */
   sections: 'full' | 'short';
   speed: number;
-  /** Los acordes sobre la letra al cantar con el piano. Es aparte de `content`: esconderlos ahí no los esconde al tocar. */
+  /** Los acordes sobre la letra en Modo ensayo. Es aparte de `content`: esconderlos ahí no los esconde al tocar. */
   singChords: boolean;
-  /** La letra al cantar con el piano, en px. Aparte de la de tocar: el celular se mira desde otra distancia. */
+  /** La letra en Modo ensayo, en px. Aparte de la de tocar: el celular se mira desde otra distancia. */
   singSize: number;
 };
 

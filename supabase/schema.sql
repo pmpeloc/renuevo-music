@@ -18,6 +18,13 @@ create table public.profiles (
   created_at  timestamptz default now()
 );
 
+-- «Registro vocal»: también en 20261226000000_voice_range.sql, que además crea `key_attempts`.
+-- Esa tabla no va acá: usa `musical_keys()`, que nace en 20261223000000_song_charts.sql.
+alter table public.profiles
+  add column if not exists voice_low text check (voice_low ~ '^[A-G][#b]?[2-6]$'),
+  add column if not exists voice_high text check (voice_high ~ '^[A-G][#b]?[2-6]$'),
+  add column if not exists voice_measured_at timestamptz;
+
 -- Insertar perfil inicial de Misael
 insert into public.profiles (name, initials, color)
 values ('Misael Peloc', 'MP', 'purple');

@@ -1,18 +1,23 @@
 'use client';
+import { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useActiveProfile } from '@/hooks/useActiveProfile';
 import Avatar from './ui/Avatar';
+import Sheet from './ui/Sheet';
 import BrandLockup from './brand/BrandLockup';
-import { Home, Music2, BarChart3, User } from 'lucide-react';
+import { Home, Music2, Piano, Mic, AudioLines, BarChart3, User, Ellipsis } from 'lucide-react';
 
 interface AppShellProps {
   children: React.ReactNode;
 }
 
 const NAV_ITEMS = [
-  { label: 'Inicio', icon: Home, href: '/home', matchPrefixes: ['/home', '/service', '/cantar'] },
-  { label: 'Canciones', icon: Music2, href: '/canciones', matchPrefixes: ['/canciones', '/acordes', '/completar', '/recibir', '/escuchar'] },
+  { label: 'Inicio', icon: Home, href: '/home', matchPrefixes: ['/home', '/service'] },
+  { label: 'Canciones', icon: Music2, href: '/canciones', matchPrefixes: ['/canciones', '/acordes', '/completar', '/recibir'] },
+  { label: 'Modo ensayo', icon: Piano, href: '/cantar', matchPrefixes: ['/cantar'] },
+  { label: 'Registro vocal', icon: Mic, href: '/registro-vocal', matchPrefixes: ['/registro-vocal'] },
+  { label: 'Modo Escucha', icon: AudioLines, href: '/escuchar', matchPrefixes: ['/escuchar'] },
   { label: 'Métricas', icon: BarChart3, href: '/metricas', matchPrefixes: ['/metricas'] },
   { label: 'Perfil', icon: User, href: '/perfil', matchPrefixes: ['/perfil'] },
 ] as const;
@@ -20,9 +25,21 @@ const NAV_ITEMS = [
 // En desktop el perfil vive en la tarjeta del pie, no en la lista.
 const SIDEBAR_ITEMS = NAV_ITEMS.filter((item) => item.href !== '/perfil');
 
+// En el celular entran cinco: lo de todos los días queda a la vista y el resto, en «Ver más».
+const MORE = ['/escuchar', '/metricas', '/perfil'];
+const BAR_ITEMS = NAV_ITEMS.filter((item) => !MORE.includes(item.href));
+const MORE_ITEMS = NAV_ITEMS.filter((item) => MORE.includes(item.href));
+
+// Los nombres largos van en dos renglones: los íconos se alinean arriba.
+const tab = (active: boolean) =>
+  `flex min-h-[60px] flex-1 flex-col items-center gap-1 rounded-xl pt-1.5 pb-1 text-center text-xs leading-[1.17] font-semibold transition-colors ${
+    active ? 'text-accent-text' : 'text-muted'
+  }`;
+
 export default function AppShell({ children }: AppShellProps) {
   const pathname = usePathname();
   const { profile } = useActiveProfile();
+  const [more, setMore] = useState(false);
 
   function isActive(prefixes: readonly string[]) {
     return prefixes.some((p) => pathname.startsWith(p));
@@ -80,15 +97,44 @@ export default function AppShell({ children }: AppShellProps) {
           aria-label='Secciones'
           className='flex shrink-0 border-t border-border bg-surface-2 px-1 pt-1 lg:hidden'
           style={{ paddingBottom: 'calc(4px + env(safe-area-inset-bottom))' }}>
-          {NAV_ITEMS.map(({ label, icon: Icon, href, matchPrefixes }) => {
+          {BAR_ITEMS.map(({ label, icon: Icon, href, matchPrefixes }) => {
             const active = isActive(matchPrefixes);
             return (
               <Link
                 key={href}
                 href={href}
                 aria-current={active ? 'page' : undefined}
-                className={`flex min-h-[52px] flex-1 flex-col items-center justify-center gap-1 text-xs font-semibold transition-colors ${
-                  active ? 'text-accent-text' : 'text-muted'
+                className={tab(active)}>
+                <Icon size={22} aria-hidden='true' />
+                {label}
+              </Link>
+            );
+          })}
+          <button
+            type='button'
+            aria-haspopup='dialog'
+            aria-current={isActive(MORE) ? 'true' : undefined}
+            onClick={() => setMore(true)}
+            className={tab(isActive(MORE))}>
+            <Ellipsis size={22} aria-hidden='true' />
+            {/* `globals.css` hace que un botón herede la letra: el tamaño va en el texto. */}
+            <span className='text-xs leading-[1.17] font-semibold'>Ver más</span>
+          </button>
+        </nav>
+      </div>
+
+      <Sheet open={more} onClose={() => setMore(false)} title='Ver más'>
+        <nav aria-label='Más secciones' className='flex flex-col gap-1'>
+          {MORE_ITEMS.map(({ label, icon: Icon, href, matchPrefixes }) => {
+            const active = isActive(matchPrefixes);
+            return (
+              <Link
+                key={href}
+                href={href}
+                aria-current={active ? 'page' : undefined}
+                onClick={() => setMore(false)}
+                className={`flex h-13 items-center gap-3 rounded-xl px-3.5 text-base font-semibold ${
+                  active ? 'bg-tint text-accent-soft' : 'text-text hover:bg-surface-2'
                 }`}>
                 <Icon size={22} aria-hidden='true' />
                 {label}
@@ -96,7 +142,7 @@ export default function AppShell({ children }: AppShellProps) {
             );
           })}
         </nav>
-      </div>
+      </Sheet>
     </div>
   );
 }

@@ -15,6 +15,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import MyVoice from '@/components/sing/MyVoice';
 import { supabase } from '@/lib/supabase';
 import { PROFILE_UPDATED_EVENT, useActiveProfile } from '@/hooks/useActiveProfile';
 import { usePWAInstall } from '@/hooks/usePWAInstall';
@@ -389,6 +390,10 @@ function PerfilScreen({ initial, onLeave }: { initial: Profile; onLeave: () => v
                     </Chip>
                   ))}
                 </div>
+              </Card>
+
+              <Card title='Mi voz'>
+                <MyVoice profile={me} />
               </Card>
             </div>
 

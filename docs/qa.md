@@ -15,17 +15,34 @@ Para las preferencias por perfil, crear `<identificador> Perfil director`, regis
 - Intentar y verificar la limpieza incluso cuando falle un caso funcional.
 - En el caso 8, eliminar primero el perfil director/editado inventariado y verificar su ausencia por nombre completo; después eliminar y verificar del mismo modo `<identificador> Perfil alterno`. Solo entonces buscar el identificador global. Si el renombrado falla o se interrumpe antes de confirmarlo, probar los dos nombres registrados (`<identificador> Perfil editado` y `<identificador> Perfil director` como fallback); tocar solo coincidencias con el identificador exacto.
 
-## Cantar con el piano
+## Menú
+
+- En el celular, la barra tiene Inicio, Canciones, Modo ensayo, Registro vocal y Ver más. A 360 px de ancho se leen enteros, los largos en dos renglones.
+- «Ver más» abre Modo Escucha, Métricas y Perfil, y queda marcado al entrar en cualquiera de los tres.
+- En la computadora están todos en la barra lateral, con el perfil al pie y sin «Ver más».
+
+## Modo ensayo
 
 Con el sonido encendido, en `/cantar`, sin guardar tiempos de canciones reales: lo de «Guardar para todos» no se puede borrar desde la UI, salvo borrando la canción. Para probarlo, usar la canción QA de la ejecución, con acordes cargados.
 
-- Inicio muestra «Cantar con el piano», con «En prueba», debajo del próximo servicio, y abre el selector.
+- Inicio muestra «Modo ensayo», con «En prueba», debajo del próximo servicio, y abre el selector.
 - Al empezar se escucha el tono, la cuenta 3, 2, 1 y el piano; la marca pasa de línea a tiempo y la lista la sigue.
 - Tocar otra línea, dos veces seguidas: suena una sola vez, desde esa línea.
 - «Me queda alto», «Me queda bajo», «Más lento» y «Más rápido» se escuchan en el compás siguiente y se ven arriba.
 - «Parar», «Atrás», bloquear el celular y una llamada cortan todo, y después se puede empezar de nuevo.
 - Los volúmenes siguen iguales al volver a abrir. En «Sonido» se ve el crédito del piano.
 - En la canción QA, «Corregir tiempos» guarda y otra persona lo ve al abrirla. En un servicio, el tono y el historial no cambian.
+
+## Registro vocal
+
+En un celular de verdad y con auriculares desconectados. Medir y borrar «Mi voz» solo en el perfil QA: al borrar ese perfil se van también sus pruebas.
+
+- Antes de pedir el micrófono dice «Se analiza en tu celular. Tu voz no se guarda ni se envía».
+- «Medir mi voz»: la grave, la aguda y guardar. Se ve igual en «Registro vocal» y en Perfil; «Borrar» la saca de los dos.
+- «Sacar mi tono»: elegir la canción, cantar una estrofa y el coro, «Listo» recién se activa a los 10 segundos de voz. Abre Modo ensayo en el tono que salió, y el piano se escucha por el parlante.
+- «No sé mi tono», desde Modo ensayo, hace lo mismo.
+- Sin permiso de micrófono, en silencio, con una llamada o al bloquear el celular: lo dice, descarta lo grabado y deja empezar de nuevo.
+- En una canción sin acordes, el piano toca una vuelta de acordes en ese tono.
 
 ## Resultados
 

@@ -5,10 +5,13 @@ import type { Mix } from '@/lib/sing/band';
 type SoundPanelProps = {
   mix: Mix;
   onMix: (mix: Mix) => void;
-  onFix: () => void;
-  /** Si alguien ya la probó. `failed`: no se pudo guardar. */
-  ready: { on: boolean; saving: boolean; failed: boolean };
-  onReady: (on: boolean) => void;
+  /** Lo que se guarda de la canción para todos. Sin acordes cargados no hay nada que corregir. */
+  pista?: {
+    onFix: () => void;
+    /** Si alguien ya la probó. `failed`: no se pudo guardar. */
+    ready: { on: boolean; saving: boolean; failed: boolean };
+    onReady: (on: boolean) => void;
+  };
 };
 
 const CLICKS = [
@@ -21,7 +24,7 @@ const LEVELS = [
   { field: 'click', label: 'Metrónomo' },
 ] as const;
 
-export default function SoundPanel({ mix, onMix, onFix, ready, onReady }: SoundPanelProps) {
+export default function SoundPanel({ mix, onMix, pista }: SoundPanelProps) {
   return (
     <div className='flex flex-col gap-1'>
       {LEVELS.map(({ field, label }) => (
@@ -49,6 +52,15 @@ export default function SoundPanel({ mix, onMix, onFix, ready, onReady }: SoundP
           {label}
         </label>
       ))}
+      {pista && <Pista {...pista} />}
+      <p className='mt-1 text-[13px] text-muted'>Piano: Salamander Grand Piano, de Alexander Holm (CC BY 3.0)</p>
+    </div>
+  );
+}
+
+function Pista({ onFix, ready, onReady }: NonNullable<SoundPanelProps['pista']>) {
+  return (
+    <>
       <Button variant='secondary' icon={Timer} onClick={onFix} className='mt-1 w-full'>
         Corregir tiempos
       </Button>
@@ -68,7 +80,6 @@ export default function SoundPanel({ mix, onMix, onFix, ready, onReady }: SoundP
             ? 'Alguien la cantó y está bien. Tocá para sacarle la marca. Los acordes se revisan aparte.'
             : 'Cuando la cantaste entera y los tiempos, las partes y el orden están bien. Es para todos.'}
       </p>
-      <p className='mt-1 text-[13px] text-muted'>Piano: Salamander Grand Piano, de Alexander Holm (CC BY 3.0)</p>
-    </div>
+    </>
   );
 }

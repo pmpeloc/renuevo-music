@@ -262,7 +262,7 @@ Círculo de 28 a 112 px; foto o iniciales en Sora 600 sobre un par oscuro de fon
 Hoja que sube desde abajo con manija de 40×5 px, título en Sora 20 px y botón de cerrar; en `lg` es un panel centrado de 520 px con todas las esquinas a 24 px. Fondo `surface`, overlay oscuro con fade, pie con borde superior. Entrada `sheet-up` 0.28 s `cubic-bezier(0.32,0.72,0,1)`, solo con `motion-safe`. `ConfirmDialog` es una hoja con Secondary + Danger a lo ancho y, si hace falta, una palabra para tipear.
 
 ### Navigation
-- **Móvil:** barra inferior `surface-2` con borde superior; cuatro ítems de 52 px, ícono 22 px + texto 12 px en 600; activo en `accent-text`, resto `muted`.
+- **Móvil:** barra inferior `surface-2` con borde superior; cinco lugares de 60 px, ícono 22 px + texto 12 px en 600, los nombres largos en dos renglones y los íconos alineados arriba; el último es «Ver más», que abre una hoja con el resto; activo en `accent-text`, resto `muted`.
 - **Desktop:** sidebar de 248 px en `surface-2` con el lockup arriba; ítems de 44 px, esquinas de 12 px, 15 px; activo con fondo `tint` y texto `accent-soft`. El perfil vive en una tarjeta al pie.
 
 ### Brand Lockup

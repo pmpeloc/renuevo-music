@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import vm from 'node:vm';
 
-import { createPlayer } from '../src/lib/voice/player.ts';
+import { audioSession } from '../src/lib/voice/player.ts';
 import { startRecorder } from '../src/lib/voice/recorder.ts';
 import { sing } from './helpers/sing.mjs';
 
@@ -321,173 +321,17 @@ test('lo que corre en el micrófono junta 100 ms y no pierde ni repite nada', as
   }
 });
 
-// ------------------------------------------------------------
-// Parlante
-// ------------------------------------------------------------
-
-const CHORDS = [
-  { midis: [45, 57, 60.4], start: 0, duration: 2 },
-  { midis: [50, 57, 62], start: 2, duration: 2 },
-];
-const RECORDING = { samples: sing([[57, 3.5]], { sampleRate: 48000 }), sampleRate: 48000 };
-const silenced = (context) => context.sources.every(({ stopped }) => stopped !== null && stopped <= context.currentTime + 0.1);
-const finish = (context) => context.sources.slice().forEach((source) => {
-  if (!source.done) { source.done = true; source.onended?.(); }
-});
-
-test('toca la grabación y los acordes juntos, en su lugar y con su afinación', async (t) => {
-  const fake = browser(t);
-  const player = createPlayer();
-  let ended = 0;
-  await player.play({ recording: RECORDING, chords: CHORDS, onEnd: () => ended++ });
-  const [context] = fake.contexts;
-  assert.equal(context.state, 'running');
-  assert.equal(fake.session.type, 'playback');
-
-  const voice = context.sources.filter(({ kind }) => kind === 'voz');
-  const chords = context.sources.filter(({ kind }) => kind === 'acorde');
-  assert.equal(voice.length, 1);
-  assert.equal(chords.length, 6);
-  const zero = voice[0].started;
-  assert.deepEqual(chords.map(({ started }) => +(started - zero).toFixed(6)), [0, 0, 0, 2, 2, 2]);
-  const pitch = 440 * 2 ** ((60.4 - 69) / 12);
-  assert.ok(chords.some(({ frequency }) => Math.abs(frequency.value - pitch) < 0.01));
-
-  finish(context);
-  assert.equal(ended, 1);
-  await wait(120);
-  assert.equal(context.state, 'closed');
-  assert.equal(fake.session.type, 'auto');
-});
-
-test('los acordes suenan más bajo que la voz, haya cantado fuerte o despacito', async (t) => {
-  for (const volume of [0.02, 0.2, 1]) {
-    const fake = browser(t);
-    const samples = RECORDING.samples.map((sample) => sample * volume);
-    const player = createPlayer();
-    await player.play({ recording: { samples, sampleRate: 48000 }, chords: CHORDS });
-    const [context] = fake.contexts;
-    const gainAfter = (source) => {
-      let node = source.outputs[0];
-      let gain = 1;
-      while (node && node !== context.destination) {
-        if (node.gain) gain *= Math.max(node.gain.value, ...node.gain.steps.map(([value]) => value));
-        node = node.outputs[0];
-      }
-      assert.equal(node, context.destination);
-      return gain;
-    };
-    const [voice] = context.sources.filter(({ kind }) => kind === 'voz');
-    const loudness = Math.sqrt(samples.reduce((sum, x) => sum + x * x, 0) / samples.length) * gainAfter(voice);
-    // Una onda triangular de altura 1 tiene un volumen de 1/√3, y las notas de un acorde se suman como ruidos.
-    const chord = context.sources.filter(({ kind }) => kind === 'acorde').slice(0, 3);
-    const under = Math.sqrt(chord.reduce((sum, source) => sum + gainAfter(source) ** 2 / 3, 0));
-    assert.ok(under < loudness * 0.6, `${volume}: acordes ${under}, voz ${loudness}`);
-    assert.ok(under > loudness * 0.1);
-    assert.ok(loudness > 0.05, 'la voz se tiene que oír aunque haya cantado despacito');
-    assert.ok(samples.reduce((peak, x) => Math.max(peak, x), 0) * gainAfter(voice) <= 1);
-    player.close();
-  }
-});
-
-test('en vuelta no termina nunca y no deja huecos', async (t) => {
-  const fake = browser(t);
-  const player = createPlayer();
-  let ended = 0;
-  await player.play({ chords: CHORDS, loop: true, onEnd: () => ended++ });
-  const [context] = fake.contexts;
-  for (let i = 0; i < 5; i++) finish(context);
-  const starts = [...new Set(context.sources.map(({ started }) => started))];
-  assert.ok(starts.length > 10);
-  starts.forEach((start, i) => i && assert.ok(Math.abs(start - starts[i - 1] - 2) < 1e-9));
-  assert.ok(starts.every((start) => context.sources.filter(({ started }) => started === start).length === 3));
-  assert.equal(ended, 0);
-  player.stop();
-  const count = context.sources.length;
-  assert.ok(silenced({ ...context, sources: context.sources.filter(({ done }) => !done), currentTime: context.currentTime }));
-  finish(context);
-  assert.equal(context.sources.length, count);
-  assert.equal(ended, 0);
-});
-
-test('un «play» nuevo corta el anterior, y el que se cortó no avisa que terminó', async (t) => {
-  const fake = browser(t);
-  const player = createPlayer();
-  const ended = [];
-  await player.play({ recording: RECORDING, chords: CHORDS, onEnd: () => ended.push('primero') });
-  await player.play({ chords: CHORDS, onEnd: () => ended.push('segundo') });
-  const [first, second] = fake.contexts;
-  assert.ok(silenced(first));
-  assert.ok(second.sources.length && !silenced(second));
-  finish(first);
-  await wait(120);
-  assert.equal(first.state, 'closed');
-  assert.equal(second.state, 'running');
-  assert.equal(fake.session.type, 'playback');
-  finish(second);
-  assert.deepEqual(ended, ['segundo']);
-});
-
-test('dos «play» casi a la vez: suena solo el último', async (t) => {
-  const fake = browser(t, { resume: () => wait(10) });
-  const player = createPlayer();
-  await Promise.all([player.play({ chords: CHORDS }), player.play({ chords: CHORDS })]);
-  assert.equal(fake.contexts[0].sources.length, 0);
-  assert.equal(fake.contexts[1].sources.length, 6);
-  player.close();
-});
-
-test('cerrar corta todo, también lo que estaba por empezar', async (t) => {
-  const fake = browser(t, { resume: () => wait(10) });
-  const player = createPlayer();
-  const starting = player.play({ chords: CHORDS });
-  player.close();
-  await starting;
-  await wait(120);
-  assert.equal(fake.contexts[0].sources.length, 0);
-  assert.equal(fake.contexts[0].state, 'closed');
-
-  const other = createPlayer();
-  let ended = 0;
-  await other.play({ recording: RECORDING, chords: CHORDS, onEnd: () => ended++ });
-  other.close();
-  assert.ok(silenced(fake.contexts[1]));
-  await wait(120);
-  assert.equal(fake.contexts[1].state, 'closed');
-  assert.equal(fake.session.type, 'auto');
-  assert.equal(ended, 0);
-  await other.play({ chords: CHORDS });
-  assert.equal(fake.contexts.length, 2);
-});
-
-test('si una llamada o el bloqueo cortan el sonido, avisa que terminó', async (t) => {
-  const fake = browser(t);
-  const player = createPlayer();
-  let ended = 0;
-  await player.play({ chords: CHORDS, loop: true, onEnd: () => ended++ });
-  fake.contexts[0].change('interrupted');
-  fake.contexts[0].change('suspended');
-  assert.equal(ended, 1);
-  await wait(120);
-  assert.equal(fake.contexts[0].state, 'closed');
-});
-
 test('cancelar la grabación y tocar enseguida: el sonido queda para el parlante', async (t) => {
   const fake = browser(t);
   const recorder = await startRecorder(listener().options);
   assert.equal(fake.session.type, 'play-and-record');
   recorder.cancel();
-  const player = createPlayer();
-  await player.play({ chords: CHORDS });
+  audioSession('playback'); // lo primero que hace la banda al empezar
   await wait(20);
   assert.equal(fake.session.type, 'playback');
-  player.close();
 });
 
-test('una grabación vacía no rompe nada', async (t) => {
-  const fake = browser(t);
-  const player = createPlayer();
-  await player.play({ recording: { samples: new Float32Array(0), sampleRate: 48000 }, chords: CHORDS });
-  assert.equal(fake.contexts[0].sources.length, 6);
-  player.close();
+test('la banda le pide al iPhone el parlante antes de abrir el sonido', async () => {
+  const band = await readFile('src/lib/sing/band.ts', 'utf8');
+  assert.match(band, /audioSession\('playback'\);\s*const context = new AudioContext/);
 });
