@@ -126,7 +126,7 @@ Al elegir el tono de una canción, la app recomienda uno para que cante toda la 
 - **Lo que aprende** sale de `song_answers` y se calcula de cero en cada lectura; no se guarda ningún límite. Dos «Fuerte» en un tono, y más que «Le costó», van antes que la regla. Un límite se corre un semitono con cinco respuestas parecidas en tres canciones distintas, y nunca más de dos. «Normal» se guarda, pero no mueve nada.
 - **La melodía** se guarda desde `FoundKey`, después de sacar el tono cantando (`SaveMelody`), o a mano con dos notas (`MelodySheet`). La última reemplaza a la anterior. `source: 'recording'` queda reservado para Modo Escucha.
 - **`src/lib/melodyStore.ts`** lee y guarda. Si no puede leer, por ejemplo sin la migración, no se ve ni la recomendación ni la pregunta, y lo demás sigue igual. Los textos están en `congregationText.ts`.
-- **«¿Cómo cantó la gente?»** (`HowTheySang`) aparece en el servicio desde su fecha, en las canciones con tono. Si después cambia el tono, la respuesta anterior deja de mostrarse. No escribe en `service_songs`: no mueve `rev`, ni el historial, ni avisa a nadie.
+- **«¿Cómo cantó la gente?»** (`HowTheySang`) aparece en el servicio desde su fecha, en todas las canciones. En las que no tienen tono se elige ahí en cuál la cantaron, y queda solo en `song_answers.key`, junto con la respuesta: elegirlo sin contestar no guarda nada y ninguna otra pantalla lo muestra como el tono del servicio. Si después confirman o cambian el tono del servicio, manda ese y la respuesta se ve solo si es del mismo (`src/lib/sing/heard.ts`). No escribe en `service_songs`: no mueve `rev`, ni el historial, ni avisa a nadie.
 
 ## Tiempo real, PWA y notificaciones
 
