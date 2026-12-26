@@ -1,4 +1,6 @@
 import type { Timing } from '../lib/sing/arrange.ts';
+import type { Hints, KeyOption } from '../lib/voice/key.ts';
+import type { Take } from '../lib/voice/notes.ts';
 
 // ============================================================
 // TIPOS GLOBALES — Renuevo Music App
@@ -53,6 +55,10 @@ export interface Profile {
   color: AvatarColor;
   instrument: string | null;
   created_at: string;
+  /** «Registro vocal»: la nota más grave y la más aguda que canta cómoda, como «A2». `null`: no la midió. */
+  voice_low: string | null;
+  voice_high: string | null;
+  voice_measured_at: string | null;
 }
 
 export interface Service {
@@ -151,6 +157,24 @@ export interface SongTempo {
   /** «Pista lista»: desde cuándo; `null` si nadie la probó. No dice nada de los acordes. */
   ready_at: string | null;
   ready_by: string | null;
+}
+
+/** Una vez que alguien buscó su tono cantando. Guarda las notas, nunca el audio. */
+export interface KeyAttempt {
+  id: string;
+  profile_id: string;
+  song_id: string;
+  /** `listened`: salió un tono. `sung`: además lo probó con el piano. Los demás, por qué no salió. */
+  status: 'listened' | 'sung' | 'quiet' | 'short' | 'drift';
+  take: Take | null;
+  hints: Hints;
+  options: KeyOption[] | null;
+  /** Con qué tono terminó cantando. */
+  used: MusicalKey | null;
+  /** El que dio un teclado de verdad. */
+  real_key: MusicalKey | null;
+  version: string;
+  created_at: string;
 }
 
 export interface ProfileSongCapo {
