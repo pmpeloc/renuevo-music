@@ -15,7 +15,7 @@ Renuevo Music es una aplicación Next.js con App Router. Las superficies interac
 - `/recibir`: llegada de los acordes que manda ese botón o «Compartir» de Android.
 - `/tocar?servicio=<id>&item=<service_song_id>` o `/tocar?cancion=<id>`: letra y acordes a pantalla completa, para tocar.
 - `/cantar` o `/cantar?cancion=<id>&tono=<tono>`: «Modo ensayo»: cantar con el piano para encontrar un tono cómodo. «No sé mi tono» lo saca de escuchar cantar. Si esa persona dirige la canción en un próximo servicio, puede probar tonos sin que nadie lo vea: el tono cambia en el servicio y se le notifica al equipo recién cuando toca «Voy a cantar en…». Es lo único que escribe en un servicio.
-- `/registro-vocal` o `/registro-vocal?cancion=<id>`: «Registro vocal». Arriba, hasta dónde canta cómoda esa persona («Mi voz», que también está en Perfil); abajo, elegir una canción, cantarla sin música y seguir en Modo ensayo en el tono que salió.
+- `/registro-vocal` o `/registro-vocal?cancion=<id>`: «Registro vocal». Arriba, hasta dónde canta cómoda esa persona («Mi voz», que también está en Perfil); abajo, elegir una canción, cantarla sin música y seguir en Modo ensayo en el tono que salió. En el medio, «La voz de la iglesia»: hasta dónde llega la congregación y qué canciones conviene cantar primero.
 - `/escuchar`: «Modo Escucha», para canciones nuevas del equipo: saca tono, letra y acordes de un audio (ver `docs/operations.md`).
 - `/metricas`: agregados de canciones, servicios y miembros.
 - `/perfil`: datos del perfil activo, historial, foto, notificaciones y baja.
@@ -53,20 +53,22 @@ Tablas públicas definidas en `supabase/schema.sql`:
 
 | Tabla | Responsabilidad | Borrado en cascada |
 | --- | --- | --- |
-| `profiles` | Integrantes y preferencias visibles; hasta dónde canta cómoda esa persona (`voice_low`, `voice_high`, como «A2» y «E4») y cuándo lo midió | Elimina `service_members`, `song_key_history`, `service_songs`, `push_subscriptions`, `profile_song_capo` y `key_attempts` relacionados; en `song_charts` y sus versiones queda vacío quién editó, y en `song_tempo`, quién corrigió |
+| `profiles` | Integrantes y preferencias visibles; hasta dónde canta cómoda esa persona (`voice_low`, `voice_high`, como «A2» y «E4») y cuándo lo midió | Elimina `service_members`, `song_key_history`, `service_songs`, `push_subscriptions`, `profile_song_capo` y `key_attempts` relacionados; en `song_charts` y sus versiones queda vacío quién editó; en `song_tempo`, quién corrigió, y en `song_melodies` y `song_answers`, quién la cargó y quién contestó |
 | `services` | Reuniones por fecha y tipo | Elimina `service_members` y `service_songs` relacionados |
 | `service_members` | Perfil y rol dentro de un servicio | Depende de `services` y `profiles` |
-| `songs` | Catálogo de canciones | Elimina `song_key_history`, `service_songs`, `song_charts`, `song_tempo`, `profile_song_capo` y `key_attempts` relacionados |
+| `songs` | Catálogo de canciones | Elimina `song_key_history`, `service_songs`, `song_charts`, `song_tempo`, `profile_song_capo`, `key_attempts`, `song_melodies` y `song_answers` relacionados |
 | `song_key_history` | Último tono/comienzo por perfil y canción | Depende de `profiles` y `songs` |
-| `service_songs` | Canción, director, orden y ejecución por servicio | Depende de `services`, `profiles` y `songs` |
+| `service_songs` | Canción, director, orden y ejecución por servicio | Depende de `services`, `profiles` y `songs`; elimina su `song_answers` |
 | `push_subscriptions` | Suscripción Web Push de un perfil | Depende de `profiles` |
 | `song_charts` | Acordes de una canción, su tono original, de dónde salieron y si están revisados | Depende de `songs`; elimina sus `song_chart_versions` |
 | `song_chart_versions` | Las 10 versiones anteriores de cada `song_charts` | Depende de `song_charts` |
 | `profile_song_capo` | Traste del capo por perfil y canción | Depende de `profiles` y `songs` |
 | `song_tempo` | Tempo original, cuántos pulsos dura cada acorde y si alguien probó la pista (`ready_at`, «Pista lista»; los acordes se revisan aparte, en `song_charts.reviewed`), una fila por canción y para todos | Depende de `songs` |
 | `key_attempts` | Cada vez que alguien canta para sacar su tono: las notas que se entendieron, las opciones que salieron, en cuál cantó después y, si alguien lo dijo con un teclado, el tono real. Sirve para medir la prueba. Sin audio | Depende de `profiles` y `songs` |
+| `song_melodies` | La melodía de una canción, una fila por canción y para todos: el tono en que se cantó, la nota más grave, la más aguda y, si se cantó, cuántos segundos dura en total cada nota. Sin audio | Depende de `songs` |
+| `song_answers` | «¿Cómo cantó la gente?»: una respuesta por canción de cada servicio, con el tono en que se cantó | Depende de `service_songs` y `songs` |
 
-`song_charts`, `song_chart_versions`, `profile_song_capo` y las columnas `key_changed_by`, `key_changed_at`, `previous_key`, `route` y `rev` de `service_songs` salen de `supabase/migrations/20261223000000_song_charts.sql`. `song_tempo` sale de `supabase/migrations/20261224000000_song_tempo.sql`. `key_attempts` y las columnas `voice_*` de `profiles` salen de `supabase/migrations/20261226000000_voice_range.sql`.
+`song_charts`, `song_chart_versions`, `profile_song_capo` y las columnas `key_changed_by`, `key_changed_at`, `previous_key`, `route` y `rev` de `service_songs` salen de `supabase/migrations/20261223000000_song_charts.sql`. `song_tempo` sale de `supabase/migrations/20261224000000_song_tempo.sql`. `key_attempts` y las columnas `voice_*` de `profiles` salen de `supabase/migrations/20261226000000_voice_range.sql`. `song_melodies` y `song_answers` salen de `supabase/migrations/20261226120000_song_melodies.sql`.
 
 El trigger `trg_update_key_history` actualiza el historial al escribir `service_songs`. `generate_weekly_services` crea los servicios semanales previstos. Desde `supabase/migrations/20261225210000_unified_saturday.sql`, los sábados hay uno solo (`sabado_jovenes`, «Jóvenes y Adolescentes»); los `sabado_adolescentes` anteriores quedan como historial.
 
@@ -114,6 +116,17 @@ Sale el tono de escuchar cantar, y de qué nota a qué nota le queda cómodo. Es
 - **`src/lib/sing/find.ts`** junta las notas (`listenInParts`) y el tono (`readKey`); si la canción tiene acordes, los usa para decidir y solo propone tonos del mismo modo. `notebook` completa la fila de `key_attempts` en orden y sin hacer esperar a nadie: si no se puede guardar, la pantalla sigue igual.
 - **`src/lib/sing/fit.ts`** dice cómo queda la canción en el tono que se está probando, según «Mi voz», y qué tono probar si queda justo. Nunca cambia el tono solo.
 - **Sin acordes, o con muy pocos,** el piano toca una vuelta de acordes comunes en ese tono (`practice` en `arrange.ts`).
+
+### Tono recomendado
+
+Al elegir el tono de una canción, la app recomienda uno para que cante toda la congregación. **Nunca lo cambia sola:** solo «Usar…», que hace lo mismo que elegirlo a mano. Se ve debajo de «Tono» al agregar o editar una canción de un servicio (`AddSongModal`, con la voz de quien la dirige) y en Modo ensayo con el piano parado (`SingScreen`, con la voz de quien mira).
+
+- **`src/lib/sing/congregation.ts`** es toda la regla, sin pantalla ni base. La melodía va de La (A3) a Re agudo (D5) en la octava de las mujeres; los varones cantan lo mismo una octava abajo. Pasarse arriba pesa 3 por semitono; abajo, 2; quedarse mucho sobre Do agudo o que la nota más alta no llegue ahí, de a 1. Si empatan, el tono que más usa la banda.
+- **Quien dirige:** si el tono de la gente no le entra a su voz medida, se corre hasta dos semitonos, siempre que la gente siga llegando igual. Si no alcanza, lo dice y no lo fuerza.
+- **Lo que aprende** sale de `song_answers` y se calcula de cero en cada lectura; no se guarda ningún límite. Dos «Fuerte» en un tono, y más que «Le costó», van antes que la regla. Un límite se corre un semitono con cinco respuestas parecidas en tres canciones distintas, y nunca más de dos. «Normal» se guarda, pero no mueve nada.
+- **La melodía** se guarda desde `FoundKey`, después de sacar el tono cantando (`SaveMelody`), o a mano con dos notas (`MelodySheet`). La última reemplaza a la anterior. `source: 'recording'` queda reservado para Modo Escucha.
+- **`src/lib/melodyStore.ts`** lee y guarda. Si no puede leer, por ejemplo sin la migración, no se ve ni la recomendación ni la pregunta, y lo demás sigue igual. Los textos están en `congregationText.ts`.
+- **«¿Cómo cantó la gente?»** (`HowTheySang`) aparece en el servicio desde su fecha, en las canciones con tono. Si después cambia el tono, la respuesta anterior deja de mostrarse. No escribe en `service_songs`: no mueve `rev`, ni el historial, ni avisa a nadie.
 
 ## Tiempo real, PWA y notificaciones
 

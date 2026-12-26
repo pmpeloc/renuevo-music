@@ -26,6 +26,8 @@ La migración `20261224000000_song_tempo.sql` solo agrega la tabla `song_tempo`.
 
 La migración `20261226000000_voice_range.sql` solo agrega: tres columnas en `profiles` y la tabla `key_attempts`. Va antes de desplegar `/registro-vocal`: sin ella se puede sacar el tono cantando, pero no se guarda «Mi voz» ni queda registro de las pruebas. Necesita `musical_keys()`, de `20261223000000_song_charts.sql`.
 
+La migración `20261226120000_song_melodies.sql` solo agrega las tablas `song_melodies` y `song_answers`. Va antes de desplegar el tono recomendado: sin ella no aparecen ni la recomendación, ni «La voz de la iglesia», ni «¿Cómo cantó la gente?», y lo demás anda igual. También necesita `musical_keys()`.
+
 ## Carga de acordes desde La Cuerda
 
 `scripts/importar-lacuerda.mjs` busca en La Cuerda las canciones que todavía no tienen acordes. Usa `NEXT_PUBLIC_SUPABASE_URL` y `NEXT_PUBLIC_SUPABASE_ANON_KEY`. El informe va fuera del repo y no lleva letra.

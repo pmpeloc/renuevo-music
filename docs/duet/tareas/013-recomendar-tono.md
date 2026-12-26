@@ -1,6 +1,6 @@
 # Tarea 013 — Recomendar el tono para que cante toda la iglesia
 
-**Repo:** `pmpeloc/renuevo-music`. Rama `duet/013-recomendar-tono`, **apilada sobre `duet/011-tono-con-la-voz`** (`e0adaaa`), que todavía no está en `main`.
+**Repo:** `pmpeloc/renuevo-music`. Rama `duet/013-recomendar-tono`, desde `main` con la 011 adentro (`59ec808`). Se empezó sobre `duet/011-tono-con-la-voz` (`e0adaaa`), antes de que la 011 pasara a `main`.
 **Tamaño:** mediana a grande. **Origen:** pedido de Misael del 2026-12-26 y su «Sí, programala» a la propuesta «Recomendar el tono para que cante toda la congregación».
 
 ## Qué hacer

@@ -69,6 +69,13 @@ Pedido de Misael, 2026-12-24. **Sigue después de probar el mapa desde la grabac
 - A definir en el diseño: cuánto tiene que cambiar para ser otra versión (repetir un coro no alcanza), cómo se nombra y se distingue
   en el catálogo, y cómo se lee y se envía la letra a Renuevo Presenter.
 
+## Tono recomendado: lo que sigue
+
+La tarea 013 lo deja andando con la melodía cantada en Registro vocal o cargada a mano.
+
+- **Modo Escucha:** guardar también la melodía de la grabación (`source: 'recording'` en `song_melodies`), para no tener que cantarla.
+- **Revisar los límites** después de unos dos meses de respuestas: La (A3) y Re agudo (D5) son el punto de partida, de estudios y guías de otras iglesias, no de esta.
+
 ## Elegir qué instrumentos escuchar
 
 Pedido de Misael, 2026-12-24. **Sigue después del mapa desde la grabación**, que hace falta para que la banda toque a tiempo.
