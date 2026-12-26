@@ -1,3 +1,10 @@
+// EN DESUSO desde el 2026-12-26: dibuja la onda y pisaría los íconos vigentes (la silueta con micrófono).
+// Los dibujos de origen de ahora son public/icons/icon.svg y public/icons/maskable.svg.
+if (!process.argv.includes('--onda-vieja')) {
+  console.error('Este generador vuelve al ícono anterior (la onda). Los vigentes no se generan acá: ver DESIGN.md, «El sello».');
+  process.exit(1);
+}
+
 import { copyFile, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import sharp from 'sharp';

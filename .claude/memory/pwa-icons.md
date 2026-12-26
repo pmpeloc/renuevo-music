@@ -43,9 +43,10 @@ Archivos actuales:
 - public/splash-2048x2732.png
 - public/splash-1668x2388.png
 
-## Estilo visual actual (desde 2026-05-26)
+## Estilo visual actual (desde 2026-12-26)
 
-- Fondo: negro oscuro #1A181C, esquinas redondeadas (~22% del tamaño)
-- Logo: "RM" en crema #E6E0D5, fuente LiberationSans-Bold
-- Subtítulo: "RENUEVO" bold crema + "— MUSIC —" en gris cálido #8C8478
-- Badge: "RM" blanco sobre transparente
+- Fondo azul #2A6AFF hasta el borde y silueta blanca de un varón con micrófono. Dos colores, sin marco.
+- Avisos (`badge-72.png`): la silueta blanca sobre transparente.
+- No correr `scripts/generate-brand-assets.mjs`: dibuja la onda anterior.
+- La versión se sube en `src/lib/pwaIdentity.ts` (`PWA_ASSET_VERSION`), no en el nombre del archivo. Chrome en Android
+  descarta sin avisar un ícono que cambia 11 % o más; este cambia 11,5 %, así que hay que reinstalar.

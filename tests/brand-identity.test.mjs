@@ -91,7 +91,7 @@ test('splash arrancan en el fondo Grafito y llevan azul', async () => {
   }
 });
 
-test('íconos > 32 px, maskable y apple-touch son azules hasta los bordes, con la onda blanca centrada', async () => {
+test('íconos > 32 px, maskable y apple-touch son azules hasta los bordes, con la silueta blanca', async () => {
   const square = [
     'public/icons/maskable-512.png',
     'public/icons/apple-touch-icon.png',
@@ -102,15 +102,16 @@ test('íconos > 32 px, maskable y apple-touch son azules hasta los bordes, con l
     const at = (x, y) => [...data.subarray((y * info.width + x) * 4, (y * info.width + x) * 4 + 4)];
     const last = info.width - 1;
     for (const [x, y] of [[0, 0], [last, 0], [0, last], [last, last]]) {
-      assert.deepEqual(at(x, y), [76, 125, 255, 255], `${path} esquina ${x},${y}`);
+      assert.ok(at(x, y).every((v, i) => Math.abs(v - [42, 106, 255, 255][i]) <= 8), `${path} esquina ${x},${y}`);
     }
-    const mid = Math.floor(info.width / 2);
-    const [r, g, b] = at(mid - Math.round(info.width * 0.035), mid);
-    assert.ok(r > 240 && g > 240 && b > 240, `${path} onda blanca en el centro`);
+    let white = 0;
+    for (let i = 0; i < data.length; i += 4) if (data[i] > 240 && data[i + 1] > 240 && data[i + 2] > 240) white++;
+    const part = white / (info.width * info.height);
+    assert.ok(part > 0.15 && part < 0.6, `${path}: la silueta blanca ocupa ${Math.round(part * 100)} %`);
   }
 });
 
-test('íconos <= 32 px son el sello a sangre sobre transparente', async () => {
+test('íconos <= 32 px tienen las esquinas redondeadas sobre transparente', async () => {
   const paths = ['public/favicon-16.png', 'public/favicon-32.png', 'public/icons/icon-16.png', 'public/icons/icon-32.png'];
   for (const path of paths) {
     const { data, info } = await pixels(path);
@@ -119,7 +120,7 @@ test('íconos <= 32 px son el sello a sangre sobre transparente', async () => {
   }
 });
 
-test('badge-72 es la onda blanca sobre transparente', async () => {
+test('badge-72 es la silueta blanca sobre transparente', async () => {
   const { data } = await pixels('public/icons/badge-72.png');
   assert.equal(data[3], 0);
   let white = 0;
@@ -144,7 +145,7 @@ test('manifest y metadatos Apple comparten una identidad versionada', () => {
   const manifestRoute = readFileSync('src/app/manifest.json/route.ts', 'utf8');
   const layout = readFileSync('src/app/layout.tsx', 'utf8');
 
-  assert.match(identity, /export const PWA_ASSET_VERSION = '20261217';/);
+  assert.match(identity, /export const PWA_ASSET_VERSION = '20261226';/);
   assert.match(identity, /export const PWA_INSTALL_ID = '\/';/);
   assert.equal(existsSync('public/manifest.json'), false);
   assert.match(manifestRoute, /id: PWA_INSTALL_ID/);

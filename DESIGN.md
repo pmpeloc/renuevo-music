@@ -216,7 +216,9 @@ Plano por capas de tono: `surface-2` (hundido) < `bg` < `surface` (elevado), sep
 
 Esquinas suaves y escalonadas por tamaño: 8 px en el chip de tono, 12 px en botones, inputs, ítems de navegación e icon buttons, 14 px en celdas chicas (métricas, skeletons de fila), 18 px en tarjetas y listas, 20 px en la tarjeta destacada, 24 px en hojas (solo arriba en móvil). Chips, avatares, switch y manija de la hoja son píldoras o círculos.
 
-**El sello.** La marca es un cuadrado con tres esquinas redondeadas y la superior derecha recta, con la onda de cuatro barras en blanco (`MusicMark`, variante `tonal` sobre tinte). Se usa dentro de la app y en favicons. Los íconos del teléfono (maskable, apple-touch, 192/512) son azul Music a sangre con la onda blanca, sin sello: el launcher recorta con su propia forma (`public/brand/music-maskable.svg`, `scripts/generate-brand-assets.mjs`).
+**El sello.** La marca es un cuadrado con tres esquinas redondeadas y la superior derecha recta, con la onda de cuatro barras en blanco (`MusicMark`, variante `tonal` sobre tinte). Se usa dentro de la app.
+
+**Los íconos.** Desde el 2026-12-26 los del teléfono, la pestaña, los avisos y las pantallas de arranque llevan la silueta blanca de un varón que canta con micrófono sobre azul `#2A6AFF` a sangre: dos colores, la misma familia que Renuevo Media, Presenter y Gestión. Sin sello ni marco: el launcher recorta con su propia forma. Los dibujos de origen son `public/icons/icon.svg` y `maskable.svg`; `scripts/generate-brand-assets.mjs` quedó en desuso porque dibuja la onda. Al cambiarlos se sube `PWA_ASSET_VERSION`, y quien tiene la app instalada tiene que borrarla y volver a instalarla. El sello de adentro sigue con la onda y el azul `#4C7DFF`.
 
 ## Components
 
@@ -273,7 +275,7 @@ Sello de 36 px + «renuevo» (12 px, `wordmark`, tracking 0.08em) sobre «Music�
 - **Do** marcar lo elegido o propio con `tint` + `accent-soft`, y el foco con anillo `brand` de 2 px.
 - **Do** mantener 44 px de área táctil mínima y respetar `safe-area-inset-bottom`.
 - **Do** animar solo con `motion-safe` y apagar spinners y pulsos con `motion-reduce`.
-- **Do** usar el sello asimétrico en la app y favicons, y el cuadrado azul a sangre en los íconos del teléfono.
+- **Do** usar el sello asimétrico adentro de la app, y la silueta sobre azul a sangre en los íconos del teléfono y la pestaña.
 
 ### Don't:
 - **Don't** sumar un segundo acento ni gradientes; ámbar y rojo son solo estado.
