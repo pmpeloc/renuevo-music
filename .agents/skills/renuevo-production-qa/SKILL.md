@@ -29,7 +29,7 @@ Validar Renuevo Music en producción mediante la UI visible y dejar cero datos p
 1. Registrar fecha UTC, navegador/control disponible y URL.
 2. Abrir la URL canónica y esperar la UI visible.
 3. Si producción no carga o no se puede iniciar sin modificar datos ajenos, no mutar nada y terminar `BLOCKED`.
-4. Capturar el estado inicial: selector de perfiles, perfil activo si existe y disponibilidad de Inicio, Canciones, Métricas y Perfil.
+4. Capturar el estado inicial: selector de perfiles, perfil activo si existe y disponibilidad de Inicio, Canciones, Modo ensayo, Registro vocal, Modo Escucha, Métricas y Perfil (en el celular, los tres últimos están en «Ver más»).
 5. Mantener un inventario de cada dato creado con tipo, texto visible, URL y estado de limpieza.
 
 ## Casos
@@ -43,7 +43,7 @@ Registrar cada caso como `PASS`, `FAIL` o `SKIP`, con pasos breves, esperado y o
    - Esperar Inicio y el nombre del perfil activo.
 
 2. **Navegar superficies**
-   - Abrir Inicio, Canciones, Métricas y Perfil desde la navegación visible.
+   - Abrir Inicio, Canciones, Modo ensayo, Registro vocal, Modo Escucha, Métricas y Perfil desde la navegación visible, sin grabar ni subir nada.
    - Confirmar encabezado o contenido propio de cada superficie.
    - Volver a Inicio.
 

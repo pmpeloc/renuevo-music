@@ -22,7 +22,7 @@ letra. Hay que limpiarlas a mano. **Va antes de cargar los acordes de las 112 ca
 
 - Al importar, señalar los renglones sin acordes que no parecen letra y ofrecer sacarlos. Nunca sacarlos sin preguntar.
 
-## Cuánto dura cada acorde en «Cantar con el piano»
+## Cuánto dura cada acorde en Modo ensayo
 
 Encontrado el 2026-12-23 con «¿A Quién Iré?»: el tempo estaba bien, pero hay acordes que duran dos compases y la app les da uno.
 El 2026-12-24 se ajustaron «Hay Libertad», «Los muros caeran» y «Poderoso (ver. actual)» contra sus videos.
@@ -84,7 +84,7 @@ Pedido de Misael, 2026-12-24. **Sigue después del mapa desde la grabación**, q
 
 ## Dónde quedamos (2026-12-24)
 
-- **En producción:** «Cantar con el piano», y el botón «Enviar a Renuevo Music» que ya no corta las canciones
+- **En producción:** «Cantar con el piano» (desde el 26, «Modo ensayo»), y el botón «Enviar a Renuevo Music» que ya no corta las canciones
   largas. Quien lo tenía guardado tiene que borrarlo y arrastrarlo de nuevo desde «Completar acordes».
 - **Acordes traídos completos de Cifra Club, todos «Sin revisar»:** «Hay Libertad», «Los muros caeran», «Algo Esta Pasando», «Glorioso
   Día», «Toda Lengua y Toda Nación», «Abre Mis Ojos» y «Al Que Esta Sentado en el Trono».

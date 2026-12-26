@@ -13,13 +13,43 @@ test('AppShell navega con next/link y marca la sección activa', () => {
   assert.doesNotMatch(shell, /mobile-brand/);
 });
 
-test('la bottom nav tiene las cuatro secciones', () => {
-  for (const label of ['Inicio', 'Canciones', 'Métricas', 'Perfil']) {
-    assert.match(shell, new RegExp(`label: '${label}'`));
-  }
+test('las secciones, en orden', () => {
+  assert.deepEqual([...shell.matchAll(/\{ label: '([^']+)'/g)].map(([, label]) => label), ['Inicio', 'Canciones', 'Modo ensayo', 'Registro vocal', 'Modo Escucha', 'Métricas', 'Perfil']);
 });
 
-test('el sidebar lista tres secciones y lleva el perfil en una tarjeta', () => {
+test('en el celular, Modo Escucha, Métricas y Perfil van en «Ver más», que queda marcado al entrar en ellas', () => {
+  assert.match(shell, /const MORE = \['\/escuchar', '\/metricas', '\/perfil'\];/);
+  assert.match(shell, /BAR_ITEMS = NAV_ITEMS\.filter\(\(item\) => !MORE\.includes\(item\.href\)\)/);
+  assert.match(shell, /MORE_ITEMS = NAV_ITEMS\.filter\(\(item\) => MORE\.includes\(item\.href\)\)/);
+  const button = shell.slice(shell.indexOf("<button"), shell.indexOf('</button>'));
+  assert.match(button, /aria-haspopup='dialog'/);
+  assert.match(button, /aria-current=\{isActive\(MORE\) \? 'true' : undefined\}/);
+  assert.match(button, /Ver más/);
+  assert.match(shell, /<Sheet open=\{more\} onClose=\{\(\) => setMore\(false\)\} title='Ver más'>/);
+});
+
+test('cada herramienta se marca en lo suyo, y no en Inicio ni en Canciones', () => {
+  assert.match(shell, /href: '\/home', matchPrefixes: \['\/home', '\/service'\]/);
+  assert.match(shell, /href: '\/cantar', matchPrefixes: \['\/cantar'\]/);
+  assert.match(shell, /href: '\/escuchar', matchPrefixes: \['\/escuchar'\]/);
+  assert.match(shell, /href: '\/canciones', matchPrefixes: \['\/canciones', '\/acordes', '\/completar', '\/recibir'\]/);
+  assert.match(shell, /href: '\/registro-vocal', matchPrefixes: \['\/registro-vocal'\]/);
+});
+
+test('ninguna sección repite el ícono de otra', () => {
+  const icons = [...shell.matchAll(/ label: '[^']+', icon: (\w+)/g)].map(([, icon]) => icon);
+  assert.equal(icons.length, 7);
+  assert.equal(new Set(icons).size, icons.length);
+});
+
+test('los nombres del menú no bajan de 12 px, y los largos usan dos renglones', () => {
+  const tab = shell.slice(shell.indexOf('const tab'), shell.indexOf('export default'));
+  assert.match(tab, /\btext-xs\b/);
+  assert.match(tab, /\btext-center\b/);
+  assert.doesNotMatch(tab, /truncate|nowrap|text-\[1?\d(?:\.\d+)?px\]/);
+});
+
+test('el sidebar lista las demás secciones y lleva el perfil en una tarjeta', () => {
   assert.match(shell, /SIDEBAR_ITEMS/);
   assert.match(shell, /href='\/perfil'/);
   const sidebarItems = shell.match(/const SIDEBAR_ITEMS[\s\S]*?;/)[0];
