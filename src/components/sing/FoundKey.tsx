@@ -76,7 +76,15 @@ export default function FoundKey({ hidden, songId, found, sungIn, sounding, nota
         </Button>
       )}
 
-      {onMelody && <SaveMelody songId={songId} profileId={profile.id} take={found.take} sungIn={real ?? sungIn} name={name} onSaved={onMelody} />}
+      {/* Con el tono en duda no se guarda para todos: anotada en otro, recomendaría cualquiera. */}
+      {onMelody &&
+        (found.clear || real ? (
+          <SaveMelody songId={songId} profileId={profile.id} take={found.take} sungIn={real ?? sungIn} name={name} onSaved={onMelody} />
+        ) : (
+          <p className='border-t border-border pt-3 text-[13px] text-muted'>
+            Para guardar la melodía y recomendar un tono para toda la iglesia, primero anotá acá abajo el tono real, con un teclado.
+          </p>
+        ))}
 
       <details className='group border-t border-border pt-1'>
         <summary className='flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 text-[15px] font-medium text-accent-text [&::-webkit-details-marker]:hidden'>

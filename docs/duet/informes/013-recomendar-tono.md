@@ -113,3 +113,26 @@ Los permisos son `allow_all`, como los demás: quien use la app puede leer y cam
 - **Queda pendiente:** que Modo Escucha guarde la melodía de la grabación. La tabla ya lo acepta; está en `docs/pendientes.md`.
 - Se actualizaron `docs/architecture.md`, `docs/operations.md`, `docs/qa.md`, `docs/pendientes.md` y la skill de QA. `DESIGN.md` no cambió: se usaron los componentes que ya había.
 - El repo no tiene `progress.md`, `CLAUDE.md` ni `AGENTS.md` en la raíz. Si se crean, el cierre de esta tarea va ahí también.
+
+## Revisión de Claude Code (2026-12-26)
+
+Leído el código y probado en Chrome a 360 px con voces grabadas. Lecturas reales de Supabase; las dos tablas nuevas, simuladas en memoria. No se escribió nada en la base ni se aplicó la migración.
+
+**Corregido en esta rama**
+
+- Con el tono en duda («Puede ser…») se podía guardar la melodía para todos. En «Mírenlo» (Do, leída como Sol) recomendaba Mib en vez de Lab. Ahora pide anotar antes el tono real del teclado.
+
+**Comprobado**
+
+- Sin la migración, contra la base real: no aparece nada nuevo ni hay errores en servicio, editar canción, Registro vocal y Modo ensayo.
+- Cargar la melodía a mano, el aviso si falla, «Usar…», letra al 130 % y pantalla baja como con el teclado abierto: sin desbordes.
+- «Usar…» en Modo ensayo es una prueba: no escribe en el servicio ni avisa, y al salir pregunta. Si el recomendado es el tono con que se abre la canción, no pregunta, igual que en la 011.
+- Quien dirige: corre el tono si a su voz le queda alto, y lo dice si no hay arreglo.
+- «¿Cómo cantó la gente?» solo escribe en `song_answers`. Si falla, vuelve atrás y avisa. Con cinco respuestas en tres canciones o más corrió el límite, y al borrar una volvió.
+
+**Para decidir**
+
+- La pregunta sale solo en canciones con tono confirmado. Los servicios del 26 y del 27 de diciembre no tienen ninguno: ahí no aparecería.
+- Si se canta solo una estrofa, la melodía queda corta y el tono recomendado puede salir demasiado alto. Hoy solo lo previene la pregunta por la parte más aguda.
+
+**Falta:** celulares reales, dos celulares a la vez, la migración en la base real y comprobar los tonos con la congregación.

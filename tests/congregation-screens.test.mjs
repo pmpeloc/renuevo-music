@@ -38,7 +38,8 @@ test('recomienda, pero el tono lo cambia la persona', () => {
 test('si no se puede leer, por ejemplo sin la migración, no aparece nada', () => {
   assert.match(hook, /\(\) => \{\s*if \(!cancelled\) setLoaded\(null\);/);
   for (const source of [modal, screen]) assert.match(source, /facts && /);
-  assert.match(found, /\{onMelody && <SaveMelody/);
+  // Con el tono en duda, solo después de anotar el del teclado.
+  assert.match(found, /\{onMelody &&\s+\(found\.clear \|\| real \? \(\s+<SaveMelody/);
   assert.match(church, /if \(!known\) return null;/);
   assert.match(asked, /if \(!songs\.length \|\| !answers\) return null;/);
 });
