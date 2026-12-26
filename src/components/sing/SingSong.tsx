@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { RotateCw } from 'lucide-react';
+import { Mic, RotateCw } from 'lucide-react';
 import Button from '@/components/ui/Button';
 import EmptyState from '@/components/ui/EmptyState';
 import { parseChart, type Chart } from '@/lib/chart';
@@ -24,18 +24,31 @@ type SingSongProps = {
   /** El tono que viene en la dirección. */
   asked: string | null;
   profile: Profile;
+  /** Empieza cantando, para sacar el tono. */
+  finding?: boolean;
+  /** La lista de donde vino. */
+  backHref?: string;
 };
 
 type Loaded =
-  | { status: 'ready'; song: SongInfo; chart: Chart; original: MusicalKey; opening: MusicalKey; keyFailed: boolean; next: NextTime | null; tempo: SavedTempo }
-  | { status: 'no-chart' | 'short-chart'; title: string }
+  | {
+      /** Sin acordes, o con pocos, el piano no la puede acompañar. */
+      status: 'ready' | 'no-chart' | 'short-chart';
+      song: SongInfo;
+      chart: Chart;
+      original: MusicalKey;
+      opening: MusicalKey;
+      keyFailed: boolean;
+      next: NextTime | null;
+      tempo: SavedTempo;
+    }
   | { status: 'no-song' }
   | { status: 'error' };
 
 /** `null` si no se pudo leer. */
 const orNull = <T,>(promise: Promise<T>) => promise.then((value) => ({ value }), () => null);
 
-async function load({ songId, asked, profileId }: Omit<SingSongProps, 'profile'> & { profileId: string }): Promise<Loaded> {
+async function load({ songId, asked, profileId }: Pick<SingSongProps, 'songId' | 'asked'> & { profileId: string }): Promise<Loaded> {
   const [song, row, tempo, service, last] = await Promise.all([
     supabase.from('songs').select('title, artist, youtube_url').eq('id', songId).maybeSingle(),
     loadChart(songId),
@@ -47,23 +60,28 @@ async function load({ songId, asked, profileId }: Omit<SingSongProps, 'profile'>
   if (song.error) return { status: 'error' };
   if (!song.data) return { status: 'no-song' };
   const { title, artist, youtube_url: youtubeUrl } = song.data;
-  if (!row) return { status: 'no-chart', title };
+  const info = { id: songId, title, artist, youtubeUrl };
+  const next = service?.value ?? null;
+  if (!row) {
+    // Sin acordes no se sabe el original: hasta que cante, el tono no se ve.
+    const opening = next?.key ?? last?.value ?? 'C';
+    return { status: 'no-chart', song: info, chart: { sections: [], route: [] }, original: opening, opening, keyFailed: false, next, tempo };
+  }
 
   const { chart } = parseChart(row.body);
   const original = row.original_key;
-  if (!arrange(chart, original, resolveRoute(chart, null), null)) return { status: 'short-chart', title };
-
-  const next = service?.value ?? null;
+  const status = arrange(chart, original, resolveRoute(chart, null), null) ? 'ready' : 'short-chart';
   const opening = openingKey({ asked, next: next?.key ?? null, last: last?.value ?? null, original });
   const chosen = openingKey({ asked, next: null, last: null, original }) === asked;
-  return { status: 'ready', song: { id: songId, title, artist, youtubeUrl }, chart, original, opening, keyFailed: !chosen && (!service || !last), next, tempo };
+  return { status, song: info, chart, original, opening, keyFailed: !chosen && (!service || !last), next, tempo };
 }
 
 export default function SingSong(props: SingSongProps) {
-  const { songId, asked, profile } = props;
+  const { songId, asked, profile, finding = false, backHref = '/cantar' } = props;
   const profileId = profile.id;
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const [singing, setSinging] = useState(finding);
 
   useEffect(() => {
     let cancelled = false;
@@ -77,7 +95,7 @@ export default function SingSong(props: SingSongProps) {
     };
   }, [songId, asked, profileId, attempt]);
 
-  if (loaded?.status === 'ready') {
+  if (loaded && 'song' in loaded && (loaded.status === 'ready' || singing)) {
     const { song, chart, original, opening, keyFailed, next, tempo } = loaded;
     return (
       <SingScreen
@@ -89,12 +107,14 @@ export default function SingSong(props: SingSongProps) {
         next={next}
         tempo={tempo}
         profile={profile}
+        finding={singing}
+        backHref={backHref}
       />
     );
   }
 
   return (
-    <SingFrame title={loaded && 'title' in loaded ? loaded.title : ''}>
+    <SingFrame title={loaded && 'song' in loaded ? loaded.song.title : ''} backHref={backHref}>
       {!loaded ? (
         <SingLoading />
       ) : loaded.status === 'error' ? (
@@ -114,7 +134,7 @@ export default function SingSong(props: SingSongProps) {
           }
         />
       ) : loaded.status === 'no-song' ? (
-        <EmptyState title='No encontramos esa canción' description='Puede que la hayan borrado.' action={<Another />} />
+        <EmptyState title='No encontramos esa canción' description='Puede que la hayan borrado.' action={<Another href={backHref} />} />
       ) : (
         <>
           <EmptyState
@@ -122,7 +142,7 @@ export default function SingSong(props: SingSongProps) {
             description={
               loaded.status === 'no-chart'
                 ? 'El piano toca los acordes de la canción. Cargalos y vas a poder cantarla.'
-                : 'Para cantar con el piano hacen falta la letra y al menos cuatro acordes.'
+                : 'Para Modo ensayo hacen falta la letra y al menos cuatro acordes.'
             }
             action={
               <div className='flex flex-wrap justify-center gap-3'>
@@ -131,7 +151,10 @@ export default function SingSong(props: SingSongProps) {
                   className='inline-flex h-11 items-center justify-center rounded-xl bg-button px-4 text-[15px] font-semibold text-white hover:brightness-110'>
                   {loaded.status === 'no-chart' ? 'Cargar los acordes' : 'Completar los acordes'}
                 </Link>
-                <Another />
+                <Button variant='secondary' icon={Mic} onClick={() => setSinging(true)}>
+                  Sacar mi tono cantando
+                </Button>
+                <Another href={backHref} />
               </div>
             }
           />
@@ -141,10 +164,10 @@ export default function SingSong(props: SingSongProps) {
   );
 }
 
-function Another() {
+function Another({ href }: { href: string }) {
   return (
     <Link
-      href='/cantar'
+      href={href}
       className='inline-flex h-11 items-center justify-center rounded-xl border border-border-strong px-4 text-[15px] font-semibold text-text hover:bg-surface-2'>
       Elegir otra canción
     </Link>

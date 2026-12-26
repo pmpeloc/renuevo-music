@@ -1,4 +1,4 @@
-/** La canción de la maqueta de «Cantar con el piano», con letra inventada, en el formato de la app. */
+/** La canción de la maqueta de Modo ensayo, con letra inventada, en el formato de la app. */
 export const SONG = `{orden: V1 V2 C}
 {Verso 1}
 [C]Cuando llega la ma[G]ñana

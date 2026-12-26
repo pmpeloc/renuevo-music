@@ -4,6 +4,8 @@ import Skeleton from '@/components/ui/Skeleton';
 
 type SingFrameProps = {
   title?: string;
+  /** La lista de donde se elige la canción. */
+  backHref?: string;
   /** Tono y capo. */
   details?: ReactNode;
   /** Abre los ajustes. Sin esto no aparecen. */
@@ -16,10 +18,10 @@ type SingFrameProps = {
 };
 
 /** La pantalla entera, sin el menú: la letra se queda con todo el lugar que se pueda. */
-export default function SingFrame({ title = '', details, onSettings, strip, dock, children }: SingFrameProps) {
+export default function SingFrame({ title = '', backHref = '/cantar', details, onSettings, strip, dock, children }: SingFrameProps) {
   return (
     <div className='fixed inset-0 flex flex-col bg-bg'>
-      <PlayHeader backHref='/cantar' backLabel='Elegir otra canción' title={title} details={details} onView={onSettings}>
+      <PlayHeader backHref={backHref} backLabel='Elegir otra canción' title={title} details={details} onView={onSettings}>
         {strip}
       </PlayHeader>
       <main

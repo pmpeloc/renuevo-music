@@ -23,6 +23,7 @@ const lines = read(`${SING}/LyricLines.tsx`);
 const sound = read(`${SING}/SoundPanel.tsx`);
 const reading = read('src/components/settings/ReadingOptions.tsx');
 const fixing = read(`${SING}/FixTiming.tsx`);
+const list = read(`${SING}/SongList.tsx`);
 const picker = read(`${SING}/SongPicker.tsx`);
 
 // ------------------------------------------------------------
@@ -257,13 +258,24 @@ test('probar tonos es privado: solo confirmar lo guarda en el servicio y avisa a
   assert.equal(screen.match(/notifyTeam\(/g).length, 1);
   const confirm = screen.slice(screen.indexOf('async function confirmKey'), screen.indexOf('const undecided'));
   assert.match(confirm, /changeServiceKey\([\s\S]*if \(result\) return false;[\s\S]*notifyTeam\(/);
-  const move = screen.slice(screen.indexOf('function move('), screen.indexOf('async function confirmKey'));
+  const move = screen.slice(screen.indexOf('function changeKey('), screen.indexOf('async function confirmKey'));
   assert.doesNotMatch(move, /changeServiceKey|notifyTeam|confirmKey/);
   assert.match(screen, /\{mine && \(\s*<SingKeyBar/);
 });
 
-test('lo grabado o cantado no se guarda ni se manda: la pantalla no usa el micrófono', () => {
-  for (const file of readdirSync(SING)) assert.doesNotMatch(read(join(SING, file)), /getUserMedia|MediaRecorder|record/i, file);
+test('lo cantado no se guarda ni se manda: las pantallas llegan al micrófono solo por `useListener`', () => {
+  for (const file of readdirSync(SING)) {
+    const source = read(join(SING, file));
+    assert.doesNotMatch(source, /getUserMedia|MediaRecorder|startRecorder|createListener/, file);
+    if (source.includes('useListener(')) assert.match(source, /Tu voz no se guarda ni se envía/, file);
+  }
+  // Por donde pasan las muestras no hay pedidos, archivos ni nada que se guarde.
+  const heard = readdirSync('src/lib/voice').map((file) => `src/lib/voice/${file}`);
+  for (const file of [...heard, 'src/lib/sing/find.ts', 'src/hooks/useListener.ts', `${SING}/FindKey.tsx`, `${SING}/MeasureVoice.tsx`])
+    assert.doesNotMatch(read(file), /\bfetch\(|XMLHttpRequest|sendBeacon|new Blob|FormData|localStorage|indexedDB|supabase/, file);
+  // Las muestras entran a `analyze` y no salen: el resultado son notas y tonos.
+  assert.match(read(`${SING}/FindKey.tsx`), /analyze: \(samples, sampleRate\) => hearKey\(samples, sampleRate, hints\),/);
+  assert.match(read(`${SING}/MeasureVoice.tsx`), /analyze: heldNote,/);
 });
 
 test('al salir cierra el sonido', () => {
@@ -343,7 +355,9 @@ test('los acordes van sobre la letra, en la notación que elija cada uno, o no v
 test('sin acordes lo dice y ofrece cargarlos o elegir otra', () => {
   assert.match(loader, /Esta canción todavía no tiene acordes/);
   assert.match(loader, /editHref\(\{ songId/);
-  assert.match(loader, /href='\/cantar'/);
+  assert.match(loader, /backHref = '\/cantar'/);
+  assert.match(loader, /<Another href=\{backHref\}/);
+  assert.match(loader, /Sacar mi tono cantando/);
 });
 
 test('sin tiempos guardados, o si no se pudieron leer, igual se canta', () => {
@@ -357,8 +371,10 @@ test('sin parámetros se elige una canción; con una canción, se canta', () => 
   assert.match(page, /params\.get\('cancion'\)/);
   assert.match(page, /params\.get\('tono'\)/);
   assert.match(page, /key=\{songId\}/);
-  assert.match(picker, /Tus próximas canciones/);
-  assert.match(picker, /<SongSearch/);
+  assert.match(picker, /title='Modo ensayo'/);
+  assert.match(picker, /<SongList/);
+  assert.match(list, /Tus próximas canciones/);
+  assert.match(list, /<SongSearch/);
 });
 
 test('Inicio invita a cantar, en prueba, debajo del próximo servicio', () => {
@@ -367,7 +383,7 @@ test('Inicio invita a cantar, en prueba, debajo del próximo servicio', () => {
   assert.ok(home.indexOf('<NextServiceCard') < home.indexOf('<SingCard'));
   assert.ok(home.indexOf('<SingCard') < home.indexOf("'semana-titulo'"));
   assert.match(card, /href='\/cantar'/);
-  for (const text of ['Cantar con el piano', 'Elegí una canción y encontrá tu tono', 'En prueba']) assert.ok(card.includes(text), text);
+  for (const text of ['Modo ensayo', 'Cantá con el piano y encontrá tu tono', 'En prueba']) assert.ok(card.includes(text), text);
 });
 
 test('una versión nueva no recarga la app en plena canción', () => {
@@ -383,7 +399,7 @@ test('«Empezar» toca la canción desde el primer compás, con su introducción
 test('«Pista lista» se marca acá, se ve en la lista y es aparte de los acordes', () => {
   assert.ok(sound.includes('Marcar la pista como lista'));
   assert.match(sound, /Los acordes se revisan aparte/);
-  assert.match(picker, /Pista lista/);
+  assert.match(list, /Pista lista/);
   assert.match(screen, /await saveReady\(/);
 });
 

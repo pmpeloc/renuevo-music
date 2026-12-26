@@ -7,7 +7,7 @@ export default function ServiceWorkerRegister() {
   const pendingReload = useRef(false);
   // En plena reunión no se recarga nada: la versión nueva espera a que se salga de «Tocar». Tampoco mientras cantan ni
   // con los acordes abiertos, porque se perdería lo que se está escribiendo.
-  const playing = ['/tocar', '/cantar', '/acordes'].includes(usePathname());
+  const playing = ['/tocar', '/cantar', '/registro-vocal', '/acordes'].includes(usePathname());
   const playingRef = useRef(playing);
 
   function reloadWhenPossible() {

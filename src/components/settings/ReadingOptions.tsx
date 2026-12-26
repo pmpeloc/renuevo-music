@@ -24,7 +24,7 @@ type ReadingOptionsProps<T extends string> = {
   editHref: string;
 };
 
-/** Cómo se lee una canción. Es lo mismo, y en el mismo orden, al tocar y al cantar con el piano. */
+/** Cómo se lee una canción. Es lo mismo, y en el mismo orden, al tocar y en Modo ensayo. */
 export default function ReadingOptions<T extends string>({ content, prefs, onPrefs, chart, original, sounding, capo, onCapo, size, editHref }: ReadingOptionsProps<T>) {
   return (
     <>

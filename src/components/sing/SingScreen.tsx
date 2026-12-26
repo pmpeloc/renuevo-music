@@ -1,5 +1,7 @@
 'use client';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
+import { Mic } from 'lucide-react';
 import { DetailChip } from '@/components/play/PlayHeader';
 import RouteBar from '@/components/play/RouteBar';
 import ReadingOptions from '@/components/settings/ReadingOptions';
@@ -11,13 +13,14 @@ import { useLeaveGuard } from '@/hooks/useLeaveGuard';
 import { useWakeLock } from '@/hooks/useWakeLock';
 import type { Chart } from '@/lib/chart';
 import { editHref } from '@/lib/chartLinks';
-import { shiftKey } from '@/lib/chords';
+import { isMinor, shiftKey } from '@/lib/chords';
 import { notifyTeam } from '@/lib/notifyTeam';
 import { bothNames, keyName } from '@/lib/playView';
 import { resolveRoute } from '@/lib/route';
-import { arrange, chordRows, signatureOf, type Timing } from '@/lib/sing/arrange';
+import { arrange, chordRows, practice, signatureOf, type Timing } from '@/lib/sing/arrange';
 import { createBand, type Band, type BandState, type Count, type Mix } from '@/lib/sing/band';
 import { BPM_STEP, USUAL_BPM, nextBpm, tempoText } from '@/lib/sing/choose';
+import { hintsOf, notebook, type Found } from '@/lib/sing/find';
 import { changeServiceKey } from '@/lib/serviceKey';
 import { loadMix, saveMix } from '@/lib/sing/mix';
 import { rememberKey, rememberedKey } from '@/lib/sing/myKey';
@@ -25,8 +28,11 @@ import type { NextTime } from '@/lib/singStore';
 import { loadTempo, saveReady } from '@/lib/tempoStore';
 import { firstName, formatDate } from '@/lib/utils';
 import { SIZE_RANGE, loadPrefs, savePrefs, type ViewPrefs } from '@/lib/viewPrefs';
+import { updateAttempt } from '@/lib/voiceStore';
 import type { MusicalKey, Profile, SongTempo } from '@/types';
+import FindKey from './FindKey';
 import FixTiming from './FixTiming';
+import FoundKey from './FoundKey';
 import LyricLines, { type Painter } from './LyricLines';
 import SingDock from './SingDock';
 import SingFrame from './SingFrame';
@@ -39,6 +45,7 @@ export type SavedTempo = (Pick<SongTempo, 'bpm' | 'timing'> & Partial<Pick<SongT
 
 type SingScreenProps = {
   song: SongInfo;
+  /** Si no alcanza para acompañar, el tono sale de cantar y el piano toca una vuelta de acordes. */
   chart: Chart;
   original: MusicalKey;
   /** El tono en que abre. */
@@ -49,6 +56,9 @@ type SingScreenProps = {
   next: NextTime | null;
   tempo: SavedTempo;
   profile: Profile;
+  /** Empieza cantando, para sacar el tono. */
+  finding?: boolean;
+  backHref?: string;
 };
 
 const CONTENT = [
@@ -67,7 +77,7 @@ const PROBLEMS = {
   blocked: 'El navegador no dejó sonar el piano. Empezá de nuevo.',
 };
 
-export default function SingScreen({ song, chart, original, opening, keyFailed, next, tempo, profile }: SingScreenProps) {
+export default function SingScreen({ song, chart, original, opening, keyFailed, next, tempo, profile, finding = false, backHref = '/cantar' }: SingScreenProps) {
   const profileId = profile.id;
   // La dirige esta persona: su capo es el mismo acá y en el servicio, y el tono lo confirma acá.
   const mine = next?.mine ? next : null;
@@ -95,14 +105,21 @@ export default function SingScreen({ song, chart, original, opening, keyFailed, 
   // Los compases de música que faltan para volver a cantar.
   const [rest, setRest] = useState<number | null>(null);
   const [problem, setProblem] = useState<keyof typeof PROBLEMS | null>(null);
-  const [panel, setPanel] = useState<'settings' | 'fix' | null>(null);
+  const [panel, setPanel] = useState<'settings' | 'fix' | 'find' | null>(finding ? 'find' : null);
+  // Lo que salió de cantar, y en cuál de las opciones se supone que cantó.
+  const [found, setFound] = useState<Found | null>(null);
+  const [sungIn, setSungIn] = useState<MusicalKey | null>(null);
+  const note = useMemo(() => found && notebook(found.attempt, updateAttempt), [found]);
   const bandRef = useRef<Band | null>(null);
   const painter = useRef<Painter>(null);
 
   const known = saved === 'failed' ? null : saved;
   const route = useMemo(() => resolveRoute(chart, null), [chart]);
   const signature = useMemo(() => signatureOf(chart), [chart]);
-  const arrangement = useMemo(() => arrange(chart, original, route, known?.timing ?? null)!, [chart, original, route, known]);
+  const written = useMemo(() => arrange(chart, original, route, known?.timing ?? null), [chart, original, route, known]);
+  const minor = isMinor(key);
+  const arrangement = useMemo(() => written ?? practice(minor), [written, minor]);
+  const hints = useMemo(() => hintsOf(chart, original), [chart, original]);
 
   const [ready, setReady] = useState({ on: tempo !== 'failed' && Boolean(tempo?.ready_at), saving: false, failed: false });
   const rows = useMemo(() => chordRows(chart, route), [chart, route]);
@@ -150,6 +167,7 @@ export default function SingScreen({ song, chart, original, opening, keyFailed, 
     setRest(null);
     setLine(from);
     painter.current?.clear();
+    void note?.({ status: 'sung', used: key });
     void bandRef.current?.play(what, from, { key, bpm: tempo, mix });
   }
 
@@ -165,12 +183,28 @@ export default function SingScreen({ song, chart, original, opening, keyFailed, 
     if (sounding) bandRef.current?.update(change);
   }
 
-  function move(semitones: number) {
-    const next = shiftKey(key, semitones);
+  function changeKey(next: MusicalKey) {
     setKey(next);
     if (keySave === 'failed') setKeySave(null);
     if (!mine) rememberKey(profileId, song.id, { key: next, from: opening });
     tell({ key: next });
+    if (sounding) void note?.({ used: next });
+  }
+
+  const move = (semitones: number) => changeKey(shiftKey(key, semitones));
+
+  function find() {
+    stop();
+    setProblem(null);
+    setLine(null);
+    setPanel('find');
+  }
+
+  function openFound(next: Found) {
+    setFound(next);
+    setSungIn(next.options[0].key);
+    changeKey(next.options[0].key);
+    setPanel(null);
   }
 
   /** Recién acá lo ve el equipo. `true` si quedó guardado. */
@@ -247,9 +281,55 @@ export default function SingScreen({ song, chart, original, opening, keyFailed, 
   const parts = useMemo(() => lines.flatMap(({ part }, i) => (part ? [{ id: String(i), title: part, line: i, lines: [] }] : [])), [lines]);
   const active = line === null ? -1 : parts.findLastIndex((part) => part.line <= line);
 
+  const leaving = (
+    <Sheet
+      open={guard.leaving}
+      onClose={guard.stay}
+      title={`¿Vas a cantar en ${bothNames(key)}?`}
+      footer={
+        <div className='flex flex-col gap-2'>
+          <Button
+            variant='primary'
+            size='lg'
+            loading={keySave === 'saving'}
+            onClick={async () => {
+              if (await confirmKey()) guard.leave();
+              else guard.stay();
+            }}>
+            Sí, cantar en {bothNames(key)}
+          </Button>
+          <Button variant='secondary' size='lg' disabled={keySave === 'saving'} onClick={guard.leave}>
+            No, solo estaba probando
+          </Button>
+        </div>
+      }>
+      <p className='text-[15px] text-muted'>
+        {mine && `Por ahora, para el ${shortDay(mine.date)} el equipo ve ${confirmed ? bothNames(confirmed) : 'la canción sin tono'}.`}
+      </p>
+    </Sheet>
+  );
+
+  if (panel === 'find' || (!written && !found)) {
+    return (
+      <>
+        <FindKey
+          songId={song.id}
+          title={song.title}
+          profileId={profileId}
+          hints={hints}
+          chart={chart}
+          backHref={backHref}
+          onFound={openFound}
+          onSkip={written || found ? () => setPanel(null) : undefined}
+        />
+        {leaving}
+      </>
+    );
+  }
+
   if (panel === 'fix') {
     return (
-      <SingFrame title={song.title}>
+      <SingFrame title={song.title} backHref={backHref}>
         <Problem problem={problem} />
         <FixTiming
           songId={song.id}
@@ -276,6 +356,7 @@ export default function SingScreen({ song, chart, original, opening, keyFailed, 
   return (
     <SingFrame
       title={song.title}
+      backHref={backHref}
       onSettings={() => setPanel('settings')}
       details={
         <>
@@ -303,7 +384,7 @@ export default function SingScreen({ song, chart, original, opening, keyFailed, 
               </p>
             )}
           </div>
-          {phase !== 'loading' && count === null && (
+          {written && phase !== 'loading' && count === null && (
             <RouteBar sections={parts} route={parts.map(({ id }) => id)} names={prefs.sections} active={active} onGo={(i) => play(parts[i].line)} />
           )}
         </>
@@ -349,7 +430,28 @@ export default function SingScreen({ song, chart, original, opening, keyFailed, 
       <Problem problem={problem} />
       {/* Con el piano parado: mientras suena, el lugar es de la letra. */}
       {!sounding && <SongSource song={song} />}
-      {!started && (
+      {found && sungIn && (
+        <FoundKey
+          hidden={sounding}
+          found={found}
+          sungIn={sungIn}
+          sounding={key}
+          notation={notation}
+          profile={profile}
+          onPick={(next) => {
+            setSungIn(next);
+            changeKey(next);
+          }}
+          onMove={changeKey}
+          onReal={async (real) => (await note?.({ real_key: real })) ?? false}
+        />
+      )}
+      {!sounding && (
+        <Button variant='secondary' icon={Mic} onClick={find} className='shrink-0 self-start'>
+          {found ? 'Cantar de nuevo' : 'No sé mi tono'}
+        </Button>
+      )}
+      {!started && written && (
         <div className='shrink-0 px-1 text-[15px] leading-normal'>
           <p className='text-muted'>Escuchá el tono, esperá la cuenta y cantá. Para ir a una parte, tocala arriba o en la letra.</p>
           {next && (
@@ -359,67 +461,59 @@ export default function SingScreen({ song, chart, original, opening, keyFailed, 
                 : `Está en el servicio del ${dayOf(next.date)}: el tono que elijas acá queda solo para vos.`}
             </p>
           )}
-          {keyFailed && <p className='mt-1 text-warning'>No pudimos ver en qué tono la cantás. Fijate que sea el tuyo.</p>}
+          {keyFailed && !found && <p className='mt-1 text-warning'>No pudimos ver en qué tono la cantás. Fijate que sea el tuyo.</p>}
         </div>
       )}
-      <LyricLines
-        painter={painter}
-        // Con acordes cambia de alto: vuelve a acomodarse en la línea que toca.
-        key={`${singChords}-${singSize}`}
-        size={singSize}
-        chords={singChords ? { rows, view: { original, sounding: key, capo, notation, simple: prefs.chords === 'simple' } } : null}
-        lines={lines} current={line} rest={sounding ? rest : null} onSing={(from) => play(from)} />
-      <SettingsSheet
-        open={panel === 'settings'}
-        onClose={() => setPanel(null)}
-        reading={
-          <ReadingOptions
-            content={{ options: CONTENT, value: singChords ? 'both' : 'lyrics', onPick: (content) => changePrefs({ singChords: content === 'both' }) }}
-            prefs={prefs}
-            onPrefs={changePrefs}
-            chart={chart}
-            original={original}
-            sounding={key}
-            capo={capo}
-            onCapo={(next) => changeCapo(song.id, next, guestItem)}
-            size={{
-              value: singSize,
-              onLess: singSize > SIZE_RANGE.min && (() => changePrefs({ singSize: singSize - 2 })),
-              onMore: singSize < SIZE_RANGE.max && (() => changePrefs({ singSize: singSize + 2 })),
+      {written ? (
+        <>
+          <LyricLines
+            painter={painter}
+            // Con acordes cambia de alto: vuelve a acomodarse en la línea que toca.
+            key={`${singChords}-${singSize}`}
+            size={singSize}
+            chords={singChords ? { rows, view: { original, sounding: key, capo, notation, simple: prefs.chords === 'simple' } } : null}
+            lines={lines} current={line} rest={sounding ? rest : null} onSing={(from) => play(from)} />
+          <SettingsSheet
+            open={panel === 'settings'}
+            onClose={() => setPanel(null)}
+            reading={
+              <ReadingOptions
+                content={{ options: CONTENT, value: singChords ? 'both' : 'lyrics', onPick: (content) => changePrefs({ singChords: content === 'both' }) }}
+                prefs={prefs}
+                onPrefs={changePrefs}
+                chart={chart}
+                original={original}
+                sounding={key}
+                capo={capo}
+                onCapo={(next) => changeCapo(song.id, next, guestItem)}
+                size={{
+                  value: singSize,
+                  onLess: singSize > SIZE_RANGE.min && (() => changePrefs({ singSize: singSize - 2 })),
+                  onMore: singSize < SIZE_RANGE.max && (() => changePrefs({ singSize: singSize + 2 })),
+                }}
+                editHref={editHref({ songId: song.id })}
+              />
+            }
+            own={{
+              label: 'Sonido',
+              content: <SoundPanel mix={mix} onMix={changeMix} pista={{ onFix: openFix, ready, onReady: changeReady }} />,
             }}
-            editHref={editHref({ songId: song.id })}
           />
-        }
-        own={{
-          label: 'Sonido',
-          content: <SoundPanel mix={mix} onMix={changeMix} onFix={openFix} ready={ready} onReady={changeReady} />,
-        }}
-      />
-      <Sheet
-        open={guard.leaving}
-        onClose={guard.stay}
-        title={`¿Vas a cantar en ${bothNames(key)}?`}
-        footer={
-          <div className='flex flex-col gap-2'>
-            <Button
-              variant='primary'
-              size='lg'
-              loading={keySave === 'saving'}
-              onClick={async () => {
-                if (await confirmKey()) guard.leave();
-                else guard.stay();
-              }}>
-              Sí, cantar en {bothNames(key)}
-            </Button>
-            <Button variant='secondary' size='lg' disabled={keySave === 'saving'} onClick={guard.leave}>
-              No, solo estaba probando
-            </Button>
+        </>
+      ) : (
+        <>
+          <div className='shrink-0 px-1 text-[15px] leading-normal text-text'>
+            <p>Esta canción no tiene los acordes completos: el piano toca una vuelta de acordes comunes en ese tono. Cantá encima.</p>
+            <Link href={editHref({ songId: song.id })} className='inline-flex min-h-11 items-center font-semibold text-accent-text hover:underline'>
+              Cargar los acordes
+            </Link>
           </div>
-        }>
-        <p className='text-[15px] text-muted'>
-          {mine && `Por ahora, para el ${shortDay(mine.date)} el equipo ve ${confirmed ? bothNames(confirmed) : 'la canción sin tono'}.`}
-        </p>
-      </Sheet>
+          <Sheet open={panel === 'settings'} onClose={() => setPanel(null)} title='Sonido'>
+            <SoundPanel mix={mix} onMix={changeMix} />
+          </Sheet>
+        </>
+      )}
+      {leaving}
     </SingFrame>
   );
 }

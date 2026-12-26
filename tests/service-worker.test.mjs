@@ -211,7 +211,7 @@ test('lo que se le pide a Supabase no pasa por la caché: un tono guardado no pu
 
 test('una versión nueva no recarga «Tocar»: espera a que se salga', () => {
   const register = read('src/components/ServiceWorkerRegister.tsx');
-  assert.match(register, /\['\/tocar', '\/cantar', '\/acordes'\]\.includes\(usePathname\(\)\)/);
+  assert.match(register, /\['\/tocar', '\/cantar', '\/registro-vocal', '\/acordes'\]\.includes\(usePathname\(\)\)/);
   assert.equal(register.match(/location\.reload/g).length, 1);
   assert.match(register, /if \(playingRef\.current\)/);
 });

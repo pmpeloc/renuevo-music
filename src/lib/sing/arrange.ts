@@ -428,3 +428,23 @@ export function startAt(arrangement: Arrangement, line: number): { bar: number; 
   }
   return { bar, skip, lead };
 }
+
+/** Las vueltas más comunes, desde la tónica: I–V–vi–IV, y en menor i–VI–III–VII. */
+const COMMON = {
+  major: [[0, ''], [7, ''], [9, 'm'], [5, '']],
+  minor: [[0, 'm'], [8, ''], [3, ''], [10, '']],
+} as const;
+
+/** Para probar un tono en una canción sin acordes cargados: una vuelta de ocho, un compás cada uno, para cantar encima. */
+export function practice(minor: boolean): Arrangement {
+  const turn = COMMON[minor ? 'minor' : 'major'];
+  const chords = [...turn, ...turn].map(([root, quality]): SingChord => ({ root, steps: triad(quality), bass: root }));
+  return {
+    bars: [
+      { chord: chords[0], beats: USUAL_BEATS, entries: [] },
+      ...chords.map((chord, i): Bar => ({ chord, beats: USUAL_BEATS, entries: i ? [] : [{ line: 0, beat: 0 }], ...(i % turn.length === 0 && { down: true as const }) })),
+    ],
+    lines: [{ text: '', part: 'Vuelta de acordes', music: true }],
+    signature: '',
+  };
+}
