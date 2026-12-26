@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import test from 'node:test';
 
+import { CADENA_DE, CADENAS, PANEO, REVERB, sala, VOLUMEN } from '../docs/duet/maquetas/percusion/sonido.mjs';
 import { parseChart } from '../src/lib/chart.ts';
 import { arrange } from '../src/lib/sing/arrange.ts';
 import { createPicker, DETUNE, hitGain, hitsIn, layerOf, measuresOf, rhythmOf } from '../src/lib/sing/percussion.ts';
+import { createPercussion, smallRoom } from '../src/lib/sing/percussionSound.ts';
 import { SONG } from './helpers/song.mjs';
 
 const read = (path) => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'));
@@ -83,4 +85,82 @@ test('el arreglo lleva el nombre de cada parte y el ritmo que eligieron', () => 
   assert.equal('rhythm' in song, false);
   // Es de la canción, como `feel`: vale aunque cambien los acordes.
   assert.equal(arrange(chart, 'C', chart.route, { signature: 'otra', beats: {}, rhythm: 'fast' }).rhythm, 'fast');
+});
+
+// ------------------------------------------------------------
+// Los golpes grabados y la mesa
+// ------------------------------------------------------------
+
+test('los golpes grabados están enteros en la app', () => {
+  assert.equal(statSync('public/piano/percusion.bin').size, 505001);
+  const takes = Object.values(read('../src/lib/sing/golpes.json')).flat(2);
+  assert.equal(takes.length, 93);
+  for (const { de, a } of takes) assert.ok(de >= 0 && de < a && a <= 505001, `${de} a ${a}`);
+});
+
+test('la sala suena igual que en la maqueta, a cualquier frecuencia', () => {
+  for (const rate of [44100, 48000])
+    for (const channel of [0, 1]) {
+      const reference = sala(channel, rate);
+      const room = smallRoom(channel, rate);
+      assert.equal(room.length, reference.length);
+      assert.ok(room.every((value, i) => Math.abs(value - reference[i]) < 1e-6), `${rate} Hz, canal ${channel}`);
+    }
+});
+
+test('cada golpe pasa por los filtros, el paneo y los volúmenes de la maqueta', () => {
+  const node = (extra) => ({ ...extra, to: [], connect(next) { this.to.push(next); } });
+  const param = (value) => ({ value, setTargetAtTime(next) { this.value = next; } });
+  const master = node({});
+  const joined = (made, to) => (to && made.connect(to), made);
+  const convolvers = [];
+  const context = {
+    currentTime: 5,
+    sampleRate: 8000,
+    createConvolver: () => convolvers[convolvers.push(node({})) - 1],
+    createBuffer: (_, length) => ({ data: [new Float32Array(length), new Float32Array(length)], getChannelData(channel) { return this.data[channel]; } }),
+    createBufferSource: () => node({ playbackRate: param(1), start(...at) { this.at = at; }, stop() { this.cut = true; } }),
+  };
+  const desk = {
+    context, master, sounding: new Set(),
+    gain: (value, to) => joined(node({ gain: param(value) }), to),
+    filter: (type, frequency, boost, to, q = 0) => joined(node({ eq: [type, frequency, q, boost] }), to),
+    pan: (value, to) => joined(node({ pan: value }), to),
+  };
+  const take = (gain) => [{ buffer: {}, offset: 0.03, attack: 0.004, gain }];
+  const kit = Object.fromEntries('GAMtiSZF'.split('').map((kind) => [kind, [take(0.5)]]));
+  const table = createPercussion(desk, kit);
+  table.mix(1, 'off');
+  assert.equal(convolvers.length, 0);
+  table.mix(1, 'more');
+  assert.equal(convolvers.length, 1);
+  assert.equal(convolvers[0].normalize, false);
+
+  for (const kind of 'GAMtiSZF') {
+    const instrument = 'SZF'.includes(kind) ? 'shaker' : 'cajon';
+    const hit = { instrument, kind, step: 0, shift: 0, v: 0.8, f: 0.9 };
+    const cancel = table.hit(hit, 6, createPicker());
+    const source = [...desk.sounding].at(-1);
+    assert.deepEqual(source.at, [6 - 0.004, 0.03]);
+    const chain = CADENAS[CADENA_DE[kind]];
+    let at = source.to[0].to[0];
+    for (const eq of chain.filtros) {
+      assert.deepEqual(at.eq, eq, kind);
+      at = at.to[0];
+    }
+    near(at.gain.value, 10 ** (chain.nivel / 20), kind);
+    at = at.to[0];
+    if (instrument === 'shaker') {
+      assert.equal(at.pan, PANEO.shaker);
+      at = at.to[0];
+    }
+    assert.equal(at.gain.value, VOLUMEN[instrument]);
+    const [dry, send] = at.to;
+    assert.equal(dry, master);
+    near(send.gain.value, REVERB.envio[instrument] * REVERB.nivel.mas, kind);
+    assert.deepEqual([send.to[0].eq, send.to[0].to[0].eq], REVERB.filtros);
+    assert.equal(send.to[0].to[0].to[0], convolvers[0]);
+    cancel();
+    assert.ok(source.cut);
+  }
 });

@@ -153,16 +153,17 @@ const storage = (value) => ({
 });
 
 test('cada persona tiene su sonido, y mientras no elige, el que tenía el dispositivo; lo dañado vuelve al de fábrica', () => {
-  assert.deepEqual(DEFAULT_MIX, { pad: 6, click: 6, clickStart: true, clickAlways: false });
+  assert.deepEqual(DEFAULT_MIX, { pad: 6, click: 6, clickStart: true, clickAlways: false, cajon: false, shaker: false, percussion: 6, reverb: 'soft' });
   const saved = storage();
   assert.deepEqual(loadMix('ana', saved), DEFAULT_MIX);
-  saveMix('ana', { pad: 0, click: 10, clickStart: false, clickAlways: true }, saved);
-  assert.deepEqual(loadMix('ana', saved), { pad: 0, click: 10, clickStart: false, clickAlways: true });
+  const chosen = { pad: 0, click: 10, clickStart: false, clickAlways: true, cajon: true, shaker: true, percussion: 0, reverb: 'off' };
+  saveMix('ana', chosen, saved);
+  assert.deepEqual(loadMix('ana', saved), chosen);
   const both = { [MIX_KEY]: '{"pad":2}', [`${MIX_KEY}:ana`]: '{"pad":9,"clickStart":false}' };
   const shared = { getItem: (key) => both[key] ?? null, setItem() {} };
   assert.deepEqual(loadMix('ana', shared), { ...DEFAULT_MIX, pad: 9, clickStart: false });
   assert.deepEqual(loadMix('beto', shared), { ...DEFAULT_MIX, pad: 2 });
-  for (const broken of ['{', 'null', '[]', '7', '{"pad":11,"click":-1,"clickAlways":"si"}', '{"pad":"6"}'])
+  for (const broken of ['{', 'null', '[]', '7', '{"pad":11,"click":-1,"clickAlways":"si"}', '{"pad":"6"}', '{"cajon":"si","shaker":1,"percussion":11,"reverb":"catedral"}'])
     assert.deepEqual(loadMix('ana', storage(broken)), DEFAULT_MIX, broken);
   assert.deepEqual(loadMix('ana', storage('{"pad":2}')), { ...DEFAULT_MIX, pad: 2 });
   const full = { getItem: () => { throw new Error('bloqueado'); }, setItem: () => { throw new Error('lleno'); } };
