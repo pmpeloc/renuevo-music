@@ -1196,3 +1196,23 @@ test('elegir otro ritmo mientras suena entra en el compás siguiente', async (t)
   };
   sameBeats(heard, [...at('slow', 3, 11), ...at('fast', 11, 99)]);
 });
+
+test('lo que se elige mientras se prepara también vale: callarla, u otro ritmo', async (t) => {
+  const { band, web, heard } = setup(t);
+  const playing = band.play(LONG, 0, ON, 70);
+  band.mute(true);
+  band.update({ rhythm: 'fast' });
+  await playing;
+  await settle();
+  const start = web.context.currentTime + 0.25;
+  web.run(0.25 + 8);
+  assert.equal(hitsOf(web.contexts[0]).length, 0);
+  assert.ok(heard.percussion.every(({ muted }) => muted));
+  band.mute(false);
+  web.run(40);
+  const before = total(LONG.bars.slice(0, LONG.bars.findIndex(({ entries }) => entries.length))) - 3;
+  sameBeats(
+    hitsOf(web.contexts[0]).map(({ kind, time }) => [kind, time - start]),
+    wanted({ ...LONG, rhythm: 'fast' }, 70).filter((hit) => hit.from - before >= 11).map(({ kind, beat }) => [kind, beat - before]),
+  );
+});

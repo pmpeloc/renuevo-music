@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { SongTempo } from '../types/index.ts';
+import type { Rhythm } from './sing/arrange.ts';
 import { supabase } from './supabase.ts';
 
 // En los tests se pasa un cliente simulado.
@@ -31,6 +32,19 @@ export async function saveTempo(
     { onConflict: 'song_id' },
   );
   return !error;
+}
+
+/**
+ * El ritmo de la percusión, para todos. Los tiempos van en la misma columna y se guardan enteros: se leen de nuevo justo antes, para no
+ * pisar lo que otra persona corrigió recién.
+ */
+export async function saveRhythm(songId: string, signature: string, rhythm: Rhythm, profileId: string | null, client: Client = supabase): Promise<boolean> {
+  try {
+    const timing = (await loadTempo(songId, client))?.timing ?? { signature, beats: {} };
+    return await saveTempo(songId, { timing: { ...timing, rhythm } }, profileId, client);
+  } catch {
+    return false;
+  }
 }
 
 /** «Pista lista», para todos: alguien la cantó con el piano y está bien. No toca el tempo ni los tiempos. */

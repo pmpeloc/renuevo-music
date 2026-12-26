@@ -5,7 +5,7 @@ import test from 'node:test';
 // tempoStore usa el cliente de src/lib/supabase.ts, que se crea al importarlo: con valores de prueba no pide nada.
 process.env.NEXT_PUBLIC_SUPABASE_URL ??= 'https://ejemplo.supabase.co';
 process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ??= 'clave-de-prueba';
-const { loadReadySongs, loadTempo, saveReady, saveTempo } = await import('../src/lib/tempoStore.ts');
+const { loadReadySongs, loadTempo, saveReady, saveRhythm, saveTempo } = await import('../src/lib/tempoStore.ts');
 
 const plain = (text) => text.replace(/--.*$/gm, '').replace(/\s+/g, ' ').toLowerCase();
 const raw = readFileSync('supabase/migrations/20261224000000_song_tempo.sql', 'utf8');
@@ -81,6 +81,7 @@ function base(rows = {}, error = null) {
     from(table) {
       assert.equal(table, 'song_tempo');
       return {
+        select: () => ({ eq: (_, id) => ({ maybeSingle: async () => ({ data: rows[id] ?? null, error }) }) }),
         async upsert(row, options) {
           sent.push(row);
           assert.equal(options.onConflict, 'song_id');
@@ -113,6 +114,26 @@ test('guardar manda solo sus columnas, y avisa si falló', async () => {
   assert.equal(db.sent[0].song_id, 'luz');
   assert.equal(db.sent[0].updated_by, null);
   assert.notEqual(db.sent[0].updated_at, 'nunca');
+});
+
+test('elegir el ritmo no pisa lo que otra persona corrigió recién', async () => {
+  const db = base();
+  const signature = 'C\nG';
+  assert.equal(await saveRhythm('luz', signature, 'slow', 'caro', db), true);
+  assert.deepEqual(db.rows.luz.timing, { signature, beats: {}, rhythm: 'slow' });
+
+  const timing = { signature, beats: { 1: 8 }, feel: 'drive', force: { route: 'V', from: [[0, 3]] } };
+  await saveTempo('luz', { bpm: 68, timing }, 'beto', db);
+  assert.equal(await saveRhythm('luz', signature, 'fast', 'caro', db), true);
+  assert.deepEqual(db.rows.luz.timing, { ...timing, rhythm: 'fast' });
+  assert.equal(db.rows.luz.bpm, 68);
+  assert.ok(!('bpm' in db.sent.at(-1)));
+});
+
+test('si no se puede leer lo guardado, el ritmo no se guarda', async () => {
+  const db = base({ luz: { bpm: 68, timing: null } }, { message: 'sin red' });
+  assert.equal(await saveRhythm('luz', 'C', 'fast', 'caro', db), false);
+  assert.equal(db.sent.length, 0);
 });
 
 test('«Pista lista» solo agrega dos columnas vacías, también en una base nueva', () => {

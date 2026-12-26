@@ -142,6 +142,8 @@ export function createBand(o: BandOptions): Band {
   let kit: Kit | null = null;
   let loadingKit = false;
   let muted = false;
+  /** El ritmo que eligieron mientras se preparaba la canción. */
+  let picked: Rhythm | undefined;
 
   const onHide = () => {
     if (document.hidden) finish();
@@ -470,6 +472,7 @@ export function createBand(o: BandOptions): Band {
       if (closed) return;
       const mine = turn;
       state = { ...next };
+      picked = undefined;
       try {
         stage ??= open();
       } catch {
@@ -514,7 +517,7 @@ export function createBand(o: BandOptions): Band {
       song = {
         arrangement: top.arrangement,
         drums: drummed
-          ? { arrangement, original, measures: null, pick: createPicker(), shift, from: Math.max(first, position + skip) + shift, next: 0, waiting: [], struck: [], spans: [] }
+          ? { arrangement: picked ? { ...arrangement, rhythm: picked } : arrangement, original, measures: null, pick: createPicker(), shift, from: Math.max(first, position + skip) + shift, next: 0, waiting: [], struck: [], spans: [] }
           : null,
         bar,
         time: start + 0.2,
@@ -541,6 +544,7 @@ export function createBand(o: BandOptions): Band {
       const before = state?.mix;
       state = { ...state, ...change };
       if (change.mix) stage?.sound?.mix(change.mix);
+      if (rhythm) picked = rhythm;
       const { drums } = song ?? {};
       if (!drums) return;
       if (rhythm) {
@@ -552,7 +556,7 @@ export function createBand(o: BandOptions): Band {
       if (rhythm || switched) retake();
     },
     mute(next) {
-      if (!song || muted === next) return;
+      if (!stage || muted === next) return;
       muted = next;
       retake();
     },

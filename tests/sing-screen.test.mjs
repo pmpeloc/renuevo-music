@@ -261,7 +261,7 @@ test('probar tonos es privado: solo confirmar lo guarda en el servicio y avisa a
   assert.match(confirm, /changeServiceKey\([\s\S]*if \(result\) return false;[\s\S]*notifyTeam\(/);
   const move = screen.slice(screen.indexOf('function changeKey('), screen.indexOf('async function confirmKey'));
   assert.doesNotMatch(move, /changeServiceKey|notifyTeam|confirmKey/);
-  assert.match(screen, /\{mine && \(\s*<SingKeyBar/);
+  assert.match(screen, /\{mine && !\(drumming && keySettled\) && \(\s*<SingKeyBar/);
 });
 
 test('lo cantado no se guarda ni se manda: las pantallas llegan al micrófono solo por `useListener`', () => {
@@ -423,8 +423,35 @@ test('corregir los tiempos no le saca el 6/8 a la canción', () => {
   assert.deepEqual(tempoChange({ ...saved, timing: { ...saved.timing, half: [1] } }, signature, { bpm: 165, beats: { 1: 3 } }).timing.half, [1]);
   assert.equal(tempoChange({ ...saved, timing: { ...saved.timing, sound: 'organ' } }, signature, { bpm: 165, beats: { 1: 3 } }).timing.sound, 'organ');
   assert.deepEqual(tempoChange({ ...saved, timing: { ...saved.timing, rise: [[0, 1]] } }, signature, { bpm: 165, beats: { 1: 3 } }).timing.rise, [[0, 1]]);
+  assert.equal(tempoChange({ ...saved, timing: { ...saved.timing, rhythm: 'fast' } }, 'D\nA', { bpm: 165, beats: { 1: 3 } }).timing.rhythm, 'fast');
   // Seis es lo de siempre en 6/8; cuatro, no.
   assert.deepEqual(savedBeats({ signature, beats: { 0: 6, 1: 4 }, meter: 6 }, signature), { 1: 4 });
+});
+
+test('la percusión se elige en «Sonido», con su crédito, y dice por qué no puede tocar', () => {
+  for (const text of ['Cajón', 'Shaker', 'Percusión', 'Reverb', 'Ritmo, para todos', 'Preparando la percusión…', 'No se pudo cargar la percusión. El piano sigue igual.', 'Probar de nuevo'])
+    assert.ok(sound.includes(text), text);
+  assert.ok(sound.includes('Ritmos: Groove MIDI Dataset, de Google (CC BY 4.0), adaptados. Cajón: Karoryfer. Shaker: FreePats.'));
+  for (const text of ['Para sumar percusión, marcá el tempo en «Corregir tiempos».', 'Por ahora la percusión toca solo en 4/4.', 'No se pudo leer el tempo. Volvé a abrir la canción.'])
+    assert.ok(screen.includes(text), text);
+  // Con la vuelta de acordes no hay partes que seguir: el grupo no aparece.
+  assert.match(screen, /title='Sonido'>\s*<SoundPanel mix=\{mix\} onMix=\{changeMix\} \/>/);
+});
+
+test('se calla y vuelve con un toque, y al parar se olvida', () => {
+  const bar = read(`${SING}/PercussionBar.tsx`);
+  for (const text of ['Callar', 'Que vuelva', 'Calla en el próximo compás', 'Vuelve en el próximo compás']) assert.ok(bar.includes(text), text);
+  assert.match(bar, /aria-pressed=\{muted\}/);
+  assert.match(screen, /const drumming = sounding && /);
+  for (const [from, to] of [['function stop()', '\n  }'], ['onEnd() {', '\n      }'], ['onProblem(', '\n      }']]) {
+    const body = screen.slice(screen.indexOf(from));
+    assert.match(body.slice(0, body.indexOf(to)), /setMuted\(false\)/, from);
+  }
+});
+
+test('el ritmo sale del tempo de la canción, y al corregir tiempos no hay percusión', () => {
+  assert.match(screen, /rhythmOf\(songBpm, /);
+  assert.match(screen, /play\(from, draft, tempo, null\)/);
 });
 
 test('el capo es el mismo de la vista para tocar, y cambia lo que se lee pero no lo que suena', () => {
