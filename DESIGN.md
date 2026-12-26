@@ -216,9 +216,9 @@ Plano por capas de tono: `surface-2` (hundido) < `bg` < `surface` (elevado), sep
 
 Esquinas suaves y escalonadas por tamaño: 8 px en el chip de tono, 12 px en botones, inputs, ítems de navegación e icon buttons, 14 px en celdas chicas (métricas, skeletons de fila), 18 px en tarjetas y listas, 20 px en la tarjeta destacada, 24 px en hojas (solo arriba en móvil). Chips, avatares, switch y manija de la hoja son píldoras o círculos.
 
-**El sello.** La marca es un cuadrado con tres esquinas redondeadas y la superior derecha recta, con la onda de cuatro barras en blanco (`MusicMark`, variante `tonal` sobre tinte). Se usa dentro de la app.
+**El sello.** La marca es un cuadrado con tres esquinas redondeadas y la superior derecha recta, con la silueta blanca del cantante sobre azul `#2A6AFF` (`MusicMark`, variante `tonal` sobre tinte). Se usa dentro de la app. Desde el 2026-12-26 reemplaza a la onda; es el mismo dibujo del ícono, en un solo trazo y recortado al sello. `public/brand/*.svg` conserva la onda anterior y la app no lo usa.
 
-**Los íconos.** Desde el 2026-12-26 los del teléfono, la pestaña, los avisos y las pantallas de arranque llevan la silueta blanca de un varón que canta con micrófono sobre azul `#2A6AFF` a sangre: dos colores, la misma familia que Renuevo Media, Presenter y Gestión. Sin sello ni marco: el launcher recorta con su propia forma. Los dibujos de origen son `public/icons/icon.svg` y `maskable.svg`; `scripts/generate-brand-assets.mjs` quedó en desuso porque dibuja la onda. Al cambiarlos se sube `PWA_ASSET_VERSION`, y quien tiene la app instalada tiene que borrarla y volver a instalarla. El sello de adentro sigue con la onda y el azul `#4C7DFF`.
+**Los íconos.** Desde el 2026-12-26 los del teléfono, la pestaña, los avisos y las pantallas de arranque llevan la silueta blanca de un varón que canta con micrófono sobre azul `#2A6AFF` a sangre: dos colores, la misma familia que Renuevo Media, Presenter y Gestión. Sin sello ni marco: el launcher recorta con su propia forma. Los dibujos de origen son `public/icons/icon.svg` y `maskable.svg`; `scripts/generate-brand-assets.mjs` quedó en desuso porque dibuja la onda. Al cambiarlos se sube `PWA_ASSET_VERSION`, y quien tiene la app instalada tiene que borrarla y volver a instalarla.
 
 ## Components
 

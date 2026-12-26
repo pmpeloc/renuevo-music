@@ -53,12 +53,12 @@ test('maskable es azul a sangre con la onda dentro de la zona segura', () => {
   assert.ok(!maskable.includes('#0D1117'));
 });
 
-test('MusicMark lleva la geometría y la regla de grosores', () => {
+test('MusicMark lleva el sello con la silueta, no la onda', () => {
   const component = readFileSync('src/components/brand/MusicMark.tsx', 'utf8');
   assert.ok(component.includes(SELLO));
-  assert.ok(component.includes(ONDA));
-  assert.match(component, /size <= 20/);
-  assert.match(component, /size <= 32/);
+  assert.ok(!component.includes(ONDA));
+  assert.match(component, /'#2A6AFF'/);
+  assert.match(component, /d=\{SILUETA\}/);
   assert.match(component, /aria-label/);
   assert.match(component, /aria-hidden/);
 });
