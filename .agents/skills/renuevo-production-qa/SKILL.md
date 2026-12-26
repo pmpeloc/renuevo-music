@@ -9,7 +9,7 @@ Validar Renuevo Music en producción mediante la UI visible y dejar cero datos p
 
 ## Límites obligatorios
 
-- Operar únicamente en `https://renuevo-music.vercel.app`.
+- Operar únicamente en `https://music.elrenuevo.ar`.
 - Usar control visible de Chrome o computadora. No usar Playwright, Selenium, consola de desarrollo, scripts de navegación, API directa, SQL ni acceso directo a Supabase.
 - No ejecutar en paralelo ni reutilizar datos de otra ejecución.
 - No editar ni eliminar perfiles, canciones o servicios existentes.
@@ -127,7 +127,7 @@ Emitir Markdown con estos encabezados exactos y en este orden:
 
 # Entorno
 - Fecha UTC:
-- URL: https://renuevo-music.vercel.app
+- URL: https://music.elrenuevo.ar
 - Navegador/control:
 - Estado inicial:
 

@@ -82,7 +82,7 @@ El build necesita las variables públicas válidas para inicializar el cliente S
 
 ## Comprobaciones posteriores
 
-- Abrir `https://renuevo-music.vercel.app` sin sesión previa.
+- Abrir `https://music.elrenuevo.ar` sin sesión previa.
 - Confirmar que el selector de perfiles carga.
 - Confirmar navegación a Inicio y Canciones.
 - Ejecutar `$renuevo-production-qa`.

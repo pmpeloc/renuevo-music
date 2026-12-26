@@ -1,6 +1,6 @@
 # Renuevo — Equipo de Alabanza
 
-PWA para coordinar perfiles, servicios, roles y canciones del equipo de alabanza de Iglesia El Renuevo. Producción: https://renuevo-music.vercel.app.
+PWA para coordinar perfiles, servicios, roles y canciones del equipo de alabanza de Iglesia El Renuevo. Producción: https://music.elrenuevo.ar.
 
 ## Funcionalidades
 

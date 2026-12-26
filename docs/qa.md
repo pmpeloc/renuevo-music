@@ -1,6 +1,6 @@
 # QA manual contra producción
 
-La secuencia autoritativa está en [`$renuevo-production-qa`](../.agents/skills/renuevo-production-qa/SKILL.md). Invocarla después de un despliegue autorizado para validar `https://renuevo-music.vercel.app` mediante un navegador real.
+La secuencia autoritativa está en [`$renuevo-production-qa`](../.agents/skills/renuevo-production-qa/SKILL.md). Invocarla después de un despliegue autorizado para validar `https://music.elrenuevo.ar` mediante un navegador real.
 
 Cada ejecución usa un único identificador UTC `QA_AUTOMATION_<timestamp>`, con timestamp `YYYYMMDDTHHMMSSZ`, en todos los perfiles y canciones creados.
 

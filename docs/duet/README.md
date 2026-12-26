@@ -14,7 +14,7 @@ cada tarea Misael mira el saldo; si la tarea puede pasarse, no se lanza. Cada ta
 3. **Duet** trabaja en la rama `duet/NNN-<nombre>` (desde `main`), commitea, pushea y deja el informe en
    `docs/duet/informes/NNN-<nombre>.md` dentro de esa misma rama. Nunca mergea a `main`.
 4. **Claude Code** baja la rama, corre las pruebas, revisa rompiendo a propósito, corrige o devuelve, mergea a `main`
-   y publica en producción (https://renuevo-music.vercel.app).
+   y publica en producción (https://music.elrenuevo.ar).
 
 Lo que nunca hace Duet: tocar producción (Vercel, Supabase), cargar o pedir secretos, mergear a `main`, mandar
 mensajes al equipo de alabanza.

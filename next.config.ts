@@ -9,6 +9,20 @@ const nextConfig: NextConfig = {
       { protocol: 'https', hostname: '*.supabase.co' },
     ],
   },
+  // La app se mudó a music.elrenuevo.ar. Del dominio anterior se redirigen solo las pantallas:
+  // Presenter le pide a /api la lista del servicio y no sigue redirecciones, y /offline y los archivos
+  // los usa el service worker de quien todavía tiene instalada la app anterior.
+  // Temporal (307): una permanente queda guardada en el navegador y no se puede deshacer.
+  async redirects() {
+    return [
+      {
+        source: '/:path((?!api/|_next/|offline$|.*\\.).*)',
+        has: [{ type: 'host', value: 'renuevo-music.vercel.app' }],
+        destination: 'https://music.elrenuevo.ar/:path',
+        permanent: false,
+      },
+    ];
+  },
   // Headers para el service worker
   async headers() {
     return [
