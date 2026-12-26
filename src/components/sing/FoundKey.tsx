@@ -11,10 +11,12 @@ import type { Found } from '@/lib/sing/find';
 import { fitText } from '@/lib/sing/fit';
 import type { MusicalKey, Profile } from '@/types';
 import MeasureVoice from './MeasureVoice';
+import SaveMelody from './SaveMelody';
 
 type FoundKeyProps = {
   /** Mientras suena se esconde, sin perder lo que ya anotó. */
   hidden: boolean;
+  songId: string;
   found: Found;
   /** De las opciones, en cuál se supone que cantó. */
   sungIn: MusicalKey;
@@ -26,10 +28,12 @@ type FoundKeyProps = {
   onMove: (key: MusicalKey) => void;
   /** El que dio un teclado de verdad. `true` si quedó guardado. */
   onReal: (key: MusicalKey | null) => Promise<boolean>;
+  /** Guardó la melodía. `null`: todavía no hay dónde guardarla. */
+  onMelody: (() => void) | null;
 };
 
 /** Lo que salió de cantar, arriba de la letra: el tono, cómo le queda, y con qué confirmarlo. */
-export default function FoundKey({ hidden, found, sungIn, sounding, notation, profile, onPick, onMove, onReal }: FoundKeyProps) {
+export default function FoundKey({ hidden, songId, found, sungIn, sounding, notation, profile, onPick, onMove, onReal, onMelody }: FoundKeyProps) {
   const { range, changeRange } = useVoiceRange(profile);
   const [measuring, setMeasuring] = useState(false);
   const [real, setReal] = useState<MusicalKey | null>(null);
@@ -71,6 +75,8 @@ export default function FoundKey({ hidden, found, sungIn, sounding, notation, pr
           Medir mi voz
         </Button>
       )}
+
+      {onMelody && <SaveMelody songId={songId} profileId={profile.id} take={found.take} sungIn={real ?? sungIn} name={name} onSaved={onMelody} />}
 
       <details className='group border-t border-border pt-1'>
         <summary className='flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 text-[15px] font-medium text-accent-text [&::-webkit-details-marker]:hidden'>

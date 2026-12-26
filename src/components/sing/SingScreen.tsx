@@ -6,9 +6,11 @@ import { DetailChip } from '@/components/play/PlayHeader';
 import RouteBar from '@/components/play/RouteBar';
 import ReadingOptions from '@/components/settings/ReadingOptions';
 import SettingsSheet from '@/components/settings/SettingsSheet';
+import KeyAdvice from '@/components/songs/KeyAdvice';
 import Button from '@/components/ui/Button';
 import Sheet from '@/components/ui/Sheet';
 import { useCapos } from '@/hooks/useCapos';
+import { useKeyFacts } from '@/hooks/useKeyFacts';
 import { useLeaveGuard } from '@/hooks/useLeaveGuard';
 import { useWakeLock } from '@/hooks/useWakeLock';
 import type { Chart } from '@/lib/chart';
@@ -110,6 +112,8 @@ export default function SingScreen({ song, chart, original, opening, keyFailed, 
   const [found, setFound] = useState<Found | null>(null);
   const [sungIn, setSungIn] = useState<MusicalKey | null>(null);
   const note = useMemo(() => found && notebook(found.attempt, updateAttempt), [found]);
+  // Para recomendar un tono en que cante toda la iglesia.
+  const { facts, reload: reloadFacts } = useKeyFacts(song.id, profileId);
   const bandRef = useRef<Band | null>(null);
   const painter = useRef<Painter>(null);
 
@@ -443,8 +447,13 @@ export default function SingScreen({ song, chart, original, opening, keyFailed, 
             changeKey(next);
           }}
           onMove={changeKey}
+          onMelody={facts && reloadFacts}
+          songId={song.id}
           onReal={async (real) => (await note?.({ real_key: real })) ?? false}
         />
+      )}
+      {!sounding && facts && (
+        <KeyAdvice songId={song.id} facts={facts} value={key} own profileId={profileId} name={(key) => keyName(key, notation)} onUse={changeKey} onMelody={reloadFacts} />
       )}
       {!sounding && (
         <Button variant='secondary' icon={Mic} onClick={find} className='shrink-0 self-start'>

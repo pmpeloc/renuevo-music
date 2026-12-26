@@ -2,7 +2,10 @@
 import { useEffect, useId, useMemo, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { Song, SongCategory, SongKeyHistory, MusicalKey, ServiceSong } from '@/types';
+import { useKeyFacts } from '@/hooks/useKeyFacts';
+import { bothNames } from '@/lib/playView';
 import { extractYoutubeId, getActiveProfileId, getYoutubeThumbnail, searchSongs } from '@/lib/utils';
+import KeyAdvice from './songs/KeyAdvice';
 import KeyPicker from './songs/KeyPicker';
 import CategoryPicker from './CategoryPicker';
 import { X, Search, Video, Info, Plus, RotateCw } from 'lucide-react';
@@ -185,6 +188,10 @@ export default function AddSongModal({
   const [preferencesLoading, setPreferencesLoading] = useState(false);
   const [preferencesError, setPreferencesError] = useState<string | null>(null);
   const [preferencesReload, setPreferencesReload] = useState(0);
+
+  // En qué tono canta más fuerte toda la iglesia, según la voz de quien dirige.
+  const { facts, reload: reloadFacts } = useKeyFacts(selectedSong?.id ?? null, profileId ?? null);
+  const activeId = getActiveProfileId();
 
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -786,6 +793,19 @@ export default function AddSongModal({
                   onChange={setSelectedKey}
                   disabled={preferencesBlocked}
                 />
+                {selectedSong && facts && activeId && !preferencesBlocked && (
+                  <KeyAdvice
+                    key={selectedSong.id}
+                    songId={selectedSong.id}
+                    facts={facts}
+                    value={selectedKey}
+                    own={profileId === activeId}
+                    profileId={activeId}
+                    name={bothNames}
+                    onUse={setSelectedKey}
+                    onMelody={reloadFacts}
+                  />
+                )}
                 <KeyPicker
                   label='Comienza en (opcional)'
                   value={startsIn}

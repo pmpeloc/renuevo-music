@@ -14,7 +14,7 @@ import {
   SERVICE_DAY,
   ROLE_LABELS,
 } from '@/types';
-import { formatDate, getActiveProfileId, serviceDisplayName, firstName } from '@/lib/utils';
+import { formatDate, getActiveProfileId, serviceDisplayName, firstName, toLocalDateKey } from '@/lib/utils';
 import { loadChartedSongs } from '@/lib/chartStore';
 import { keepPlayPage, keepService } from '@/lib/keepService';
 import { READ_EVERY } from '@/lib/liveSongs';
@@ -32,6 +32,7 @@ import TeamPanel from '@/components/service/TeamPanel';
 import EditTeamSheet from '@/components/service/EditTeamSheet';
 import { saveTeamChanges, type TeamEdit, type TeamSave, type TeamStore } from '@/lib/teamChanges';
 import DirectorSongList from '@/components/service/DirectorSongList';
+import HowTheySang from '@/components/service/HowTheySang';
 import CopyListDialog from '@/components/service/CopyListDialog';
 import ServiceNotice from '@/components/service/ServiceNotice';
 import { notifyTeam as sendNotice } from '@/lib/notifyTeam';
@@ -440,6 +441,12 @@ function ServiceDetail({ id }: { id: string }) {
   // Canciones cargadas por alguien que ya no dirige: no desaparecen.
   const orphanSongs = songs.filter((s) => !directorIds.has(s.profile_id));
 
+  // Lo que ya se cantó, en el orden de la pantalla. Sin tono no hay qué aprender.
+  const sung =
+    service.date <= toLocalDateKey(new Date())
+      ? [...new Set([...directors.flatMap((m) => songs.filter((s) => s.profile_id === m.profile_id)), ...orphanSongs])].filter((s) => s.key)
+      : [];
+
   // ── Compartir en WhatsApp ── Un enlace y no `window.open`: el navegador puede bloquear la ventana sin avisar.
   const shareText = buildWhatsAppText({
     service,
@@ -543,6 +550,8 @@ function ServiceDetail({ id }: { id: string }) {
                   onEdit={(song) => setSongEditor({ profileId: song.profile_id, song })}
                 />
               )}
+
+              <HowTheySang songs={sung} profileId={profile.id} />
 
               {canCopy && <div className='flex flex-col gap-2 lg:hidden'>{copyButtons}</div>}
             </div>

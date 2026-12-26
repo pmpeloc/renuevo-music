@@ -44,7 +44,7 @@ export function keyAdvice({ chosen, own, name, note = name, ...facts }: Question
   if (!found) {
     return {
       title: 'Todavía no conozco esta melodía.',
-      lines: ['Cantala una vez en Registro vocal y te recomiendo un tono.'],
+      lines: ['Cantala una vez en Registro vocal, o cargala, y te recomiendo un tono.'],
       current: null,
       use: null,
       missing: true,
