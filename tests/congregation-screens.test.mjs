@@ -74,6 +74,6 @@ test('«¿Cómo cantó la gente?» recién el día del servicio, de todas las ca
 });
 
 test('si no se pudo guardar una respuesta, vuelve a lo que había y avisa', () => {
-  assert.match(asked, /put\(before\);\s*setFailed\(true\);/);
+  assert.match(asked, /put\(before\);\s*setFailed\(item\.id\);/);
   assert.match(asked, /role='alert'/);
 });

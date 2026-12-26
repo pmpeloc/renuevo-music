@@ -64,3 +64,13 @@ La migración no cambió y el arreglo de la revisión en `FoundKey.tsx` sigue ig
 - **Falta:** la revisión de Claude Code y el OK de Misael para la migración `20261226120000_song_melodies.sql` y para publicar la 013 y la 014 juntas.
 - Se actualizaron `docs/architecture.md`, `docs/qa.md` y la fila 014 de `docs/duet/README.md`.
 - El repo no tiene `progress.md`, `CLAUDE.md` ni `AGENTS.md` en la raíz. Si se crean, el cierre de esta tarea va ahí también.
+
+## Revisión de Claude Code (2026-12-26)
+
+Revisada en la PC, con Chrome sin ventana a 360×740 y las respuestas simuladas: nada se escribió en la base. Sin mergear, migrar ni publicar.
+
+**Corregido:** «No se pudo guardar» quedaba al pie de la tarjeta y, con 4 canciones, fuera de la vista. Ahora sale en la canción que se tocó, con un test.
+
+**Bien:** el botón baja a su renglón y no desborda, tampoco con letra al 130 %; sin tono no se puede contestar; elegir el tono no guarda; contestar, cambiar el tono y volver a entrar; si falla, vuelve lo de antes; con tono en el servicio, igual que en la 013; en un servicio futuro o sin la migración, la tarjeta no aparece. La única escritura fue a `song_answers`, así que el servicio que mira otro celular no cambia.
+
+**Falta:** celulares reales, dos a la vez, y la base real con la migración aplicada.

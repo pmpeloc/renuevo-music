@@ -72,3 +72,8 @@ test('el botón y la hoja nombran la canción', () => {
   assert.match(asked, /¿En qué tono la cantaron\?<span className='sr-only'> «\{title\}»<\/span>/);
   assert.match(asked, /title=\{`¿En qué tono cantaron «\$\{title\}»\?`\}/);
 });
+
+test('si no se pudo guardar, lo dice en la canción que se tocó', () => {
+  const row = asked.slice(asked.indexOf('<li key={item.id}'), asked.indexOf('</li>'));
+  assert.match(row, /failed === item\.id && \(\s*<p role='alert'/);
+});

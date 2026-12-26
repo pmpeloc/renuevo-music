@@ -35,7 +35,7 @@ export default function HowTheySang({ songs, profileId }: { songs: ServiceSong[]
   const [asking, setAsking] = useState<string | null>(null);
   const [limits, setLimits] = useState<VoiceRange | null>(null);
   const [saving, setSaving] = useState<string | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
   const [learned, setLearned] = useState<string | null>(null);
 
   const ids = songs.map(({ id }) => id).join(',');
@@ -80,7 +80,7 @@ export default function HowTheySang({ songs, profileId }: { songs: ServiceSong[]
         return changed;
       });
     setSaving(item.id);
-    setFailed(false);
+    setFailed(null);
     // Al borrar la respuesta, el tono queda a mano para contestar otra cosa.
     if (!next && before) remember(item, before.key);
     put(next);
@@ -88,7 +88,7 @@ export default function HowTheySang({ songs, profileId }: { songs: ServiceSong[]
     setSaving(null);
     if (!done) {
       put(before);
-      setFailed(true);
+      setFailed(item.id);
       return;
     }
     const now = await loadLimits().catch(() => null);
@@ -163,15 +163,16 @@ export default function HowTheySang({ songs, profileId }: { songs: ServiceSong[]
                   ))}
                 </div>
               )}
+              {/* En la canción que se tocó: al pie de una lista larga no se ve. */}
+              {failed === item.id && (
+                <p role='alert' className='text-sm text-danger'>
+                  No se pudo guardar. Revisá la conexión y probá de nuevo.
+                </p>
+              )}
             </li>
           );
         })}
       </ul>
-      {failed && (
-        <p role='alert' className='text-sm text-danger'>
-          No se pudo guardar. Revisá la conexión y probá de nuevo.
-        </p>
-      )}
       <p role='status' className={learned ? 'mt-2 rounded-xl bg-tint p-3 text-[15px] text-accent-soft' : 'sr-only'}>
         {learned}
       </p>
