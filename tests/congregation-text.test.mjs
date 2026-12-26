@@ -85,3 +85,11 @@ test('hasta dónde canta la gente: el punto de partida o lo aprendido', () => {
   assert.match(reachText(LIMITS, name), /^Por ahora cuento con que la gente canta de La grave a Re agudo/);
   assert.equal(reachText({ ...LIMITS, high: 73 }, name), 'Por lo que fueron contando, la gente canta de La grave a Do# agudo.');
 });
+
+test('sin melodía pero con su último tono, lo dice y explica qué falta', () => {
+  const advice = keyAdvice({ ...facts, melody: null, last: 'G' });
+  assert.deepEqual([advice.title, advice.use, advice.missing], ['Tu último tono en esta canción: Sol.', null, true]);
+  assert.match(advice.lines[0], /me falta conocer la melodía/);
+  // Con la melodía ya hay qué recomendar.
+  assert.deepEqual(keyAdvice({ ...facts, melody: santo, last: 'G' }), keyAdvice({ ...facts, melody: santo }));
+});

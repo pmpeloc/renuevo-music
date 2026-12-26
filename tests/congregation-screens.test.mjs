@@ -24,7 +24,7 @@ test('al armar el servicio va justo debajo de «Tono», con la voz de quien diri
 });
 
 test('en Modo ensayo aparece con el piano parado', () => {
-  assert.match(screen, /\{!sounding && facts && \(\s*<KeyAdvice [^>]*value=\{key\} own/);
+  assert.match(screen, /\{!sounding && facts && \(\s*<KeyAdvice [^>]*value=\{key\} own last=\{confirmed \?\? last\}/);
 });
 
 test('recomienda, pero el tono lo cambia la persona', () => {

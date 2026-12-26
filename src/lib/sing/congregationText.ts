@@ -30,6 +30,8 @@ type Question = {
   strong: StrongKey | null;
   /** El elegido hasta ahora. */
   chosen: MusicalKey | null;
+  /** El último tono en que la cantó quien mira, si se sabe. */
+  last?: MusicalKey | null;
   /** Quien mira es quien la dirige. */
   own: boolean;
   name: Name;
@@ -38,13 +40,18 @@ type Question = {
 };
 
 /** Lo que dice la app debajo de «Tono». */
-export function keyAdvice({ chosen, own, name, note = name, ...facts }: Question): KeyAdvice {
+export function keyAdvice({ chosen, last = null, own, name, note = name, ...facts }: Question): KeyAdvice {
   const { melody, limits } = facts;
   const found = recommend(facts);
   if (!found) {
     return {
-      title: 'Todavía no conozco esta melodía.',
-      lines: ['Cantala una vez en Registro vocal, o cargala, y te recomiendo un tono.'],
+      // Con su tono guardado, que no parezca que la app se lo olvidó: lo que falta es la melodía.
+      title: last ? `Tu último tono en esta canción: ${name(last)}.` : 'Todavía no conozco esta melodía.',
+      lines: [
+        last
+          ? 'Para decirte si ahí llega toda la iglesia, me falta conocer la melodía. Cantala una vez en Registro vocal, o cargala.'
+          : 'Cantala una vez en Registro vocal, o cargala, y te recomiendo un tono.',
+      ],
       current: null,
       use: null,
       missing: true,

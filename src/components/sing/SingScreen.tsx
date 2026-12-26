@@ -54,6 +54,8 @@ type SingScreenProps = {
   original: MusicalKey;
   /** El tono en que abre. */
   opening: MusicalKey;
+  /** El último tono en que la cantó esta persona. */
+  last: MusicalKey | null;
   /** No se pudo ver en qué tono la canta esta persona. */
   keyFailed: boolean;
   /** El próximo servicio en que está. */
@@ -88,7 +90,7 @@ const NO_PERCUSSION = {
   tempo: 'Para sumar percusión, marcá el tempo en «Corregir tiempos».',
 };
 
-export default function SingScreen({ song, chart, original, opening, keyFailed, next, tempo, profile, finding = false, backHref = '/cantar' }: SingScreenProps) {
+export default function SingScreen({ song, chart, original, opening, last, keyFailed, next, tempo, profile, finding = false, backHref = '/cantar' }: SingScreenProps) {
   const profileId = profile.id;
   // La dirige esta persona: su capo es el mismo acá y en el servicio, y el tono lo confirma acá.
   const mine = next?.mine ? next : null;
@@ -507,7 +509,7 @@ export default function SingScreen({ song, chart, original, opening, keyFailed, 
         />
       )}
       {!sounding && facts && (
-        <KeyAdvice songId={song.id} facts={facts} value={key} own profileId={profileId} name={(key) => keyName(key, notation)} onUse={changeKey} onMelody={reloadFacts} />
+        <KeyAdvice songId={song.id} facts={facts} value={key} own last={confirmed ?? last} profileId={profileId} name={(key) => keyName(key, notation)} onUse={changeKey} onMelody={reloadFacts} />
       )}
       {!sounding && (
         <Button variant='secondary' icon={Mic} onClick={find} className='shrink-0 self-start'>

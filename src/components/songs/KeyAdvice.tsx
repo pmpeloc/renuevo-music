@@ -13,6 +13,8 @@ type KeyAdviceProps = {
   facts: KeyFacts;
   /** El elegido hasta ahora. */
   value: MusicalKey | null;
+  /** El último tono en que la cantó quien mira, si se sabe. */
+  last?: MusicalKey | null;
   /** Quien mira es quien la dirige. */
   own: boolean;
   profileId: string;
@@ -25,9 +27,9 @@ type KeyAdviceProps = {
 const latin = (key: MusicalKey) => keyName(key, 'latin');
 
 /** En qué tono canta más fuerte toda la iglesia. Recomienda: el tono lo cambia la persona. */
-export default function KeyAdvice({ songId, facts, value, own, profileId, name, onUse, onMelody }: KeyAdviceProps) {
+export default function KeyAdvice({ songId, facts, value, last, own, profileId, name, onUse, onMelody }: KeyAdviceProps) {
   const [editing, setEditing] = useState(false);
-  const { title, lines, current, use, missing } = keyAdvice({ ...facts, chosen: value, own, name, note: latin });
+  const { title, lines, current, use, missing } = keyAdvice({ ...facts, chosen: value, last, own, name, note: latin });
 
   return (
     <section aria-label='Tono recomendado' className='flex shrink-0 flex-col gap-3 rounded-[18px] border border-tint-border bg-tint p-4'>

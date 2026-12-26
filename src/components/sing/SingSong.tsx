@@ -38,6 +38,7 @@ type Loaded =
       chart: Chart;
       original: MusicalKey;
       opening: MusicalKey;
+      last: MusicalKey | null;
       keyFailed: boolean;
       next: NextTime | null;
       tempo: SavedTempo;
@@ -65,7 +66,7 @@ async function load({ songId, asked, profileId }: Pick<SingSongProps, 'songId' |
   if (!row) {
     // Sin acordes no se sabe el original: hasta que cante, el tono no se ve.
     const opening = next?.key ?? last?.value ?? 'C';
-    return { status: 'no-chart', song: info, chart: { sections: [], route: [] }, original: opening, opening, keyFailed: false, next, tempo };
+    return { status: 'no-chart', song: info, chart: { sections: [], route: [] }, original: opening, opening, last: last?.value ?? null, keyFailed: false, next, tempo };
   }
 
   const { chart } = parseChart(row.body);
@@ -73,7 +74,7 @@ async function load({ songId, asked, profileId }: Pick<SingSongProps, 'songId' |
   const status = arrange(chart, original, resolveRoute(chart, null), null) ? 'ready' : 'short-chart';
   const opening = openingKey({ asked, next: next?.key ?? null, last: last?.value ?? null, original });
   const chosen = openingKey({ asked, next: null, last: null, original }) === asked;
-  return { status, song: info, chart, original, opening, keyFailed: !chosen && (!service || !last), next, tempo };
+  return { status, song: info, chart, original, opening, last: last?.value ?? null, keyFailed: !chosen && (!service || !last), next, tempo };
 }
 
 export default function SingSong(props: SingSongProps) {
@@ -96,13 +97,14 @@ export default function SingSong(props: SingSongProps) {
   }, [songId, asked, profileId, attempt]);
 
   if (loaded && 'song' in loaded && (loaded.status === 'ready' || singing)) {
-    const { song, chart, original, opening, keyFailed, next, tempo } = loaded;
+    const { song, chart, original, opening, last, keyFailed, next, tempo } = loaded;
     return (
       <SingScreen
         song={song}
         chart={chart}
         original={original}
         opening={opening}
+        last={last}
         keyFailed={keyFailed}
         next={next}
         tempo={tempo}
