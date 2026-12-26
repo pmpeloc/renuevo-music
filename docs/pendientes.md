@@ -78,6 +78,7 @@ Pedido de Misael, 2026-12-24. **Sigue después del mapa desde la grabación**, q
   perder calidad y no guarda ninguna grabación. Las pistas separadas de un video se usan solo para analizar y se borran.
 - Con grabaciones propias de la iglesia sí se podrían usar las pistas reales.
 - Cuidar el gasto del celular: medir cada instrumento que se suma, como se hizo con el pad.
+- El cajón y el shaker son la tarea 012 (`docs/duet/tareas/012-percusion-cajon-y-shaker.md`). El bajo espera los multitracks que va a pasar Misael (2026-12-26).
 
 **Rumbo general:** herramientas propias y gratuitas para la iglesia, de a un paso, en la línea de Playback, ChartBuilder y ProPresenter
 (esta última, con Renuevo Presenter).

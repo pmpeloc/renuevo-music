@@ -451,6 +451,7 @@ test('se calla y vuelve con un toque, y al parar se olvida', () => {
 
 test('el ritmo sale del tempo de la canción, y al corregir tiempos no hay percusión', () => {
   assert.match(screen, /rhythmOf\(songBpm, /);
+  assert.match(screen, /if \(done\) return;\s*put\(before\);\s*tell\(\{ rhythm \}\);/, 'si no se guardó, vuelve el ritmo que estaba');
   assert.match(screen, /play\(from, draft, tempo, null\)/);
 });
 

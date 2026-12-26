@@ -1017,6 +1017,20 @@ test('desde cualquier línea, los golpes caen en los mismos pulsos que en la can
   }
 });
 
+test('entrando por la mitad de un compás, solo suenan los golpes que faltan', async (t) => {
+  const { chart } = parseChart('{Coro}\n[C]Luz [G]sol\n[F]Canto [C]hoy [G]más');
+  const split = arrange(chart, 'C', chart.route, { signature: signatureOf(chart), beats: { 1: 2 } });
+  const { band, web } = setup(t);
+  await band.play(split, 1, ON, 70);
+  await settle();
+  web.run(40);
+  const top = entrance(split, 1).arrangement;
+  const from = total(split.bars) - total(top.bars) + total(top.bars.slice(0, top.bars.findIndex(({ quiet }) => !quiet)));
+  const expected = wanted(split, 70);
+  assert.ok(expected.some((hit) => hit.from < from && hit.beat - hit.shift < from) && expected.some((hit) => hit.from < from && hit.beat - hit.shift > from), 'la línea entra con un compás empezado');
+  assert.equal(web.contexts[0].sources.filter(isHit).length, expected.filter(({ beat, shift }) => beat - shift >= from - 1e-6).length);
+});
+
 /** Un coro de un solo acorde larguísimo. */
 const LONG = (() => {
   const { chart } = parseChart('{Verso}\n[C]Luz\n{Coro}\n[G]Canto [C]hoy [F]más');
@@ -1030,6 +1044,8 @@ test('«Callar» y «Que vuelva» valen desde el compás siguiente, aunque el ac
   const start = web.context.currentTime + 0.25; // tres de cuenta, el verso de cuatro, y el coro desde el 7
   const between = (from, to) => hitsOf(web.contexts[0]).filter(({ time }) => time > start + from - 0.06 && time < start + to - 0.06).length;
   web.run(0.25 + 7 + 5);
+  const ahead = web.contexts[0].sources.filter(isHit).map(({ started }) => started);
+  assert.ok(Math.max(...ahead) < web.context.currentTime + 1, 'no se programa el acorde entero');
   band.mute(true);
   web.run(5);
   assert.ok(between(11, 15) > 5, 'el compás que sonaba termina');
