@@ -441,10 +441,10 @@ function ServiceDetail({ id }: { id: string }) {
   // Canciones cargadas por alguien que ya no dirige: no desaparecen.
   const orphanSongs = songs.filter((s) => !directorIds.has(s.profile_id));
 
-  // Lo que ya se cantó, en el orden de la pantalla. Sin tono no hay qué aprender.
+  // Lo que ya se cantó, en el orden de la pantalla. En las que no tienen tono, se cuenta ahí en cuál la cantaron.
   const sung =
     service.date <= toLocalDateKey(new Date())
-      ? [...new Set([...directors.flatMap((m) => songs.filter((s) => s.profile_id === m.profile_id)), ...orphanSongs])].filter((s) => s.key)
+      ? [...new Set([...directors.flatMap((m) => songs.filter((s) => s.profile_id === m.profile_id)), ...orphanSongs])]
       : [];
 
   // ── Compartir en WhatsApp ── Un enlace y no `window.open`: el navegador puede bloquear la ventana sin avisar.

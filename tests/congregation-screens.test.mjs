@@ -66,9 +66,10 @@ test('Registro vocal dice qué canciones conviene cantar primero', () => {
   assert.match(church, /hrefFor\(id\)/);
 });
 
-test('«¿Cómo cantó la gente?» recién el día del servicio, y solo de las que tienen tono', () => {
+test('«¿Cómo cantó la gente?» recién el día del servicio, de todas las canciones y en el orden de la pantalla', () => {
   assert.match(service, /service\.date <= toLocalDateKey\(new Date\(\)\)/);
-  assert.match(service, /\.filter\(\(s\) => s\.key\)/);
+  assert.match(service, /\? \[\.\.\.new Set\(\[\.\.\.directors\.flatMap\([^\n]+\), \.\.\.orphanSongs\]\)\]\n/);
+  assert.doesNotMatch(service, /\.filter\(\(s\) => s\.key\)/);
   for (const text of ['¿Cómo cantó la gente?', "'Fuerte'", "'Normal'", "'Le costó'", "'Quedó alta'", "'Quedó baja'"]) assert.ok(asked.includes(text), text);
 });
 
