@@ -68,6 +68,7 @@ Registrar cada caso como `PASS`, `FAIL` o `SKIP`, con pasos breves, esperado y o
    - Guardar tono y comentario distintos para la misma canción con el segundo perfil QA. Alternar entre ambos perfiles directores y confirmar que cada uno recupera únicamente sus valores.
    - Abrir Canciones, buscar el identificador exacto y editar el título a `<identificador> Canción editada`.
    - Volver al servicio y confirmar que la canción QA sigue asociada. No editar canciones preexistentes.
+   - Si aparece «Tono recomendado» o «¿Cómo cantó la gente?», usarlos solo con la canción QA: la melodía y las respuestas son de todos y cambian lo que se recomienda. Si se contestó, volver a tocar la respuesta para borrarla.
 
 6. **Verificar catálogo y métricas**
    - En Canciones, limpiar filtros, buscar el identificador exacto y confirmar una sola canción QA.

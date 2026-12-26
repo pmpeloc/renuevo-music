@@ -177,6 +177,34 @@ export interface KeyAttempt {
   created_at: string;
 }
 
+/** La melodía de una canción, para recomendar un tono. Una para todos. Guarda las notas, nunca el audio. */
+export interface SongMelody {
+  song_id: string;
+  /** En el que está escrita: el que se cantó, o el que se eligió al cargarla a mano. */
+  key: MusicalKey;
+  /** En midi. */
+  low: number;
+  high: number;
+  /** Cuántos segundos dura en total cada nota. `null`: se cargó a mano. */
+  notes: [midi: number, seconds: number][] | null;
+  source: 'voice' | 'hand' | 'recording';
+  updated_by: string | null;
+  updated_at: string;
+}
+
+/** «¿Cómo cantó la gente?»: una canción en un servicio. */
+export interface SongAnswer {
+  service_song_id: string;
+  song_id: string;
+  /** El tono en que se cantó. */
+  key: MusicalKey;
+  answer: 'strong' | 'normal' | 'hard';
+  /** Si costó: por alta o por baja. `null`: no se sabe. */
+  side: 'high' | 'low' | null;
+  answered_by: string | null;
+  answered_at: string;
+}
+
 export interface ProfileSongCapo {
   profile_id: string;
   song_id: string;

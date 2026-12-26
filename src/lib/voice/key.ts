@@ -191,3 +191,15 @@ function reach(notes: SungNote[]): { low: number; high: number } {
   const from = long.length ? long : [...held.keys()];
   return { low: Math.min(...from), high: Math.max(...from) };
 }
+
+/** Cuántos segundos dura en total cada nota de lo que cantó, de la más grave a la más aguda. Las sueltas de los bordes no van. */
+export function pitches(take: Take): [midi: number, seconds: number][] {
+  const notes = straighten(take);
+  const { low, high } = reach(notes);
+  const held = new Map<number, number>();
+  for (const { midi, duration } of notes) {
+    const note = Math.round(midi);
+    if (note >= low && note <= high) held.set(note, (held.get(note) ?? 0) + duration);
+  }
+  return [...held].sort(([a], [b]) => a - b).map(([midi, seconds]) => [midi, Math.round(seconds * 10) / 10]);
+}

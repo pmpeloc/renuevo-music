@@ -45,7 +45,7 @@ export default function FindKey({ songId, title, profileId, hints, chart, backHr
         hints,
         options: reading.ok ? reading.options : null,
       });
-      if (reading.ok) onFound({ ...reading, attempt });
+      if (reading.ok) onFound({ ...reading, take, attempt });
       else setTrouble(reading.reason);
     },
     onProblem: setTrouble,

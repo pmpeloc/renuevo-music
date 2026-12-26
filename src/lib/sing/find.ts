@@ -7,8 +7,8 @@ import { signatureOf } from './arrange.ts';
 
 /** Lo que salió de cantar una parte. */
 export type Heard = { take: Take; reading: Reading };
-/** Un tono encontrado con la voz. `attempt`: dónde quedó anotado; `null` si no se pudo guardar. */
-export type Found = Extract<Reading, { ok: true }> & { attempt: Promise<string | null> };
+/** Un tono encontrado con la voz, y las notas que cantó. `attempt`: dónde quedó anotado; `null` si no se pudo guardar. */
+export type Found = Extract<Reading, { ok: true }> & { take: Take; attempt: Promise<string | null> };
 
 /** Con cuántos segundos de voz clara alcanza, y a los cuántos se corta. */
 export const FIND = { enough: 10, longest: 90 };

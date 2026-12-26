@@ -2,6 +2,7 @@
 import { Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import AppShell from '@/components/AppShell';
+import ChurchVoice from '@/components/sing/ChurchVoice';
 import MyVoice from '@/components/sing/MyVoice';
 import SingFrame, { SingLoading } from '@/components/sing/SingFrame';
 import SingSong from '@/components/sing/SingSong';
@@ -10,6 +11,7 @@ import PageHeader from '@/components/ui/PageHeader';
 import { useActiveProfile } from '@/hooks/useActiveProfile';
 
 const PATH = '/registro-vocal';
+const hrefFor = (songId: string) => `${PATH}?${new URLSearchParams({ cancion: songId })}`;
 
 const loading = (
   <SingFrame backHref={PATH}>
@@ -48,6 +50,8 @@ function RegistroVocal() {
             <MyVoice profile={profile} />
           </section>
 
+          <ChurchVoice hrefFor={hrefFor} />
+
           <section aria-labelledby='mi-tono-titulo' className='flex flex-col gap-4'>
             <div className='flex flex-col gap-1'>
               <h2 id='mi-tono-titulo' className='font-display text-xl font-semibold text-text'>
@@ -55,7 +59,7 @@ function RegistroVocal() {
               </h2>
               <p className='text-[15px] text-muted'>Elegí una canción, cantá una estrofa y el coro sin música, y probá el tono con el piano.</p>
             </div>
-            <SongList profileId={profile.id} hrefFor={(songId) => `${PATH}?${new URLSearchParams({ cancion: songId })}`} />
+            <SongList profileId={profile.id} hrefFor={hrefFor} />
           </section>
         </div>
       </div>
