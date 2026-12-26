@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { isMinor, shiftKey } from '../src/lib/chords.ts';
-import { ANALYSIS_VERSION, readKey } from '../src/lib/voice/key.ts';
+import { ANALYSIS_VERSION, pitches, readKey } from '../src/lib/voice/key.ts';
 import { listen } from '../src/lib/voice/notes.ts';
 import { sing } from './helpers/sing.mjs';
 
@@ -167,4 +167,17 @@ test('la afinación general se descuenta antes de contar las notas', () => {
   high.notes = high.notes.map(wobble).map((note) => ({ ...note, midi: note.midi + 0.4 }));
   const [a, b] = [readKey(even), readKey(high)];
   assert.deepEqual([b.low, b.high, b.options[0].key], [a.low, a.high, a.options[0].key]);
+});
+
+test('la melodía para guardar: cuánto dura cada nota, sin los gritos sueltos ni la desafinación', () => {
+  const tune = take([60, 60, 62, 64, 64, 64, 60, 62, 64, 65, 64, 62, 60, 60, 62, 64, 60], { tuning: 0.3 });
+  tune.notes = tune.notes.map((note) => ({ ...note, midi: note.midi + 0.3 }));
+  const held = pitches(tune);
+  assert.deepEqual(held.map(([midi]) => midi), [60, 62, 64, 65]);
+  const total = tune.notes.reduce((sum, { duration }) => sum + duration, 0);
+  assert.ok(Math.abs(held.reduce((sum, [, seconds]) => sum + seconds, 0) - total) < 0.3);
+  const last = tune.notes.at(-1);
+  tune.notes.push({ midi: 84, start: last.start + 1, duration: 0.1 });
+  assert.deepEqual(pitches(tune).map(([midi]) => midi), [60, 62, 64, 65]);
+  assert.deepEqual(pitches(take([])), []);
 });
