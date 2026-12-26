@@ -11,6 +11,11 @@ type SoundPanelProps = {
   onReady: (on: boolean) => void;
 };
 
+const CLICKS = [
+  { field: 'clickStart', label: 'Metrónomo en la cuenta del inicio' },
+  { field: 'clickAlways', label: 'Metrónomo durante toda la canción' },
+] as const;
+
 const LEVELS = [
   { field: 'pad', label: 'Pad' },
   { field: 'click', label: 'Metrónomo' },
@@ -33,15 +38,17 @@ export default function SoundPanel({ mix, onMix, onFix, ready, onReady }: SoundP
           />
         </label>
       ))}
-      <label className='flex min-h-11 cursor-pointer items-center gap-3 text-[15px] font-semibold text-text'>
-        <input
-          type='checkbox'
-          checked={mix.clickAlways}
-          onChange={(event) => onMix({ ...mix, clickAlways: event.target.checked })}
-          className='size-6 shrink-0 text-base accent-brand'
-        />
-        Metrónomo durante toda la canción
-      </label>
+      {CLICKS.map(({ field, label }) => (
+        <label key={field} className='flex min-h-11 cursor-pointer items-center gap-3 text-[15px] font-semibold text-text'>
+          <input
+            type='checkbox'
+            checked={mix[field]}
+            onChange={(event) => onMix({ ...mix, [field]: event.target.checked })}
+            className='size-6 shrink-0 text-base accent-brand'
+          />
+          {label}
+        </label>
+      ))}
       <Button variant='secondary' icon={Timer} onClick={onFix} className='mt-1 w-full'>
         Corregir tiempos
       </Button>

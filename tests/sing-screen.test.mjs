@@ -141,27 +141,32 @@ test('el tempo original queda a la vista, y si no se sabe dice «estimado»', ()
 const storage = (value) => ({
   value,
   getItem(key) {
-    assert.equal(key, MIX_KEY);
+    if (key === MIX_KEY) return null;
+    assert.equal(key, `${MIX_KEY}:ana`);
     return this.value ?? null;
   },
   setItem(key, next) {
-    assert.equal(key, MIX_KEY);
+    assert.equal(key, `${MIX_KEY}:ana`);
     this.value = next;
   },
 });
 
-test('los volúmenes se recuerdan en el dispositivo; lo dañado vuelve al de fábrica', () => {
-  assert.deepEqual(DEFAULT_MIX, { pad: 6, click: 6, clickAlways: false });
+test('cada persona tiene su sonido, y mientras no elige, el que tenía el dispositivo; lo dañado vuelve al de fábrica', () => {
+  assert.deepEqual(DEFAULT_MIX, { pad: 6, click: 6, clickStart: true, clickAlways: false });
   const saved = storage();
-  assert.deepEqual(loadMix(saved), DEFAULT_MIX);
-  saveMix({ pad: 0, click: 10, clickAlways: true }, saved);
-  assert.deepEqual(loadMix(saved), { pad: 0, click: 10, clickAlways: true });
+  assert.deepEqual(loadMix('ana', saved), DEFAULT_MIX);
+  saveMix('ana', { pad: 0, click: 10, clickStart: false, clickAlways: true }, saved);
+  assert.deepEqual(loadMix('ana', saved), { pad: 0, click: 10, clickStart: false, clickAlways: true });
+  const both = { [MIX_KEY]: '{"pad":2}', [`${MIX_KEY}:ana`]: '{"pad":9,"clickStart":false}' };
+  const shared = { getItem: (key) => both[key] ?? null, setItem() {} };
+  assert.deepEqual(loadMix('ana', shared), { ...DEFAULT_MIX, pad: 9, clickStart: false });
+  assert.deepEqual(loadMix('beto', shared), { ...DEFAULT_MIX, pad: 2 });
   for (const broken of ['{', 'null', '[]', '7', '{"pad":11,"click":-1,"clickAlways":"si"}', '{"pad":"6"}'])
-    assert.deepEqual(loadMix(storage(broken)), DEFAULT_MIX, broken);
-  assert.deepEqual(loadMix(storage('{"pad":2}')), { ...DEFAULT_MIX, pad: 2 });
+    assert.deepEqual(loadMix('ana', storage(broken)), DEFAULT_MIX, broken);
+  assert.deepEqual(loadMix('ana', storage('{"pad":2}')), { ...DEFAULT_MIX, pad: 2 });
   const full = { getItem: () => { throw new Error('bloqueado'); }, setItem: () => { throw new Error('lleno'); } };
-  assert.deepEqual(loadMix(full), DEFAULT_MIX);
-  assert.doesNotThrow(() => saveMix(DEFAULT_MIX, full));
+  assert.deepEqual(loadMix('ana', full), DEFAULT_MIX);
+  assert.doesNotThrow(() => saveMix('ana', DEFAULT_MIX, full));
 });
 
 // ------------------------------------------------------------

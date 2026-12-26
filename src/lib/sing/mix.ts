@@ -1,19 +1,22 @@
 import type { Mix } from './sound.ts';
 
 export const MIX_KEY = 'renuevo:cantar';
-export const DEFAULT_MIX: Mix = { pad: 6, click: 6, clickAlways: false };
+export const DEFAULT_MIX: Mix = { pad: 6, click: 6, clickStart: true, clickAlways: false };
 
 type Storage = Pick<globalThis.Storage, 'getItem' | 'setItem'>;
 
 const isLevel = (value: unknown): value is number => Number.isInteger(value) && (value as number) >= 0 && (value as number) <= 10;
 
-/** Los volúmenes de este dispositivo. Lo dañado vuelve al de fábrica, campo por campo. */
-export function loadMix(storage: Storage = localStorage): Mix {
+const keyOf = (profileId: string) => `${MIX_KEY}:${profileId}`;
+
+/** El sonido que eligió esta persona, para todas las canciones; si todavía no eligió, el que tenía este dispositivo. Lo dañado vuelve al de fábrica, campo por campo. */
+export function loadMix(profileId: string, storage: Storage = localStorage): Mix {
   try {
-    const { pad, click, clickAlways }: Partial<Record<keyof Mix, unknown>> = Object(JSON.parse(storage.getItem(MIX_KEY) ?? '{}'));
+    const { pad, click, clickStart, clickAlways }: Partial<Record<keyof Mix, unknown>> = Object(JSON.parse(storage.getItem(keyOf(profileId)) ?? storage.getItem(MIX_KEY) ?? '{}'));
     return {
       pad: isLevel(pad) ? pad : DEFAULT_MIX.pad,
       click: isLevel(click) ? click : DEFAULT_MIX.click,
+      clickStart: clickStart !== false,
       clickAlways: clickAlways === true,
     };
   } catch {
@@ -21,9 +24,9 @@ export function loadMix(storage: Storage = localStorage): Mix {
   }
 }
 
-export function saveMix(mix: Mix, storage: Storage = localStorage): void {
+export function saveMix(profileId: string, mix: Mix, storage: Storage = localStorage): void {
   try {
-    storage.setItem(MIX_KEY, JSON.stringify(mix));
+    storage.setItem(keyOf(profileId), JSON.stringify(mix));
   } catch {
     // Sin lugar o en modo privado: vale hasta cerrar.
   }

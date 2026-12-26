@@ -114,7 +114,7 @@ const { chart } = parseChart(SONG);
 const song = arrange(chart, 'C', chart.route, null);
 /** Lo que está en el arreglo antes de la primera línea y no se escucha: solo se cuentan tres pulsos. */
 const HIDDEN = song.bars.slice(0, song.bars.findIndex(({ entries }) => entries.length)).reduce((sum, { beats }) => sum + beats, 0) - 3;
-const MIX = { pad: 6, click: 6, clickAlways: false };
+const MIX = { pad: 6, click: 6, clickStart: true, clickAlways: false };
 const STATE = { key: 'D', bpm: 60, mix: MIX }; // a 60, un pulso es un segundo
 
 function setup(t, options) {
@@ -222,6 +222,10 @@ test('«Metrónomo durante toda la canción» deja el clic, y los volúmenes cam
   assert.ok(clicks(web.context).every(audible));
   band.update({ mix: { ...MIX, clickAlways: false } });
   assert.deepEqual(clicks(web.context).slice(0, 10).map(audible), [...Array(3).fill(true), ...Array(7).fill(false)]);
+  band.update({ mix: { ...MIX, clickStart: false } });
+  assert.ok(!clicks(web.context).some(audible), 'los dos apagados: no suena nunca');
+  band.update({ mix: { ...MIX, clickStart: false, clickAlways: true } });
+  assert.deepEqual(clicks(web.context).slice(0, 10).map(audible), [...Array(3).fill(false), ...Array(7).fill(true)]);
   band.update({ mix: { ...MIX, click: 0, clickAlways: true } });
   assert.ok(!clicks(web.context).some(audible));
 
@@ -251,7 +255,7 @@ test('de fábrica el piano queda por encima del pad y del metrónomo', async (t)
   near(loudest(clicks(web.context)), (10 / 6) ** 1.6 * 0.72 * 0.42 * 0.93);
 });
 
-test('desde una línea entra con la cuenta directa, tres pulsos antes', async (t) => {
+test('desde una línea entra con la cuenta directa, tres pulsos antes: se ve, y no se oye', async (t) => {
   const { band, web, heard } = setup(t);
   const bar = song.bars.findIndex(({ entries }) => entries.some(({ line }) => line === 4));
   const { beat } = song.bars[bar].entries.find(({ line }) => line === 4);
@@ -260,7 +264,10 @@ test('desde una línea entra con la cuenta directa, tres pulsos antes', async (t
   const start = web.context.currentTime + 0.25;
   web.run(5);
   assert.deepEqual(heard.counts.map(([n]) => n), [3, 2, 1, null]);
-  assert.deepEqual(rounded(clicks(web.context).filter(audible).map(({ started }) => started - start)), [0, 1, 2]);
+  assert.ok(!clicks(web.context).some(audible));
+  assert.deepEqual(rounded(clicks(web.context).map(({ started }) => started - start)).slice(0, 3), [0, 1, 2]);
+  band.update({ mix: { ...MIX, clickAlways: true } });
+  assert.ok(clicks(web.context).every(audible), 'con el metrónomo en toda la canción, sí');
   assert.ok(Math.ceil(beat - 0.001) - beat < 1);
   // El acento sigue al compás de la canción, no a la cuenta.
   const total = song.bars.slice(0, bar).reduce((sum, { beats }) => sum + beats, 0) + Math.ceil(beat - 0.001) - 3;
@@ -577,7 +584,7 @@ test('una línea que entra en el último acorde también tiene su cuenta, y se e
   await band.play(short, 1, STATE);
   web.run(5);
   assert.deepEqual(heard.counts.map(([n]) => n), [3, 2, 1, null]);
-  assert.equal(clicks(web.context).filter(audible).length, 3);
+  assert.equal(clicks(web.context).filter(audible).length, 0);
 });
 
 test('si una nota no se puede bajar, avisa y se puede reintentar', async (t) => {
@@ -642,7 +649,7 @@ test('en 6/8 acentúa cada seis, más suave en el cuarto, y cuenta un compás', 
   const start = web.context.currentTime + 0.25;
   web.run(8);
   assert.deepEqual(heard.counts.map(([n]) => n), ['listen', 3, 2, 1, null]);
-  assert.deepEqual(clicks(web.context).filter(audible).map(({ frequency }) => frequency.value), [1760, 1175, 1175, 1480, 1175, 1175]);
+  assert.deepEqual(clicks(web.context).slice(0, 6).map(({ frequency }) => frequency.value), [1760, 1175, 1175, 1480, 1175, 1175]);
   assert.equal(pianoTimes(web.context, start)[0], 6);
   // En la introducción, los compases que faltan son de seis.
   await band.play(six, 0, SIX);
@@ -787,7 +794,7 @@ test('un riff de la grabación se toca nota por nota, y lo demás empuja en corc
   assert.deepEqual(at(20.5), []);
 });
 
-test('en un corte de la banda no queda el pad de fondo, y el metrónomo hace de batería', async (t) => {
+test('en un corte de la banda no queda el pad de fondo, y el metrónomo no aparece solo', async (t) => {
   const { band, web } = setup(t);
   const { chart } = parseChart('{Intro}\n[C] [G]\n{Verso}\n[F]Luz [C]mía [G]hoy [C]fin');
   const riffs = [{ notes: [[0, 0.5, 0], [0.5, 1, 0, 0.7]], beats: 8, at: [0] }];
@@ -804,7 +811,7 @@ test('en un corte de la banda no queda el pad de fondo, y el metrónomo hace de 
   assert.ok(pads.filter(({ started }) => started < start).every(({ stopped }) => stopped < start + 8));
   assert.deepEqual(pianoAt(web.context, start + 4), []);
   const heard = clicks(web.context).filter(audible).map(({ started }) => Math.round(started - start));
-  assert.deepEqual([...new Set(heard)], [-3, -2, -1, 2, 3, 4, 5, 6, 7]);
+  assert.deepEqual([...new Set(heard)], [-3, -2, -1]);
 });
 
 test('si en la grabación es un órgano, toca con ese sonido y corta al soltar la tecla', async (t) => {

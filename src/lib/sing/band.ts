@@ -72,6 +72,8 @@ type Song = {
   beat: number;
   played: number;
   lead: number;
+  /** Empezó desde el comienzo. Si eligieron una parte, la cuenta se ve pero no se oye. */
+  whole: boolean;
   /** Dónde va en el arreglo, en pulsos, y sus partes sin letra. */
   position: number;
   rests: ReturnType<typeof restsOf>;
@@ -252,10 +254,8 @@ export function createBand(o: BandOptions): Band {
       const time = start + i * pulse;
       const left = song.lead - song.played;
       const cue = (n: Count) => song.cues.push({ time, run: () => o.onCount(n) });
-      // Donde la banda deja sola a la batería, el metrónomo hace de batería.
-      const alone = Boolean(riff) && !bar.over && bar.beats >= USUAL_BEATS && !(riff || []).some(([at]) => at > i + song.skip - 1 && at <= i + song.skip);
       // El último acorde queda sonando solo.
-      if (left > 0 || !last) sound.click(time, song.beat % meter === 0 ? 'strong' : meter === 6 && song.beat % 3 === 0 ? 'half' : 'weak', left > 0 || alone);
+      if (left > 0 || !last) sound.click(time, song.beat % meter === 0 ? 'strong' : meter === 6 && song.beat % 3 === 0 ? 'half' : 'weak', left > 0 && song.whole);
       if (song.played === 0 && left > 3) cue('listen');
       if (left === 3 || left === 2 || left === 1) cue(left);
       if (left === 0 && song.lead > 0) cue(null);
@@ -372,6 +372,7 @@ export function createBand(o: BandOptions): Band {
         beat: top.beat + bars.slice(0, bar).reduce((sum, { beats }) => sum + beats, 0) + skip,
         played: 0,
         lead,
+        whole: line === 0,
         position: bars.slice(0, bar).reduce((sum, { beats }) => sum + beats, 0),
         rests: restsOf(top.arrangement),
         line,

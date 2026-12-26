@@ -1,5 +1,6 @@
 /** Volúmenes de 0 a 10. */
-export type Mix = { pad: number; click: number; clickAlways: boolean };
+/** `clickStart`: el metrónomo en la cuenta con que empieza la canción. `clickAlways`: en todo lo demás. Fuera de eso, no suena nunca. */
+export type Mix = { pad: number; click: number; clickStart: boolean; clickAlways: boolean };
 
 /** Notas grabadas, por su número midi. Las demás salen de la más cercana, más rápido o más lento. */
 type Notes = Map<number, AudioBuffer>;
@@ -166,6 +167,7 @@ export function createSound(context: AudioContext, samples: Samples) {
   const pedal = gain(1, organ);
 
   const clicks = gain(0, master);
+  const clicksAtStart = gain(0, clicks);
   const clicksWhileSinging = gain(0, clicks);
 
   const padLevel = gain(0, master);
@@ -258,11 +260,11 @@ export function createSound(context: AudioContext, samples: Samples) {
     drone = null;
   }
 
-  /** `counting`: antes de entrar a cantar. Después suena solo si eligieron el metrónomo durante toda la canción. */
+  /** `counting`: en la cuenta del comienzo de la canción. Cada uno suena solo si está elegido. */
   function click(time: number, accent: keyof typeof CLICKS, counting: boolean) {
     const [pitch, force] = CLICKS[accent];
     for (const [frequency, strength] of [[pitch, force], [pitch * 2, 0.35 * force]]) {
-      const shape = gain(0, counting ? clicks : clicksWhileSinging);
+      const shape = gain(0, counting ? clicksAtStart : clicksWhileSinging);
       shape.gain.setValueAtTime(0, time);
       shape.gain.linearRampToValueAtTime(strength, time + 0.001);
       shape.gain.exponentialRampToValueAtTime(0.0005, time + 0.07);
@@ -290,6 +292,7 @@ export function createSound(context: AudioContext, samples: Samples) {
       const now = context.currentTime;
       padLevel.gain.setTargetAtTime(level(mix.pad) * PAD_LEVEL, now, 0.05);
       clicks.gain.setTargetAtTime(level(mix.click) * CLICK_LEVEL, now, 0.02);
+      clicksAtStart.gain.setTargetAtTime(mix.clickStart ? 1 : 0, now, 0.02);
       clicksWhileSinging.gain.setTargetAtTime(mix.clickAlways ? 1 : 0, now, 0.02);
     },
     /** Abre el volumen general. */

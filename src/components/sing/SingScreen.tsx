@@ -80,7 +80,7 @@ export default function SingScreen({ song, chart, original, opening, keyFailed, 
   const [keySave, setKeySave] = useState<'saving' | 'gone' | 'failed' | null>(null);
   // `null`: el de la canción.
   const [chosenBpm, setChosenBpm] = useState<number | null>(null);
-  const [mix, setMix] = useState(() => loadMix());
+  const [mix, setMix] = useState(() => loadMix(profileId));
   const [prefs, setPrefs] = useState(() => loadPrefs());
   const { notation, singChords, singSize } = prefs;
 
@@ -207,7 +207,7 @@ export default function SingScreen({ song, chart, original, opening, keyFailed, 
 
   function changeMix(next: Mix) {
     setMix(next);
-    saveMix(next);
+    saveMix(profileId, next);
     tell({ mix: next });
   }
 
