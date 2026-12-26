@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 
 // «Registro vocal», «No sé mi tono» y «Mi voz»: que las tres entradas lleguen a lo mismo y digan lo que tienen que decir.
-const read = (file) => readFileSync(file, 'utf8');
+const read = (file) => readFileSync(file, 'utf8').replaceAll('\r\n', '\n'); // en Windows git los baja con \r\n
 const SING = 'src/components/sing';
 const page = read('src/app/registro-vocal/page.tsx');
 const profile = read('src/app/perfil/page.tsx');

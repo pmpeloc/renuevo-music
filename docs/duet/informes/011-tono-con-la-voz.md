@@ -135,3 +135,26 @@ sin acordes, silencio, fallas al guardar, irse a mitad y el menú. Sin errores e
 - **La 012 (percusión)** nombra «Cantar con el piano»: hay que ajustarla a estos nombres y a la pantalla nueva antes de lanzarla.
 - Se actualizaron `docs/architecture.md`, `docs/operations.md`, `docs/qa.md`, `docs/pendientes.md`, `DESIGN.md` y la skill de QA.
 - El repo no tiene `progress.md`, `CLAUDE.md` ni `AGENTS.md` en la raíz. Si se crean, el cierre de esta tarea va ahí también.
+
+## Revisión de Claude Code (2026-12-26)
+
+Leído el código y probado en Chrome a 360, 390 y 1280 px, con voces cantadas de verdad en el lugar del micrófono y sin escribir en la base.
+
+**Corregido en esta rama**
+
+- «Ver más» salía con letra de 16 px y desalineado: `globals.css` hace que los botones hereden la letra y le gana a `text-xs`.
+- El interlineado de la barra crece con la letra del sistema.
+- `voice-screens.test.mjs` fallaba en Windows por los fines de línea.
+
+**Comprobado**
+
+- Tono: «Tumbas a Jardines» (Si) y «Tu Sangre» (Fa#), acertados. «Mírenlo» (Do): avisó que no estaba seguro y ofreció Sol, Do y Re.
+- El micrófono se apaga al terminar, al volver atrás, al bloquear, con una llamada (simulada) y al irse mientras se pide permiso.
+- Por la red salen solo las notas y los datos del intento, unos 4 KB. Nada de audio.
+- El piano arranca con el micrófono apagado y su contexto cerrado, en modo `playback`.
+- Sin la migración: el tono sale igual y «Medir mi voz» avisa que no se pudo guardar.
+- Quien dirige la canción recibe la pregunta antes de salir; el equipo no ve nada hasta que confirma.
+
+**Falta:** iPhone y Android reales, y la migración con el OK de Misael.
+
+**Menor, sin corregir:** en silencio total sigue diciendo «Te estamos escuchando» hasta los 90 segundos.

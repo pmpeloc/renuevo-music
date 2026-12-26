@@ -32,7 +32,7 @@ const MORE_ITEMS = NAV_ITEMS.filter((item) => MORE.includes(item.href));
 
 // Los nombres largos van en dos renglones: los íconos se alinean arriba.
 const tab = (active: boolean) =>
-  `flex min-h-[60px] flex-1 flex-col items-center gap-1 rounded-xl pt-1.5 pb-1 text-center text-xs leading-[14px] font-semibold transition-colors ${
+  `flex min-h-[60px] flex-1 flex-col items-center gap-1 rounded-xl pt-1.5 pb-1 text-center text-xs leading-[1.17] font-semibold transition-colors ${
     active ? 'text-accent-text' : 'text-muted'
   }`;
 
@@ -117,7 +117,8 @@ export default function AppShell({ children }: AppShellProps) {
             onClick={() => setMore(true)}
             className={tab(isActive(MORE))}>
             <Ellipsis size={22} aria-hidden='true' />
-            Ver más
+            {/* `globals.css` hace que un botón herede la letra: el tamaño va en el texto. */}
+            <span className='text-xs leading-[1.17] font-semibold'>Ver más</span>
           </button>
         </nav>
       </div>
