@@ -26,7 +26,7 @@ La migración `20261224000000_song_tempo.sql` solo agrega la tabla `song_tempo`.
 
 La migración `20261226000000_voice_range.sql` solo agrega: tres columnas en `profiles` y la tabla `key_attempts`. Va antes de desplegar `/registro-vocal`: sin ella se puede sacar el tono cantando, pero no se guarda «Mi voz» ni queda registro de las pruebas. Necesita `musical_keys()`, de `20261223000000_song_charts.sql`.
 
-La migración `20261226120000_song_melodies.sql` solo agrega las tablas `song_melodies` y `song_answers`. Va antes de desplegar el tono recomendado: sin ella no aparecen ni la recomendación, ni «La voz de la iglesia», ni «¿Cómo cantó la gente?», y lo demás anda igual. También necesita `musical_keys()`.
+La migración `20261226120000_song_melodies.sql` solo agrega las tablas `song_melodies` y `song_answers`. Va antes de desplegar el tono recomendado: sin ella no aparecen ni la recomendación, ni «La voz de la iglesia», ni «¿Cómo cantó la gente?», y lo demás anda igual. También necesita `musical_keys()`. Aplicada en producción el 2026-12-26.
 
 ## Carga de acordes desde La Cuerda
 
@@ -80,9 +80,23 @@ El build necesita las variables públicas válidas para inicializar el cliente S
 
 `vercel.json` declara Next.js, `npm install`, `next build`, salida `.next` y encabezados sin caché para `/sw.js`. El service worker es propio (`public/sw.js`, registrado por `ServiceWorkerRegister`); no hay plugin PWA. El flujo normal despliega la revisión integrada a `main` mediante la integración Git de Vercel. Aplicar primero las migraciones compatibles y recién después desplegar la aplicación que depende de ellas.
 
+## Dominio
+
+Desde el 2026-12-26 la app está en `https://music.elrenuevo.ar`. El dominio está en el proyecto `renuevo-music` de Vercel, y en Cloudflare hay un `CNAME` de `music` al destino que da Vercel, en «DNS only».
+
+El dominio anterior, `renuevo-music.vercel.app`, **no se borra**: `next.config.ts` manda sus pantallas al nuevo con la misma dirección.
+
+- **`/api/*` no se redirige.** Renuevo Presenter le pide ahí la lista del servicio y no sigue redirecciones. Recién cuando use el dominio nuevo, y esa versión esté instalada en el templo, se puede sumar.
+- **`/offline`, `/sw.js` y los archivos tampoco:** los usa quien todavía tiene instalada la app anterior.
+- **Es temporal (307) a propósito:** una permanente queda guardada en cada navegador y no se puede deshacer.
+- El perfil elegido, los ajustes, la app instalada y los avisos son de cada dominio: cada persona los rehace una vez. Los datos de la base son los mismos.
+
+`tests/domain-move.test.mjs` cuida qué se redirige y qué no.
+
 ## Comprobaciones posteriores
 
 - Abrir `https://music.elrenuevo.ar` sin sesión previa.
+- Confirmar que `https://renuevo-music.vercel.app/cantar` lleva al dominio nuevo, y que `/api/presenter/servicios` responde 200 en los dos.
 - Confirmar que el selector de perfiles carga.
 - Confirmar navegación a Inicio y Canciones.
 - Ejecutar `$renuevo-production-qa`.

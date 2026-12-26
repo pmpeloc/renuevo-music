@@ -59,6 +59,7 @@ Solo con la canción QA y el servicio QA: la melodía y las respuestas son para 
 - Al elegir la canción QA en un servicio, debajo de «Tono» dice que todavía no conoce la melodía. «Cargar la melodía» pide el tono, la nota más grave y la más aguda, y al guardar recomienda un tono.
 - «Usar…» solo cambia lo elegido en el formulario; se guarda con el botón de siempre. Con otro tono puesto, dice si queda alto o bajo.
 - Con «Mi voz» medida en el perfil que dirige, el tono se corre hasta dos semitonos o avisa que a esa voz no le queda.
+- En Modo ensayo, sin la melodía: con un tono ya usado dice «Tu último tono en esta canción»; sin ninguno, «Todavía no conozco esta melodía».
 - En Modo ensayo se ve con el piano parado. Después de «Sacar mi tono», «Guardar la melodía» la deja para todos.
 - «¿Cómo cantó la gente?» aparece desde el día del servicio y no antes, con todas las canciones. Tocar de nuevo la misma respuesta la borra. El tono, el historial y los avisos del equipo no cambian.
 - Con la canción QA sin tono, Fuerte, Normal y Le costó están apagados hasta tocar «¿En qué tono la cantaron?». Elegir el tono y salir sin contestar no guarda nada. Con respuesta, al volver a entrar se ven el tono y la respuesta, y «Cambiar» la guarda con el tono nuevo. La canción sigue sin tono en el servicio.

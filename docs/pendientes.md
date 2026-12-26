@@ -90,13 +90,15 @@ Pedido de Misael, 2026-12-24. **Sigue después del mapa desde la grabación**, q
 **Rumbo general:** herramientas propias y gratuitas para la iglesia, de a un paso, en la línea de Playback, ChartBuilder y ProPresenter
 (esta última, con Renuevo Presenter).
 
-## Dónde quedamos (2026-12-24)
+## Dónde quedamos (2026-12-26)
 
-- **En producción:** «Cantar con el piano» (desde el 26, «Modo ensayo»), y el botón «Enviar a Renuevo Music» que ya no corta las canciones
-  largas. Quien lo tenía guardado tiene que borrarlo y arrastrarlo de nuevo desde «Completar acordes».
-- **Acordes traídos completos de Cifra Club, todos «Sin revisar»:** «Hay Libertad», «Los muros caeran», «Algo Esta Pasando», «Glorioso
-  Día», «Toda Lengua y Toda Nación», «Abre Mis Ojos» y «Al Que Esta Sentado en el Trono».
-- **Se dejaron los acordes que tenían:** «Poderoso (ver. actual)», porque Cifra Club trae notas de guitarra sueltas, y «El Poderoso de
-  Israel», porque trae otra letra.
-- **Sigue:** que Misael pruebe de oído en el celular; la tarea 011 en Duet, que al llegar se revisa contra `src/lib/sing/arrange.ts` y
-  trae una migración; los avisos al importar; y después, de a tandas chicas y con su OK, las 112 canciones sin acordes.
+- **En producción:** Registro vocal (011), cajón y shaker (012), tono recomendado (013), «¿Cómo cantó la gente?» también sin tono (014) y el dominio `music.elrenuevo.ar`.
+- **Canciones de este fin de semana:** las 8 del sábado 26 y del domingo 27 tienen acordes, tiempos y letra pintada. Faltaba que cada director confirmara su tono.
+- **Se retoma el lunes 28.** Propuesta, a confirmar con Misael: sacar la melodía de las grabaciones, empezando con 5 canciones sin guardar nada hasta que las apruebe; y después el ingreso con Google, porque los permisos de la base están abiertos.
+- **En pausa hasta que Misael avise:** procesar las canciones que faltan.
+- **Espera a Misael:**
+  - Sus observaciones de la percusión, y los multitracks para el bajo.
+  - La letra de «Digno eres tú», dos frases de «Tu Sangre» y 9 renglones que se pintan parejos porque no se pudieron medir: «Clamo a Cristo», «Danzando», «Hossana», «Como David» y «Cantaremos De Tu Amor».
+  - Unas 40 pistas que copian los golpes de la banda: se rehacen según lo que diga de las del domingo.
+- **Sin probar en celulares reales,** sobre todo iPhone: Registro vocal, percusión y tono recomendado.
+- **Lo llevan otras sesiones:** Renuevo Presenter y el sitio de la iglesia.

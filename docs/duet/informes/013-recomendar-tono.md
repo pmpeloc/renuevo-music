@@ -1,7 +1,7 @@
 # Informe 013 — Recomendar el tono para que cante toda la iglesia
 
 **Rama:** `duet/013-recomendar-tono`, desde `main` (`59ec808`), que ya tiene la 011. Se empezó sobre `duet/011-tono-con-la-voz` (`e0adaaa`) y se pasó a `main` antes de subirla: entre una y otra solo cambia una línea de `docs/duet/README.md`. Hecho por Claude Duet el 2026-12-26 en una
-computadora en la nube, con Node 26.15.1. **Estado: PENDIENTE DE REVISIÓN POR CLAUDE CODE.** No se mergeó a `main`, no se cambió la rama 011 y no se tocó Vercel, Supabase ni producción.
+computadora en la nube, con Node 26.15.1. **Estado: revisada y en producción desde el 2026-12-26.** Lo que sigue es el informe como lo entregó Duet; la revisión está al final.
 
 ## Resultado corto
 

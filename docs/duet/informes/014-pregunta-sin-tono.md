@@ -1,6 +1,6 @@
 # Informe 014: «¿Cómo cantó la gente?» también en las canciones sin tono
 
-**PENDIENTE DE REVISIÓN POR CLAUDE CODE.** Rama `duet/014-pregunta-sin-tono`, desde `duet/013-recomendar-tono` en `1306075`. Sin mergear, sin publicar y sin aplicar migraciones.
+**Estado: revisada y en producción desde el 2026-12-26.** Lo que sigue es el informe como lo entregó Duet; la revisión está al final. Al entregarla: Rama `duet/014-pregunta-sin-tono`, desde `duet/013-recomendar-tono` en `1306075`. Sin mergear, sin publicar y sin aplicar migraciones.
 
 ## Resultado corto
 

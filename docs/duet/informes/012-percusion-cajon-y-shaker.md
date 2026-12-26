@@ -1,7 +1,7 @@
 # Informe 012 — Cajón y shaker en «Modo ensayo», en prueba
 
 **Rama:** `duet/012-percusion` desde `main` (`59ec808`). Hecho por Claude Duet el 2026-12-26 en una computadora en la nube, con Node 26.15.1.
-**Estado: PENDIENTE DE REVISIÓN POR CLAUDE CODE.** No se mergeó a `main` y no se tocó Vercel, Supabase ni producción. **Sin migración.**
+**Estado: revisada y en producción desde el 2026-12-26.** Lo que sigue es el informe como lo entregó Duet; la revisión está al final. **Sin migración.**
 
 ## Resultado corto
 
