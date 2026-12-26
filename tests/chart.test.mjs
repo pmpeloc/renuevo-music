@@ -144,3 +144,11 @@ test('las siglas son las de secuencias.com', () => {
   assert.equal(short(['Tag', 'Tag 2', 'Vamp', 'Refrain', 'Repetir']), 'T T2 Vp Rf Rp');
   assert.equal(short(['Primera Parte', 'Canción', 'Presentación', '¡!']), '1ª Can Pre S');
 });
+
+test('parte la letra por las sílabas medidas, sin contar los espacios', async () => {
+  const { syllablePieces, lettersIn } = await import('../src/lib/chart.ts');
+  assert.deepEqual(syllablePieces('Tu luz\u00a0vie', 0, [0, 2, 5]), [{ text: 'Tu', index: 0 }, { text: ' ', index: -1 }, { text: 'luz', index: 1 }, { text: '\u00a0', index: -1 }, { text: 'vie', index: 2 }]);
+  // Un acorde en medio de la sílaba: el resto sigue siendo la misma.
+  assert.deepEqual(syllablePieces('uz', 3, [0, 2, 5]), [{ text: 'uz', index: 1 }]);
+  assert.equal(lettersIn('Tu luz\u00a0'), 5);
+});

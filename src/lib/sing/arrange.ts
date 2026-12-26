@@ -1,5 +1,5 @@
 import type { MusicalKey } from '../../types/index.ts';
-import { hasWords, type Chart, type Segment } from '../chart.ts';
+import { hasWords, lettersIn, type Chart, type Segment } from '../chart.ts';
 import { interval, parseChord } from '../chords.ts';
 import { triad } from '../voice/key.ts';
 
@@ -17,9 +17,12 @@ export type Entry = { line: number; beat: number; ahead?: number };
 /** Una nota escrita: pulso, duración, semitonos desde la tónica de la canción y fuerza, de 0 a 1. */
 export type RiffNote = [beat: number, length: number, step: number, strength?: number];
 /** `riff`: lo que toca el piano en lugar del acorde; vacío, calla. `over`: lo toca encima del acorde. `force`: con cuánta fuerza, si no es la de siempre. `down`: acá empieza una parte, y con ella un compás; con `half`, la mitad de uno. */
-export type Bar = { chord: SingChord; beats: number; entries: Entry[]; quiet?: true; riff?: RiffNote[]; over?: true; force?: Force; down?: true; half?: true; rise?: [from: number, to: number] };
+/** Una sílaba cantada: `index`, cuál de su línea; `beat`, en qué pulso del compás empieza, y cuánto se la estira. */
+export type Sung = { line: number; index: number; beat: number; length: number };
+export type Bar = { chord: SingChord; beats: number; entries: Entry[]; quiet?: true; riff?: RiffNote[]; over?: true; force?: Force; down?: true; half?: true; rise?: [from: number, to: number]; sung?: Sung[] };
 /** `part`: el nombre de la sección, solo en su primera línea. `music`: suena y no se canta; ahí `part` dice qué es. */
-export type SingLine = { text: string; part: string | null; music?: true };
+/** `cuts`: en qué letra empieza cada sílaba, sin contar los espacios, si se midió cuándo se canta. */
+export type SingLine = { text: string; part: string | null; music?: true; cuts?: number[] };
 export type Arrangement = { bars: Bar[]; lines: SingLine[]; signature: string; meter?: 6; feel?: Feel; sound?: 'organ' };
 /** Cuántos pulsos dura cada acorde, de 1 a 32. La clave es su lugar entre los acordes del texto guardado. */
 /** `meter: 6`: va en 6/8 y el pulso es la corchea; el tempo se da en negras. Es de la canción, no de sus acordes: vale aunque cambien. */
@@ -44,6 +47,11 @@ export type Timing = {
   rise?: [first: number, last: number][];
   /** Las partes que empiezan en la mitad de un compás, por su primer acorde. */
   half?: number[];
+  /**
+   * Cuándo se canta cada sílaba en la grabación, por línea del recorrido: letra donde empieza, comienzo y final, de a tres. Los pulsos
+   * van desde el primer acorde de esa línea. Es de ese orden: con otro no se usa.
+   */
+  words?: { route: string; lines: Record<string, number[]> };
 };
 
 export const USUAL_BEATS = 4;
@@ -168,6 +176,9 @@ export function arrange(chart: Chart, original: MusicalKey, route: string[], tim
   const heard: { line: number; slot: number; early: number }[] = [];
   const intro: Slot = { chord: null, beats: usual, own: 0, early: [], starts: null, before: 0 };
   const slots = [intro];
+  /** Las líneas con las sílabas medidas, y el acorde desde el que se cuentan. */
+  const sung: { line: number; slot: number; words: number[] }[] = [];
+  const measured = timing?.signature === signature && timing.words?.route === route.join(' ') ? timing.words.lines : {};
   let named = false;
   // Los pulsos de los acordes que van antes de la voz: los de su renglón y, al comenzar una parte, uno suelto arriba.
   let ahead = 0;
@@ -197,6 +208,12 @@ export function arrange(chart: Chart, original: MusicalKey, route: string[], tim
     if (shown) {
       lines.push({ text: lineText(segments), part: named ? null : part });
       named = true;
+      const words = measured[lines.length - 1];
+      // Si acortaron el renglón, la medida es de otra letra.
+      if (words && words.at(-3)! < lettersIn(lines.at(-1)!.text)) {
+        lines.at(-1)!.cuts = words.filter((_, i) => i % 3 === 0);
+        sung.push({ line: lines.length - 1, slot: segments.some(({ chord }) => chord !== null) ? slots.length : slots.length - 1, words });
+      }
     }
     let own = false;
     for (const { chord, text, index } of segments) {
@@ -271,6 +288,9 @@ export function arrange(chart: Chart, original: MusicalKey, route: string[], tim
     }
   });
   for (const { line, slot, early } of heard) sing(bars, line, starts[slot], early);
+  for (const { line, slot, words } of sung) {
+    for (let i = 0; i < words.length; i += 3) place(bars, { line, index: i / 3, beat: starts[slot] + words[i + 1], length: words[i + 2] - words[i + 1] });
+  }
   return { bars, lines, signature, ...(usual === 6 && { meter: 6 }), ...(timing?.feel && { feel: timing.feel }), ...(timing?.sound && { sound: timing.sound }) };
 }
 
@@ -304,6 +324,13 @@ function sing(bars: Bar[], line: number, chord: number, early: number) {
   const bar = bars.find(({ beats }) => beat < start + beats || ((start += beats), false))!;
   bar.entries.push({ line, beat: beat - start, ...(beat > chord && { ahead: beat - chord }) });
   bar.entries.sort((a, b) => a.line - b.line);
+}
+
+/** Pone una sílaba en el compás donde se canta; `beat` llega contado desde el comienzo. */
+function place(bars: Bar[], { beat, ...rest }: Sung) {
+  let start = 0;
+  const bar = bars.find(({ beats }) => beat < start + beats || ((start += beats), false));
+  if (bar && beat >= 0) (bar.sung ??= []).push({ ...rest, beat: beat - start });
 }
 
 function slotEntries({ beats, own, early, starts, before }: Slot, pace: number): Entry[] {
@@ -351,6 +378,12 @@ export function entrance(arrangement: Arrangement, line: number): { arrangement:
     cut > 0 && !early && after.length
       ? [{ chord, beats: count + rest.beats, entries: rest.entries.map((entry) => ({ ...entry, beat: entry.beat + count })), quiet: true }]
       : [...(count ? [{ chord, beats: count, entries: [], quiet: true as const }] : []), rest];
+  // Las sílabas, en su lugar: también las que se adelantan y quedan en la cuenta.
+  let from = count - cut - bars.slice(0, first).reduce((sum, { beats }) => sum + beats, 0);
+  for (const bar of bars.slice(0, first + 1)) {
+    for (const word of bar.sung ?? []) if (word.line >= line) place(head, { ...word, beat: from + word.beat });
+    from += bar.beats;
+  }
   // El acento se cuenta desde que empezó la parte: la anterior puede terminar con un compás más corto.
   const part = bars.slice(0, first + 1).findLastIndex(({ down }) => down);
   const before = bars.slice(Math.max(0, part), first).reduce((sum, { beats }) => sum + beats, bars[part]?.half ? barOf(arrangement) / 2 : 0);

@@ -37,6 +37,7 @@
   --tint-border: #2A3E78;
   --warning: #E7B65D;
   --danger: #F36F77;
+  --sung: #FF5D62;
 }
 
 @theme inline {
@@ -146,4 +147,14 @@ button, input, select, textarea {
 }
 .fade-in {
   animation: fadeIn 0.2s ease-out;
+}
+
+/* La sílaba que se está cantando se llena de izquierda a derecha, por encima de la letra. */
+[data-painted] {
+  color: transparent;
+  background-image: linear-gradient(var(--sung), var(--sung)), linear-gradient(var(--text), var(--text));
+  background-size: 0% 100%, auto;
+  background-repeat: no-repeat;
+  -webkit-background-clip: text;
+  background-clip: text;
 }

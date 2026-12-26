@@ -177,6 +177,24 @@ export function wordGroups(line: Segment[]): Segment[][] {
   return groups;
 }
 
+/** Parte un texto por las sílabas medidas. `from`: cuántas letras de su línea van antes; `index`: cuál es, o -1 en un espacio. */
+export function syllablePieces(text: string, from: number, cuts: number[]): { text: string; index: number }[] {
+  const pieces: { text: string; index: number }[] = [];
+  let letter = from;
+  for (const char of text) {
+    const space = /\s/.test(char);
+    const index = space ? -1 : cuts.findLastIndex((cut) => cut <= letter);
+    if (!space) letter++;
+    const last = pieces.at(-1);
+    if (last?.index === index) last.text += char;
+    else pieces.push({ text: char, index });
+  }
+  return pieces;
+}
+
+/** Cuántas letras tiene un texto, sin los espacios: así se cuentan las sílabas medidas. */
+export const lettersIn = (text: string) => [...text].filter((char) => !/\s/.test(char)).length;
+
 /**
  * Suma a un acorde más ancho que su palabra las que le siguen sin acorde, para que no abra un hueco en la letra.
  * `needed`: cuántas letras hacen falta para taparlo.

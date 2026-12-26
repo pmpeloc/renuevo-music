@@ -53,6 +53,7 @@ export function tempoChange(
     ...(same?.force && { force: same.force }),
     ...(same?.rise && { rise: same.rise }),
     ...(same?.half && { half: same.half }),
+    ...(same?.words && { words: same.words }),
   };
   const after = savedBeats({ signature, beats, ...meter }, signature);
   const change = {

@@ -123,6 +123,7 @@ function setup(t, options) {
   const now = () => web.context.currentTime;
   const band = createBand({
     onLine: (line) => heard.lines.push([line, now()]),
+    onSung: (line, index, seconds) => (heard.sung ??= []).push([line, index, seconds, now()]),
     onCount: (n) => heard.counts.push([n, now()]),
     onRest: (bars) => heard.rests.push([bars, now()]),
     onStart: () => heard.starts.push(now()),
@@ -892,4 +893,16 @@ test('el órgano entra suave y crece hasta el final de la parte que lo pide', as
   assert.ok(ramps[0] < 0.5 && ramps[1] === 1, String(ramps));
   assert.ok(steps.find(({ value }) => value < 0.2), 'arranca suave');
   assert.equal(steps.at(-1).value, 1);
+});
+
+test('avisa cada sílaba cuando se la canta, con lo que dura', async (t) => {
+  const { web, band, heard } = setup(t);
+  const words = { route: chart.route.join(' '), lines: { 0: [0, 0.5, 1, 6, 1, 3.25] } };
+  await band.play(arrange(chart, 'C', chart.route, { signature: signatureOf(chart), beats: {}, words }), 0, STATE);
+  web.run(12);
+  const [first, second] = heard.sung;
+  assert.deepEqual([first.slice(0, 3), second.slice(0, 3)], [[0, 0, 0.5], [0, 1, 2.25]]);
+  assert.ok(Math.abs(second[3] - first[3] - 0.5) < 0.05);
+  // Tres pulsos de cuenta y la voz medio pulso después de su acorde.
+  assert.ok(Math.abs(first[3] - heard.starts[0] - 3.5) < 0.06, String(first[3] - heard.starts[0]));
 });

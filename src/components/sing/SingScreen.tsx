@@ -27,7 +27,7 @@ import { firstName, formatDate } from '@/lib/utils';
 import { SIZE_RANGE, loadPrefs, savePrefs, type ViewPrefs } from '@/lib/viewPrefs';
 import type { MusicalKey, Profile, SongTempo } from '@/types';
 import FixTiming from './FixTiming';
-import LyricLines from './LyricLines';
+import LyricLines, { type Painter } from './LyricLines';
 import SingDock from './SingDock';
 import SingFrame from './SingFrame';
 import SingKeyBar from './SingKeyBar';
@@ -97,6 +97,7 @@ export default function SingScreen({ song, chart, original, opening, keyFailed, 
   const [problem, setProblem] = useState<keyof typeof PROBLEMS | null>(null);
   const [panel, setPanel] = useState<'settings' | 'fix' | null>(null);
   const bandRef = useRef<Band | null>(null);
+  const painter = useRef<Painter>(null);
 
   const known = saved === 'failed' ? null : saved;
   const route = useMemo(() => resolveRoute(chart, null), [chart]);
@@ -119,6 +120,11 @@ export default function SingScreen({ song, chart, original, opening, keyFailed, 
       onLine(next) {
         setLine(next);
         setRest(null);
+      },
+      onSung(at, index, seconds) {
+        // Si la voz se adelanta a la marca, la marca la sigue.
+        setLine((line) => (line === null || line < at ? at : line));
+        painter.current?.sing(at, index, seconds);
       },
       onCount: setCount,
       onRest: setRest,
@@ -143,10 +149,12 @@ export default function SingScreen({ song, chart, original, opening, keyFailed, 
     setProblem(null);
     setRest(null);
     setLine(from);
+    painter.current?.clear();
     void bandRef.current?.play(what, from, { key, bpm: tempo, mix });
   }
 
   function stop() {
+    painter.current?.clear();
     bandRef.current?.stop();
     setPhase('stopped');
     setCount(null);
@@ -355,6 +363,7 @@ export default function SingScreen({ song, chart, original, opening, keyFailed, 
         </div>
       )}
       <LyricLines
+        painter={painter}
         // Con acordes cambia de alto: vuelve a acomodarse en la línea que toca.
         key={`${singChords}-${singSize}`}
         size={singSize}

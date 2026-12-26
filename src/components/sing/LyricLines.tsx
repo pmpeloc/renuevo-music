@@ -1,9 +1,12 @@
 'use client';
-import { useEffect, useRef } from 'react';
-import ChartLine, { type ChartView } from '@/components/chart/ChartLine';
-import type { Segment } from '@/lib/chart';
+import { useEffect, useImperativeHandle, useRef, type Ref } from 'react';
+import ChartLine, { Syllables, type ChartView } from '@/components/chart/ChartLine';
+import { hasWords, type Segment } from '@/lib/chart';
 import { scrollBehavior } from '@/lib/scroll';
 import type { SingLine } from '@/lib/sing/arrange';
+
+/** Pinta una sílaba mientras se canta; `clear` despinta todo. */
+export type Painter = { sing(line: number, index: number, seconds: number): void; clear(): void };
 
 type LyricLinesProps = {
   lines: SingLine[];
@@ -16,13 +19,42 @@ type LyricLinesProps = {
   /** Si es de solo música, los compases que le quedan. */
   rest: number | null;
   onSing: (line: number) => void;
+  painter: Ref<Painter>;
 };
 
 /** En una ministración se canta o se ora libre: no hay letra que seguir, pero tampoco es solo música. */
 const free = (part: string | null) => /^ministraci[oó]n/i.test(part ?? '');
 
-export default function LyricLines({ lines, current, chords, size, rest, onSing }: LyricLinesProps) {
+export default function LyricLines({ lines, current, chords, size, rest, onSing, painter }: LyricLinesProps) {
   const box = useRef<HTMLDivElement>(null);
+
+  // Se pinta sin pasar por React: son varias sílabas por segundo.
+  useImperativeHandle(painter, () => {
+    const wash = (within: Element | null | undefined) =>
+      within?.querySelectorAll<HTMLElement>('[data-painted]').forEach((piece) => {
+        piece.getAnimations().forEach((animation) => animation.cancel());
+        delete piece.dataset.painted;
+      });
+    return {
+      clear: () => wash(box.current),
+      sing(line, index, seconds) {
+        const lines = box.current?.children;
+        // La línea de antes se despinta recién cuando empieza la voz de esta.
+        if (lines) for (const other of lines) if (other !== lines[line]) wash(other);
+        // Un acorde puede partir una sílaba en dos: cada pedazo se lleva su parte del tiempo.
+        const pieces = [...(lines?.[line]?.querySelectorAll<HTMLElement>(`[data-sung="${index}"]`) ?? [])];
+        const letters = pieces.reduce((sum, { textContent }) => sum + textContent!.length, 0);
+        const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+        let delay = 0;
+        for (const piece of pieces) {
+          const duration = (seconds * 1000 * piece.textContent!.length) / letters;
+          piece.dataset.painted = '';
+          piece.animate({ backgroundSize: ['0% 100%, auto', '100% 100%, auto'] }, { duration: still ? 0 : duration, delay, fill: 'both' });
+          delay += duration;
+        }
+      },
+    };
+  }, []);
 
   // Se puede desplazar con el dedo; al cambiar de línea vuelve a la que toca, un poco más abajo del borde.
   // También cuando la lista cambia de alto, por ejemplo al girar el celular.
@@ -44,7 +76,7 @@ export default function LyricLines({ lines, current, chords, size, rest, onSing 
 
   return (
     <div ref={box} role='group' aria-label='Letra: tocá una línea para cantar desde ahí' className='no-scrollbar relative min-h-[140px] flex-1 overflow-y-auto pb-[30%]'>
-      {lines.map(({ text, part, music }, i) => (
+      {lines.map(({ text, part, music, cuts }, i) => (
         <button
           key={i}
           type='button'
@@ -62,12 +94,12 @@ export default function LyricLines({ lines, current, chords, size, rest, onSing 
             </span>
           ) : (
             // Sin acordes entra más grande.
-            !chords && <span className='block leading-[1.45]' style={{ fontSize: size * 1.18 }}>{text}</span>
+            !chords && <span className='block leading-[1.45]' style={{ fontSize: size * 1.18 }}>{cuts ? <Syllables text={text} from={0} cuts={cuts} /> : text}</span>
           )}
           {chords && (
             <span className='block leading-[1.22]' style={{ fontSize: music ? 16 : size }}>
               {chords.rows[i].map((row, j) => (
-                <ChartLine key={j} line={row} content={music ? 'chords' : 'both'} {...chords.view} />
+                <ChartLine key={j} line={row} cuts={hasWords(row) ? cuts : undefined} content={music ? 'chords' : 'both'} {...chords.view} />
               ))}
             </span>
           )}

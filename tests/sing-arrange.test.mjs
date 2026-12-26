@@ -282,3 +282,29 @@ test('con una banda la séptima suena, y el acento arranca de nuevo con cada par
   // Desde el coro: tres pulsos de cuenta y el acento en su primer acorde, aunque el verso termine en medio compás.
   assert.equal(entrance(song, 1).beat, -3);
 });
+
+test('las sílabas medidas caen donde se cantan, también desde una línea, y con otro recorrido no se usan', () => {
+  const { chart } = parseChart('{Intro}\n[C] [G]\n{Verso}\nTu [Am]luz\nMi [F]voz [C]hoy\nY [G]más');
+  const words = { route: chart.route.join(' '), lines: { 1: [0, -1, 0, 2, 0, 3], 2: [0, -1.5, -0.5, 2, 0.5, 4, 5, 4.5, 6] } };
+  const timing = { signature: 'C\nG\nAm\nF\nC\nG', beats: {}, words };
+  const at = (bars) => {
+    let sum = 0;
+    return bars.flatMap(({ beats, sung = [] }) => {
+      sum += beats;
+      return sung.map(({ line, index, beat, length }) => [line, index, sum - beats + beat, length]);
+    });
+  };
+  const song = arrange(chart, 'C', chart.route, timing);
+  // Los acordes empiezan en 8, 12, 16, 20, 24 y 28.
+  assert.deepEqual(at(song.bars), [[1, 0, 15, 1], [1, 1, 16, 3], [2, 0, 18.5, 1], [2, 1, 20.5, 3.5], [2, 2, 24.5, 1.5]]);
+  assert.deepEqual(song.lines.map(({ cuts }) => cuts), [undefined, [0, 2], [0, 2, 5], undefined]);
+  // Desde una línea: solo las suyas, a la misma distancia de su acorde.
+  const { bars } = entrance(song, 2).arrangement;
+  const chord = bars.slice(0, bars.findIndex((bar) => bar.chord.root === 5 && !bar.quiet)).reduce((sum, { beats }) => sum + beats, 0);
+  const found = at(bars);
+  assert.deepEqual(found.map(([line, index]) => [line, index]), [[2, 0], [2, 1], [2, 2]]);
+  assert.equal(found[2][2] - found[1][2], 4);
+  assert.ok(chord >= 0 && found[0][2] >= 0);
+  const other = arrange(chart, 'C', chart.route, { ...timing, words: { ...words, route: 'otro' } });
+  assert.deepEqual([at(other.bars), other.lines[1].cuts], [[], undefined]);
+});

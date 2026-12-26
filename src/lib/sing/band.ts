@@ -13,6 +13,8 @@ export type Count = 3 | 2 | 1 | 'listen' | null;
 export type BandOptions = {
   /** La línea que toca, medio pulso antes de que entre. La primera, apenas empieza a sonar. */
   onLine(line: number): void;
+  /** Empieza a cantarse una sílaba de esa línea, y cuántos segundos dura. Solo si se midió en la grabación. */
+  onSung?(line: number, index: number, seconds: number): void;
   onCount(n: Count): void;
   /** En una parte sin letra, los compases que le quedan. */
   onRest(bars: number): void;
@@ -271,6 +273,10 @@ export function createBand(o: BandOptions): Band {
     song.position += bar.beats;
 
     const look = meter === 6 ? 2 * LOOK : LOOK;
+    for (const { line, index, beat, length } of bar.sung ?? []) {
+      if (beat < song.skip) continue;
+      song.cues.push({ time: start + (beat - song.skip) * pulse, run: () => o.onSung?.(line, index, length * pulse) });
+    }
     mark(song, bar, start - song.skip * pulse, pulse, look);
     song.time += length;
     song.skip = 0;
