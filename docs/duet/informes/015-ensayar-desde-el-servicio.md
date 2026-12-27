@@ -1,6 +1,6 @@
 # Informe 015: ensayar una canción desde la lista del servicio
 
-**PENDIENTE DE REVISIÓN POR CLAUDE CODE.** Rama `duet/015-ensayar-desde-el-servicio`, desde `main` en `0e3fbee`. Sin mergear y sin publicar. No lleva migración.
+**Revisado por Claude Code y publicado el 2026-12-27, con el OK de Misael.** Rama `duet/015-ensayar-desde-el-servicio`, desde `main` en `0e3fbee`. No lleva migración.
 
 No hay archivo de tarea. El pedido de Misael (2026-12-27): un ícono más en cada canción del servicio que la abra en Modo ensayo, y que al volver atrás regrese a la lista de ese servicio.
 
@@ -55,6 +55,19 @@ Nuevos: `tests/sing-from-service.test.mjs` (6) y uno en `tests/service-key.test.
 
 ## Para el cierre
 
-- **Falta:** la revisión de Claude Code y el OK de Misael para publicar.
+- **Falta:** probar el atrás en un iPhone y un Android reales.
 - Se actualizaron `docs/architecture.md`, `docs/qa.md` y la fila 015 de `docs/duet/README.md`.
 - El repo no tiene `progress.md`, `CLAUDE.md` ni `AGENTS.md` en la raíz. Si se crean, este cierre va ahí también.
+
+## Revisión de Claude Code (2026-12-27)
+
+Revisado `5b00e2e` en la PC, con Chrome a tamaño de celular y lecturas de la base real, sin guardar nada ni mandar avisos. No encontró errores que frenen la publicación y no cambió nada de la rama. Se publicó ese mismo código.
+
+- A 360 px entra todo, sin desbordes, y los botones miden 44 × 44. Los títulos largos usan dos renglones y después se cortan.
+- Abre en el tono del servicio, aunque esa persona hubiera dejado otro. Con la misma canción en dos servicios, confirma en el que se eligió. En uno que ya pasó no ofrece confirmar.
+- La flecha y el atrás vuelven a la lista. Con un tono probado sin confirmar, primero pregunta.
+
+Quedó anotado, sin hacer:
+
+1. **En la computadora los títulos se cortan más:** la columna nueva les quita lugar a 1280 px. Se arregla dejando que usen dos renglones, como en el celular.
+2. **Volver con la flecha y después tocar el atrás** entra otra vez a la canción. La pantalla de acordes hace lo mismo.
