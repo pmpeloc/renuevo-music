@@ -17,21 +17,37 @@ export async function loadMySongs(profileId: string, todayKey: string, client: C
   return upcomingSongs(data as unknown as SongRow[], todayKey);
 }
 
-/** Una canción en el próximo servicio en que está. `mine`: la dirige esta persona, y es quien confirma el tono. */
+/** Una canción en un servicio. `mine`: la dirige esta persona, y es quien confirma el tono. */
 export type NextTime = { id: string; key: MusicalKey | null; date: string; mine: boolean; service: { id: string; type: ServiceType } };
+
+const TIME = 'id, key, profile_id, service:services!inner(id, date, type)';
+type TimeRow = { id: string; key: MusicalKey | null; profile_id: string; service: { id: string; date: string; type: ServiceType } };
+const timeOf = ({ id, key, profile_id, service }: TimeRow, profileId: string): NextTime => ({
+  id,
+  key,
+  date: service.date,
+  mine: profile_id === profileId,
+  service: { id: service.id, type: service.type },
+});
+
+/** La canción en el servicio desde donde se abrió (`service_songs.id`), aunque ya haya pasado. `null` si la sacaron. Solo lee. */
+export async function loadTimeInService(itemId: string, songId: string, profileId: string, client: Client = supabase): Promise<NextTime | null> {
+  const { data, error } = await client.from('service_songs').select(TIME).eq('id', itemId).eq('song_id', songId).maybeSingle();
+  if (error) throw new Error(`No se pudo leer el servicio: ${error.message}`);
+  return data && timeOf(data as unknown as TimeRow, profileId);
+}
 
 /** Dónde se canta la próxima vez, desde hoy. Primero las que dirige esta persona. Solo lee. */
 export async function loadNextTime(songId: string, profileId: string, todayKey: string, client: Client = supabase): Promise<NextTime | null> {
   const { data, error } = await client
     .from('service_songs')
-    .select('id, key, profile_id, service:services!inner(id, date, type)')
+    .select(TIME)
     .eq('song_id', songId)
     .gte('service.date', todayKey);
   if (error) throw new Error(`No se pudieron leer los servicios: ${error.message}`);
-  type Row = { id: string; key: MusicalKey | null; profile_id: string; service: { id: string; date: string; type: ServiceType } };
   return (
-    (data as unknown as Row[])
-      .map(({ id, key, profile_id, service }) => ({ id, key, date: service.date, mine: profile_id === profileId, service: { id: service.id, type: service.type } }))
+    (data as unknown as TimeRow[])
+      .map((row) => timeOf(row, profileId))
       .sort((a, b) => Number(b.mine) - Number(a.mine) || a.date.localeCompare(b.date) || a.id.localeCompare(b.id))[0] ?? null
   );
 }

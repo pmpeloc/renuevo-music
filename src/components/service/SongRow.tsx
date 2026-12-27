@@ -5,6 +5,7 @@ import type { ServiceSong } from '@/types';
 import { extractYoutubeId } from '@/lib/utils';
 import VideoButton from '@/components/songs/VideoButton';
 import ChartAction from '@/components/chart/ChartAction';
+import SingAction from '@/components/sing/SingAction';
 import KeyChip from '@/components/ui/KeyChip';
 import IconButton from '@/components/ui/IconButton';
 
@@ -45,9 +46,10 @@ export default function SongRow({ song, index, onEdit, hasChart, layout }: SongR
             {song.notes ?? '—'}
           </p>
         </td>
-        <td className='w-40 py-1.5 pr-2 align-middle'>
+        <td className='w-46 py-1.5 pr-2 align-middle'>
           <div className='flex items-center justify-end'>
             <ChartAction title={title} place={place} hasChart={hasChart} />
+            <SingAction title={title} place={place} hasChart={hasChart} />
             {youtubeUrl && <VideoButton url={youtubeUrl} title={title} />}
             <IconButton label={`Editar «${title}»`} icon={Pencil} onClick={onEdit} />
           </div>
@@ -61,22 +63,23 @@ export default function SongRow({ song, index, onEdit, hasChart, layout }: SongR
     .join(' · ');
 
   return (
-    <li className='flex items-center gap-1 border-t border-border pr-2 first:border-t-0'>
+    <li className='flex items-center border-t border-border pr-1 first:border-t-0 sm:gap-1 sm:pr-2'>
       <button
         type='button'
         onClick={onEdit}
-        className='flex min-h-[60px] min-w-0 flex-1 items-center gap-3 py-2.5 pl-4 text-left transition-colors hover:bg-surface-2'>
+        className='flex min-h-[60px] min-w-0 flex-1 items-center gap-2 py-2.5 pl-3 text-left transition-colors hover:bg-surface-2 sm:gap-3 sm:pl-4'>
         <span className='w-5 shrink-0 text-center font-display text-sm font-semibold text-muted'>
           {index + 1}
         </span>
         <span className='flex min-w-0 flex-1 flex-col'>
-          <span className='truncate text-[15px] font-semibold text-text'>{title}</span>
+          <span className='line-clamp-2 break-words text-[15px] font-semibold text-text'>{title}</span>
           {meta && <span className='truncate text-[13px] text-muted'>{meta}</span>}
           {song.notes && <span className='truncate text-[13px] italic text-muted'>{song.notes}</span>}
         </span>
         {song.key && <KeyChip value={song.key} />}
       </button>
       {youtubeUrl && <VideoButton url={youtubeUrl} title={title} />}
+      <SingAction title={title} place={place} hasChart={hasChart} />
       <ChartAction title={title} place={place} hasChart={hasChart} labelClass='hidden pr-2 sm:inline' />
     </li>
   );

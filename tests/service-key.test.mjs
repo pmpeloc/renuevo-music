@@ -4,7 +4,7 @@ process.env.NEXT_PUBLIC_SUPABASE_URL ??= 'http://localhost';
 process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ??= 'prueba';
 const { changeServiceKey } = await import('../src/lib/serviceKey.ts');
 const { loadServiceCapos, setServiceCapo } = await import('../src/lib/serviceCapo.ts');
-const { loadNextTime } = await import('../src/lib/singStore.ts');
+const { loadNextTime, loadTimeInService } = await import('../src/lib/singStore.ts');
 
 test('cambia esa canción de ese servicio y dice quién fue', async () => {
   const calls = [];
@@ -22,6 +22,23 @@ test('el próximo servicio: primero el que dirige esa persona, después el más 
   assert.deepEqual(await loadNextTime('luz', 'yo', '2027-01-09', db(others)), { id: 'a', key: 'G', date: '2027-01-10', mine: false, service: { id: 's', type: 'jueves' } });
   assert.equal((await loadNextTime('luz', 'yo', '2027-01-09', db([...others, row('m', 'yo', '2027-02-01')]))).id, 'm');
   assert.equal(await loadNextTime('luz', 'yo', '2027-01-09', db([])), null);
+});
+
+test('la canción en el servicio desde donde se abrió, sin mirar otros servicios ni la fecha', async () => {
+  const calls = [];
+  const db = (data, error = null) => ({
+    from: (table) => {
+      calls.push(['from', table]);
+      const q = { select: () => q, eq: (...args) => (calls.push(args), q), maybeSingle: async () => ({ data, error }) };
+      return q;
+    },
+  });
+  const row = { id: 'item', key: 'G', profile_id: 'yo', service: { id: 's', date: '2026-01-04', type: 'jueves' } };
+  assert.deepEqual(await loadTimeInService('item', 'luz', 'yo', db(row)), { id: 'item', key: 'G', date: '2026-01-04', mine: true, service: { id: 's', type: 'jueves' } });
+  assert.deepEqual(calls, [['from', 'service_songs'], ['id', 'item'], ['song_id', 'luz']]);
+  assert.equal((await loadTimeInService('item', 'luz', 'ana', db(row))).mine, false);
+  assert.equal(await loadTimeInService('item', 'luz', 'yo', db(null)), null);
+  await assert.rejects(loadTimeInService('item', 'luz', 'yo', db(null, new Error('sin red'))));
 });
 
 test('el capo en lo que dirige otro arranca vacío y es de cada perfil y servicio', () => {
