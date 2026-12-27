@@ -10,12 +10,12 @@ import { loadChart } from '@/lib/chartStore';
 import { resolveRoute } from '@/lib/route';
 import { arrange } from '@/lib/sing/arrange';
 import { openingKey } from '@/lib/sing/choose';
-import { loadMyKey, loadNextTime, type NextTime } from '@/lib/singStore';
+import { loadMyKey, loadNextTime, loadTimeInService, type NextTime } from '@/lib/singStore';
 import { supabase } from '@/lib/supabase';
 import { loadTempo } from '@/lib/tempoStore';
 import { toLocalDateKey } from '@/lib/utils';
 import type { MusicalKey, Profile } from '@/types';
-import SingFrame, { SingLoading } from './SingFrame';
+import SingFrame, { SingLoading, backText } from './SingFrame';
 import type { SongInfo } from './SongSource';
 import SingScreen, { type SavedTempo } from './SingScreen';
 
@@ -24,6 +24,8 @@ type SingSongProps = {
   /** El tono que viene en la dirección. */
   asked: string | null;
   profile: Profile;
+  /** La canción de un servicio desde donde se abrió. Con esto, el tono y lo que se confirma son los de ese servicio. */
+  from?: { serviceId: string; itemId: string } | null;
   /** Empieza cantando, para sacar el tono. */
   finding?: boolean;
   /** La lista de donde vino. */
@@ -38,6 +40,8 @@ type Loaded =
       chart: Chart;
       original: MusicalKey;
       opening: MusicalKey;
+      /** Abre en el tono del servicio de donde vino. */
+      asInService: boolean;
       last: MusicalKey | null;
       keyFailed: boolean;
       next: NextTime | null;
@@ -49,36 +53,44 @@ type Loaded =
 /** `null` si no se pudo leer. */
 const orNull = <T,>(promise: Promise<T>) => promise.then((value) => ({ value }), () => null);
 
-async function load({ songId, asked, profileId }: Pick<SingSongProps, 'songId' | 'asked'> & { profileId: string }): Promise<Loaded> {
+type Asked = Pick<SingSongProps, 'songId' | 'asked'> & { profileId: string; itemId: string | null };
+
+async function load({ songId, asked, profileId, itemId }: Asked): Promise<Loaded> {
+  const today = toLocalDateKey(new Date());
   const [song, row, tempo, service, last] = await Promise.all([
     supabase.from('songs').select('title, artist, youtube_url').eq('id', songId).maybeSingle(),
     loadChart(songId),
     // Sin los tiempos guardados la canción se canta igual.
     loadTempo(songId).catch((): SavedTempo => 'failed'),
-    orNull(loadNextTime(songId, profileId, toLocalDateKey(new Date()))),
+    orNull(itemId ? loadTimeInService(itemId, songId, profileId) : loadNextTime(songId, profileId, today)),
     orNull(loadMyKey(profileId, songId)),
   ]);
   if (song.error) return { status: 'error' };
   if (!song.data) return { status: 'no-song' };
   const { title, artist, youtube_url: youtubeUrl } = song.data;
   const info = { id: songId, title, artist, youtubeUrl };
-  const next = service?.value ?? null;
+  const time = service?.value ?? null;
+  // De un servicio que ya pasó vale el tono, pero no hay nada que confirmar.
+  const next = time && time.date >= today ? time : null;
+  const asInService = (opening: MusicalKey) => Boolean(itemId) && opening === time?.key;
   if (!row) {
     // Sin acordes no se sabe el original: hasta que cante, el tono no se ve.
-    const opening = next?.key ?? last?.value ?? 'C';
-    return { status: 'no-chart', song: info, chart: { sections: [], route: [] }, original: opening, opening, last: last?.value ?? null, keyFailed: false, next, tempo };
+    const opening = time?.key ?? last?.value ?? 'C';
+    return { status: 'no-chart', song: info, chart: { sections: [], route: [] }, original: opening, opening, asInService: asInService(opening), last: last?.value ?? null, keyFailed: false, next, tempo };
   }
 
   const { chart } = parseChart(row.body);
   const original = row.original_key;
   const status = arrange(chart, original, resolveRoute(chart, null), null) ? 'ready' : 'short-chart';
-  const opening = openingKey({ asked, next: next?.key ?? null, last: last?.value ?? null, original });
+  const opening = openingKey({ asked, next: time?.key ?? null, last: last?.value ?? null, original });
   const chosen = openingKey({ asked, next: null, last: null, original }) === asked;
-  return { status, song: info, chart, original, opening, last: last?.value ?? null, keyFailed: !chosen && (!service || !last), next, tempo };
+  return { status, song: info, chart, original, opening, asInService: asInService(opening), last: last?.value ?? null, keyFailed: !chosen && (!service || !last), next, tempo };
 }
 
 export default function SingSong(props: SingSongProps) {
-  const { songId, asked, profile, finding = false, backHref = '/cantar' } = props;
+  const { songId, asked, profile, from = null, finding = false, backHref = '/cantar' } = props;
+  const itemId = from?.itemId ?? null;
+  const place = { songId, ...from };
   const profileId = profile.id;
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -86,7 +98,7 @@ export default function SingSong(props: SingSongProps) {
 
   useEffect(() => {
     let cancelled = false;
-    load({ songId, asked, profileId })
+    load({ songId, asked, profileId, itemId })
       .catch((): Loaded => ({ status: 'error' }))
       .then((result) => {
         if (!cancelled) setLoaded(result);
@@ -94,16 +106,18 @@ export default function SingSong(props: SingSongProps) {
     return () => {
       cancelled = true;
     };
-  }, [songId, asked, profileId, attempt]);
+  }, [songId, asked, profileId, itemId, attempt]);
 
   if (loaded && 'song' in loaded && (loaded.status === 'ready' || singing)) {
-    const { song, chart, original, opening, last, keyFailed, next, tempo } = loaded;
+    const { song, chart, original, opening, asInService, last, keyFailed, next, tempo } = loaded;
     return (
       <SingScreen
         song={song}
         chart={chart}
         original={original}
         opening={opening}
+        asInService={asInService}
+        place={place}
         last={last}
         keyFailed={keyFailed}
         next={next}
@@ -149,7 +163,7 @@ export default function SingSong(props: SingSongProps) {
             action={
               <div className='flex flex-wrap justify-center gap-3'>
                 <Link
-                  href={editHref({ songId })}
+                  href={editHref({ songId, ...from })}
                   className='inline-flex h-11 items-center justify-center rounded-xl bg-button px-4 text-[15px] font-semibold text-white hover:brightness-110'>
                   {loaded.status === 'no-chart' ? 'Cargar los acordes' : 'Completar los acordes'}
                 </Link>
@@ -171,7 +185,7 @@ function Another({ href }: { href: string }) {
     <Link
       href={href}
       className='inline-flex h-11 items-center justify-center rounded-xl border border-border-strong px-4 text-[15px] font-semibold text-text hover:bg-surface-2'>
-      Elegir otra canción
+      {backText(href)}
     </Link>
   );
 }

@@ -4,7 +4,7 @@ import Skeleton from '@/components/ui/Skeleton';
 
 type SingFrameProps = {
   title?: string;
-  /** La lista de donde se elige la canción. */
+  /** La lista de donde vino: la de elegir canción o la de un servicio. */
   backHref?: string;
   /** Tono y capo. */
   details?: ReactNode;
@@ -17,11 +17,14 @@ type SingFrameProps = {
   children: ReactNode;
 };
 
+/** Qué dice el enlace que vuelve a `backHref`. */
+export const backText = (backHref: string) => (backHref.startsWith('/service/') ? 'Volver al servicio' : 'Elegir otra canción');
+
 /** La pantalla entera, sin el menú: la letra se queda con todo el lugar que se pueda. */
 export default function SingFrame({ title = '', backHref = '/cantar', details, onSettings, strip, dock, children }: SingFrameProps) {
   return (
     <div className='fixed inset-0 flex flex-col bg-bg'>
-      <PlayHeader backHref={backHref} backLabel='Elegir otra canción' title={title} details={details} onView={onSettings}>
+      <PlayHeader backHref={backHref} backLabel={backText(backHref)} title={title} details={details} onView={onSettings}>
         {strip}
       </PlayHeader>
       <main

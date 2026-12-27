@@ -82,7 +82,7 @@ export default function DirectorSongList({
                 <th scope='col' className='py-2 pr-3 font-semibold'>
                   Notas
                 </th>
-                <th scope='col' className='w-40 py-2 pr-4 font-semibold'>
+                <th scope='col' className='w-46 py-2 pr-4 font-semibold'>
                   <span className='sr-only'>Acciones</span>
                 </th>
               </tr>

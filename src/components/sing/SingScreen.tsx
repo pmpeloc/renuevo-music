@@ -14,7 +14,7 @@ import { useKeyFacts } from '@/hooks/useKeyFacts';
 import { useLeaveGuard } from '@/hooks/useLeaveGuard';
 import { useWakeLock } from '@/hooks/useWakeLock';
 import type { Chart } from '@/lib/chart';
-import { editHref } from '@/lib/chartLinks';
+import { editHref, type ChartPlace } from '@/lib/chartLinks';
 import { isMinor, shiftKey } from '@/lib/chords';
 import { notifyTeam } from '@/lib/notifyTeam';
 import { bothNames, keyName } from '@/lib/playView';
@@ -54,11 +54,15 @@ type SingScreenProps = {
   original: MusicalKey;
   /** El tono en que abre. */
   opening: MusicalKey;
+  /** Es el del servicio de donde vino: no vale el que dejó puesto otra vez. */
+  asInService: boolean;
+  /** De dónde se abrió: después de editar los acordes se vuelve ahí. */
+  place: ChartPlace;
   /** El último tono en que la cantó esta persona. */
   last: MusicalKey | null;
   /** No se pudo ver en qué tono la canta esta persona. */
   keyFailed: boolean;
-  /** El próximo servicio en que está. */
+  /** El servicio de donde vino o, si no, el próximo en que está. */
   next: NextTime | null;
   tempo: SavedTempo;
   profile: Profile;
@@ -90,14 +94,14 @@ const NO_PERCUSSION = {
   tempo: 'Para sumar percusión, marcá el tempo en «Corregir tiempos».',
 };
 
-export default function SingScreen({ song, chart, original, opening, last, keyFailed, next, tempo, profile, finding = false, backHref = '/cantar' }: SingScreenProps) {
+export default function SingScreen({ song, chart, original, opening, asInService, place, last, keyFailed, next, tempo, profile, finding = false, backHref = '/cantar' }: SingScreenProps) {
   const profileId = profile.id;
   // La dirige esta persona: su capo es el mismo acá y en el servicio, y el tono lo confirma acá.
   const mine = next?.mine ? next : null;
   const guestItem = next && !next.mine ? next.id : null;
 
   const [saved, setSaved] = useState(tempo);
-  const [key, setKey] = useState(() => (mine ? opening : rememberedKey(profileId, song.id, opening)));
+  const [key, setKey] = useState(() => (mine || asInService ? opening : rememberedKey(profileId, song.id, opening)));
   // El que ya ve el equipo. Mientras prueba otros, no cambia.
   const [confirmed, setConfirmed] = useState(mine?.key ?? null);
   const [keySave, setKeySave] = useState<'saving' | 'gone' | 'failed' | null>(null);
@@ -556,7 +560,7 @@ export default function SingScreen({ song, chart, original, opening, last, keyFa
                   onLess: singSize > SIZE_RANGE.min && (() => changePrefs({ singSize: singSize - 2 })),
                   onMore: singSize < SIZE_RANGE.max && (() => changePrefs({ singSize: singSize + 2 })),
                 }}
-                editHref={editHref({ songId: song.id })}
+                editHref={editHref(place)}
               />
             }
             own={{
@@ -582,7 +586,7 @@ export default function SingScreen({ song, chart, original, opening, last, keyFa
         <>
           <div className='shrink-0 px-1 text-[15px] leading-normal text-text'>
             <p>Esta canción no tiene los acordes completos: el piano toca una vuelta de acordes comunes en ese tono. Cantá encima.</p>
-            <Link href={editHref({ songId: song.id })} className='inline-flex min-h-11 items-center font-semibold text-accent-text hover:underline'>
+            <Link href={editHref(place)} className='inline-flex min-h-11 items-center font-semibold text-accent-text hover:underline'>
               Cargar los acordes
             </Link>
           </div>

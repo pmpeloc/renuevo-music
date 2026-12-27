@@ -45,3 +45,4 @@ hacer o no está claro, anotalo en el informe en vez de inventar.
 | 012 | [Cajón y shaker en «Modo ensayo», en prueba](tareas/012-percusion-cajon-y-shaker.md) | Mediana a grande | En producción desde el 2026-12-26 |
 | 013 | [Recomendar el tono para que cante toda la iglesia](tareas/013-recomendar-tono.md) | Mediana a grande | En producción desde el 2026-12-26, junto con la 014 |
 | 014 | [«¿Cómo cantó la gente?» también en las canciones sin tono](tareas/014-pregunta-sin-tono.md) | Chica | En producción desde el 2026-12-26, junto con la 013 |
+| 015 | [Ensayar una canción desde la lista del servicio](informes/015-ensayar-desde-el-servicio.md) (sin archivo de tarea: el pedido fue por mensaje) | Chica | En producción desde el 2026-12-27 |
