@@ -61,13 +61,13 @@ Nuevos: `tests/sing-from-service.test.mjs` (6) y uno en `tests/service-key.test.
 
 ## Revisión de Claude Code (2026-12-27)
 
-Revisado `5b00e2e` en la PC, con Chrome a tamaño de celular y lecturas de la base real, sin guardar nada ni mandar avisos. No encontró errores que frenen la publicación y no cambió nada de la rama. Se publicó ese mismo código.
+Revisado `5b00e2e` en la PC, con Chrome a tamaño de celular y lecturas de la base real, sin guardar nada ni mandar avisos. No encontró errores que frenen la publicación y no cambió nada de la rama. Se publicó primero ese mismo código.
 
 - A 360 px entra todo, sin desbordes, y los botones miden 44 × 44. Los títulos largos usan dos renglones y después se cortan.
 - Abre en el tono del servicio, aunque esa persona hubiera dejado otro. Con la misma canción en dos servicios, confirma en el que se eligió. En uno que ya pasó no ofrece confirmar.
 - La flecha y el atrás vuelven a la lista. Con un tono probado sin confirmar, primero pregunta.
 
-Quedó anotado, sin hacer:
+Anotó dos cosas:
 
-1. **En la computadora los títulos se cortan más:** la columna nueva les quita lugar a 1280 px. Se arregla dejando que usen dos renglones, como en el celular.
+1. **En la computadora los títulos se cortaban más:** la columna nueva les quita lugar a 1280 px. Corregido después, con el OK de Misael: usan dos renglones, como en el celular. Nadie vio todavía esa corrección en un navegador.
 2. **Volver con la flecha y después tocar el atrás** entra otra vez a la canción. La pantalla de acordes hace lo mismo.
