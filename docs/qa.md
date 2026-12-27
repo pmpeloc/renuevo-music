@@ -26,7 +26,7 @@ Para las preferencias por perfil, crear `<identificador> Perfil director`, regis
 Con el sonido encendido, en `/cantar`, sin guardar tiempos de canciones reales: lo de «Guardar para todos» no se puede borrar desde la UI, salvo borrando la canción. Para probarlo, usar la canción QA de la ejecución, con acordes cargados.
 
 - Inicio muestra «Modo ensayo», con «En prueba», debajo del próximo servicio, y abre el selector.
-- En un servicio, cada canción tiene el ícono de Modo ensayo, en la compu y en el celular. A 360 px de ancho entran el número, el título en dos renglones, el tono y los tres botones, sin desbordar.
+- En un servicio, cada canción tiene el ícono de Modo ensayo, en la compu y en el celular. A 360 px de ancho entran el número, el título en dos renglones, el tono y los tres botones, sin desbordar. En la compu, a 1280 px, el título también usa dos renglones.
 - Desde ahí abre en el tono de ese servicio. La flecha de arriba y el atrás del celular vuelven a la misma lista, también mientras carga, con error y en una canción sin acordes. «Cargar los acordes» y «Editar acordes» también vuelven al servicio.
 - Con la canción QA en dos servicios próximos, abierta desde el más lejano: abajo se ve el día de ese, y «Voy a cantar en…» cambia solo ese. En un servicio que ya pasó no aparece esa barra.
 - Al empezar se escucha el tono, la cuenta 3, 2, 1 y el piano; la marca pasa de línea a tiempo y la lista la sigue.

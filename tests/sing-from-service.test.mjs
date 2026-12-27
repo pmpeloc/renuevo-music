@@ -26,8 +26,8 @@ test('cada canción del servicio tiene Modo ensayo, en la tabla y en el celular'
   assert.doesNotMatch(action, /return null/);
 });
 
-test('con un botón más, el título del celular usa dos renglones', () => {
-  assert.match(row, /line-clamp-2 break-words[^']*'>\{title\}/);
+test('con un botón más, el título usa dos renglones, en la tabla y en el celular', () => {
+  assert.equal(row.match(/line-clamp-2 break-words[^']*'>\{title\}/g)?.length, 2);
 });
 
 test('vuelve a la lista del servicio, también mientras carga', () => {

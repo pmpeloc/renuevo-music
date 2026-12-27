@@ -32,7 +32,7 @@ export default function SongRow({ song, index, onEdit, hasChart, layout }: SongR
           {index + 1}
         </td>
         <td className='max-w-0 py-3 pr-3 align-middle'>
-          <p className='truncate text-[15px] font-semibold text-text'>{title}</p>
+          <p className='line-clamp-2 break-words text-[15px] font-semibold text-text'>{title}</p>
           {artist && <p className='truncate text-[13px] text-muted'>{artist}</p>}
         </td>
         <td className='w-16 py-3 pr-3 align-middle'>
