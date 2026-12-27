@@ -37,14 +37,14 @@ Cada canción del servicio tiene el ícono de Modo ensayo (el piano del menú), 
 
 | | Resultado |
 |---|---|
-| Pruebas | 835 pasan, con Node 22 y el cliente de Supabase simulado. `brand-identity` y `push-route` no arrancaron: les faltan `sharp` y `web-push`. No tocan nada de este cambio |
-| `npm test` con Node 26, `npx tsc --noEmit`, `npm run lint`, `npm run build` | **Sin correr.** Falta instalar Node 26 y las dependencias |
+| `npm test` | 853 de 853 |
+| `npx tsc --noEmit`, `npm run lint`, `npm run build` | Bien, con Node 26.15.1 (el build, con valores de prueba) |
 
 Nuevos: `tests/sing-from-service.test.mjs` (6) y uno en `tests/service-key.test.mjs`. Varios de los primeros miran el texto del código, no la pantalla andando.
 
 ## Lo que no se pudo probar
 
-- Navegador y celulares reales: nadie vio la fila con el botón nuevo. El ancho a 360 px está calculado, no medido.
+- Navegador y celulares reales: nadie vio la fila con el botón nuevo. En esta máquina no hay navegador. El ancho a 360 px está calculado con las medidas del código: quedan unos 108 px para el título con un tono corto (Sol, «G») y unos 100 con uno largo («C#m»).
 - El atrás del celular y el gesto de iPhone, sobre todo con un tono probado y sin confirmar, que pregunta antes de salir.
 - La base real.
 
@@ -55,6 +55,6 @@ Nuevos: `tests/sing-from-service.test.mjs` (6) y uno en `tests/service-key.test.
 
 ## Para el cierre
 
-- **Falta:** las comprobaciones de arriba, la revisión de Claude Code y el OK de Misael para publicar.
+- **Falta:** la revisión de Claude Code y el OK de Misael para publicar.
 - Se actualizaron `docs/architecture.md`, `docs/qa.md` y la fila 015 de `docs/duet/README.md`.
 - El repo no tiene `progress.md`, `CLAUDE.md` ni `AGENTS.md` en la raíz. Si se crean, este cierre va ahí también.
