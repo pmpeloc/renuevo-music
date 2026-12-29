@@ -90,12 +90,19 @@ Pedido de Misael, 2026-12-24. **Sigue después del mapa desde la grabación**, q
 **Rumbo general:** herramientas propias y gratuitas para la iglesia, de a un paso, en la línea de Playback, ChartBuilder y ProPresenter
 (esta última, con Renuevo Presenter).
 
-## Dónde quedamos (2026-12-26)
+## Dónde quedamos (2026-12-29)
 
 - **En producción:** Registro vocal (011), cajón y shaker (012), tono recomendado (013), «¿Cómo cantó la gente?» también sin tono (014) y el dominio `music.elrenuevo.ar`.
 - **Canciones de este fin de semana:** las 8 del sábado 26 y del domingo 27 tienen acordes, tiempos y letra pintada. Faltaba que cada director confirmara su tono.
 - **Se retoma el lunes 28.** Propuesta, a confirmar con Misael: sacar la melodía de las grabaciones, empezando con 5 canciones sin guardar nada hasta que las apruebe; y después el ingreso con Google, porque los permisos de la base están abiertos.
-- **En pausa hasta que Misael avise:** procesar las canciones que faltan.
+- **Canciones, retomadas el 2026-12-29 por pedido de Misael:** 88 listas de 192. Ese día se hicieron dos, probadas en la app publicada y
+  sin que nadie las haya escuchado todavía:
+  - [«Alaba»](https://music.elrenuevo.ar/cantar?cancion=cfbc5dd0-260f-4f12-8366-d109f1d412e2) (Evan Craft). A escuchar: el Am donde Cifra Club pone C y las repeticiones del final.
+  - [«Resucitó»](https://music.elrenuevo.ar/cantar?cancion=d293a2bd-7734-41c5-9fa6-6647a8e3ccdf) (Miel San Marcos). A escuchar: el pre-coro, donde el segundo acorde entra medio pulso antes.
+- **Sigue «Milagroso (Abres Camino) + Alaba a Dios»:** los instrumentos ya están separados. Falta transcribir la voz, que se cortó por falta
+  de memoria (necesita unos 4 o 5 GB libres), y todo lo que viene después. Luego: «Él Es Digno», «Vives En Mí», «Quién Más» y «Te Doy Gloria».
+- **Dónde está el trabajo de las canciones:** herramientas y pasos en `C:\Users\pmpel\.claude\mapa-canciones\` (`siguientes.md`); copia de la carpeta de
+  trabajo en `C:\Users\pmpel\respaldos\renuevo-music\trabajo-mapa-2026-12-29\`. No van al repositorio.
 - **Espera a Misael:**
   - Sus observaciones de la percusión, y los multitracks para el bajo.
   - La letra de «Digno eres tú», dos frases de «Tu Sangre» y 9 renglones que se pintan parejos porque no se pudieron medir: «Clamo a Cristo», «Danzando», «Hossana», «Como David» y «Cantaremos De Tu Amor».
