@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { devicesOf, loadAudioHealth, type AudioDevice, type AudioStatus } from '@/lib/audioHealth';
-import { formatDate, toLocalDateKey } from '@/lib/utils';
+import { MONTH_NAMES, toLocalDateKey } from '@/lib/utils';
 import type { Profile } from '@/types';
 import Avatar from '@/components/ui/Avatar';
 import Card from './Card';
@@ -12,7 +12,7 @@ const STATUS: Record<AudioStatus, { label: string; color: string }> = {
   ok: { label: 'Bien', color: 'text-muted' },
 };
 
-const day = (date: string) => (toLocalDateKey(new Date(date)) === toLocalDateKey(new Date()) ? 'hoy' : formatDate(new Date(date)).toLowerCase());
+const day = (date: string) => { const at = new Date(date); return toLocalDateKey(at) === toLocalDateKey(new Date()) ? 'hoy' : `${at.getDate()} ${MONTH_NAMES[at.getMonth()].slice(0, 3)}`; };
 
 /** En qué celulares se corta Modo ensayo. Se lee aparte: si falla, el resto de Métricas sigue igual. */
 export default function AudioDevices({ profiles }: { profiles: Map<string, Profile> }) {
