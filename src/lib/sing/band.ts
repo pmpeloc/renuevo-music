@@ -1,4 +1,5 @@
 import type { MusicalKey } from '../../types/index.ts';
+import type { AudioHealth } from '../audioHealth.ts';
 import { interval } from '../chords.ts';
 import { audioSession } from '../voice/player.ts';
 import { USUAL_BEATS, barOf, entrance, restsOf, startAt, type Arrangement, type Bar, type Rhythm } from './arrange.ts';
@@ -33,6 +34,8 @@ export type BandOptions = {
   onPercussion?(now: PercussionNow): void;
   /** Cómo va la bajada de la percusión. Si falla, el piano sigue igual. */
   onPercussionLoad?(status: 'loading' | 'ready' | 'failed'): void;
+  /** Dejó de sonar, después de 10 segundos o más: cómo le fue al celular. */
+  onHealth?(health: AudioHealth): void;
 };
 
 export type Band = {
@@ -75,6 +78,10 @@ const RING = 2.2;
 const TOO_LATE = 0.05;
 /** Hasta acá ya puede estar calculado (`CUSHION`, y un poco más): lo que se agrega a la percusión va después, en segundos. */
 const SETTLED = 0.65;
+/** Con menos no se sabe cómo anda el celular, en segundos. */
+const ENOUGH = 10;
+/** Lo que se espera esa respuesta al cerrar, en milisegundos. */
+const ANSWER = 500;
 const INSTRUMENTS = ['cajon', 'shaker'] as const;
 /** Para comparar pulsos que salen de sumar decimales. */
 const HAIR = 1e-6;
@@ -113,6 +120,8 @@ type Drums = {
 type Song = {
   arrangement: Arrangement;
   drums: Drums | null;
+  /** Sonó con cajón o shaker en algún momento. */
+  percussed: boolean;
   /** El próximo compás, cuándo empieza y cuántos pulsos se le saltean. */
   bar: number;
   time: number;
@@ -150,6 +159,8 @@ export function createBand(o: BandOptions): Band {
   let kit: Kit | null = null;
   let loadingKit = false;
   let muted = false;
+  /** La última pregunta de cómo le fue, hasta que contesta. */
+  let asking: Promise<void> | null = null;
   /** El ritmo que eligieron mientras se preparaba la canción. */
   let picked: Rhythm | undefined;
 
@@ -173,9 +184,25 @@ export function createBand(o: BandOptions): Band {
     turn++;
     clearInterval(timer);
     const playing = song !== null;
+    if (song && o.onHealth) report(song.percussed);
     song = null;
     if (playing) stage?.sound?.fade(seconds);
     return playing;
+  }
+
+  /** Se pregunta antes de apagar: el hilo contesta en orden, y lo que siga arranca la cuenta de cero. */
+  function report(percussion: boolean) {
+    if (!stage?.sound) return;
+    const { sampleRate, baseLatency } = stage.context;
+    const mine = stage.sound.health().then(
+      (health) => {
+        if (health.seconds >= ENOUGH) o.onHealth?.({ ...health, sampleRate, baseLatency, percussion });
+      },
+      () => {},
+    ).finally(() => {
+      if (asking === mine) asking = null;
+    });
+    asking = mine;
   }
 
   function shut(seconds: number) {
@@ -291,6 +318,7 @@ export function createBand(o: BandOptions): Band {
     drums.waiting = drums.waiting.filter(({ measure, beat, hit }) => {
       const time = timeOf(drums, beat) + hit.shift;
       if (time > currentTime + AHEAD) return true;
+      song.percussed = true;
       drums.struck.push({ measure, hit, time, cancel: sound.percussion(kit!).hit(hit, time, drums.pick) });
       return false;
     });
@@ -576,6 +604,7 @@ export function createBand(o: BandOptions): Band {
         drums: drummed
           ? { arrangement: picked ? { ...arrangement, rhythm: picked } : arrangement, original, measures: null, pick: createPicker(), shift, from: Math.max(first, position + skip) + shift, next: 0, waiting: [], struck: [], spans: [] }
           : null,
+        percussed: false,
         bar,
         time: start + 0.2,
         skip,
@@ -623,7 +652,8 @@ export function createBand(o: BandOptions): Band {
     close() {
       closed = true;
       shut(QUICK);
-      forget();
+      if (asking) void Promise.race([asking, new Promise((resolve) => setTimeout(resolve, ANSWER))]).then(forget);
+      else forget();
     },
   };
 }

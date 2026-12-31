@@ -281,7 +281,7 @@ test('lo cantado no se guarda ni se manda: las pantallas llegan al micrófono so
 
 test('al salir cierra el sonido', () => {
   assert.match(screen, /const band = createBand\(\{/);
-  assert.match(screen, /return \(\) => band\.close\(\);\s*\}, \[\]\);/);
+  assert.match(screen, /return \(\) => band\.close\(\);\s*\}, \[profileId, song\.id\]\);/);
 });
 
 test('cada línea es un botón con nombre y desde ahí se canta', () => {

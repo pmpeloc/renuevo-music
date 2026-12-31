@@ -1,6 +1,8 @@
 import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
+  // Para saber con qué versión se midió el sonido de cada celular.
+  env: { APP_VERSION: process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? '' },
   allowedDevOrigins: ['192.168.100.33'],
   images: {
     remotePatterns: [

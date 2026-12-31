@@ -13,6 +13,7 @@ import { useCapos } from '@/hooks/useCapos';
 import { useKeyFacts } from '@/hooks/useKeyFacts';
 import { useLeaveGuard } from '@/hooks/useLeaveGuard';
 import { useWakeLock } from '@/hooks/useWakeLock';
+import { saveAudioHealth } from '@/lib/audioHealth';
 import type { Chart } from '@/lib/chart';
 import { editHref, type ChartPlace } from '@/lib/chartLinks';
 import { isMinor, shiftKey } from '@/lib/chords';
@@ -185,10 +186,11 @@ export default function SingScreen({ song, chart, original, opening, asInService
       },
       onPercussion: setPercussion,
       onPercussionLoad: setPercussionLoad,
+      onHealth: (health) => void saveAudioHealth(health, { profileId, songId: song.id }),
     });
     bandRef.current = band;
     return () => band.close();
-  }, []);
+  }, [profileId, song.id]);
 
   /** `measured`: el tempo de la canción. Sin él no hay percusión. */
   function play(from: number, what = arrangement, tempo = bpm, measured: number | null = known?.bpm ?? null) {

@@ -39,6 +39,7 @@ Con el sonido encendido, en `/cantar`, sin guardar tiempos de canciones reales: 
 - Percusión sin tempo cargado o en 6/8: los botones están deshabilitados y dicen por qué.
 - «Ritmo, para todos», solo en la canción QA: otra persona lo ve al abrirla, y «Corregir tiempos» no lo borra.
 - En un celular de gama baja, un minuto entero sin cortes, sin percusión y con el cajón y el shaker. Es lo que arregló el motor de audio propio.
+- Después de tocar 10 segundos o más y parar, Métricas muestra ese celular en «Sonido por celular».
 - Sin internet, con la percusión ya bajada: suena. Si no se había bajado: el piano sigue y el panel ofrece «Probar de nuevo».
 - En la canción QA, «Corregir tiempos» guarda y otra persona lo ve al abrirla. En un servicio, el tono y el historial no cambian.
 

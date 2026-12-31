@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { RotateCw } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
@@ -7,6 +7,8 @@ import type { Profile, Service, ServiceMember, ServiceSong, Song } from '@/types
 import { computeMetrics, type MetricsPeriod } from '@/lib/metrics';
 import { MONTH_NAMES, toLocalDateKey } from '@/lib/utils';
 import AppShell from '@/components/AppShell';
+import AudioDevices from '@/components/metrics/AudioDevices';
+import Card from '@/components/metrics/Card';
 import Avatar from '@/components/ui/Avatar';
 import Button from '@/components/ui/Button';
 import Chip from '@/components/ui/Chip';
@@ -41,28 +43,6 @@ function bucketLabel(key: string): string {
   const [y, m, d] = key.split('-').map(Number);
   const month = MONTH_NAMES[m - 1].slice(0, 3);
   return d ? `${d} ${month}` : `${month} ${y}`;
-}
-
-function Card({ id, title, subtitle, className = '', children }: {
-  id: string;
-  title: string;
-  subtitle?: string;
-  className?: string;
-  children: ReactNode;
-}) {
-  return (
-    <section
-      aria-labelledby={id}
-      className={`flex min-w-0 flex-col gap-3 rounded-[18px] border border-border bg-surface p-4 lg:px-5 ${className}`}>
-      <div className='flex flex-col gap-0.5'>
-        <h2 id={id} className='font-display text-[17px] font-semibold text-text'>
-          {title}
-        </h2>
-        {subtitle && <p className='text-sm text-muted'>{subtitle}</p>}
-      </div>
-      {children}
-    </section>
-  );
 }
 
 function Bar({ width, className = '' }: { width: string; className?: string }) {
@@ -363,6 +343,7 @@ export default function MetricasPage() {
               </div>
             </>
           )}
+          {data && <AudioDevices profiles={profiles} />}
         </div>
       </div>
     </AppShell>

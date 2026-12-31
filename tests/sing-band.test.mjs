@@ -45,6 +45,10 @@ class FakeWorker {
     if (order.type === 'start') { this.drone = null; this.going = false; }
     if (order.type === 'go') { this.going = true; this.ready = this.context.sources.length; }
     if (order.type === 'event') this.play(order.event);
+    if (order.type === 'health') {
+      const seconds = this.context.currentTime - this.context.output.since;
+      queueMicrotask(() => this.closed || this.onmessage?.({ data: { seconds, gaps: 0, gapSeconds: 0, load: 0.2, peakLoad: 0.3, lowest: 0.3 } }));
+    }
   }
   play(event) {
     const { context } = this;
@@ -77,7 +81,7 @@ class FakeOutput {
     if (type === 'port') port.context = context;
     if (type === 'gain') this.gains[stem] = value;
     if (type === 'gate') this.gates.push({ stem, open: rest.open, time: rest.frame / context.sampleRate });
-    if (type === 'open') this.open = true;
+    if (type === 'open') { this.open = true; this.since = context.currentTime; }
     if (type !== 'fade') return;
     this.open = false;
     for (const source of context.sources) source.stopped = Math.min(source.stopped ?? Infinity, context.currentTime + seconds * 1.25);
@@ -175,6 +179,7 @@ function setup(t, options) {
     onEnd: () => heard.ends++,
     onProblem: (problem) => heard.problems.push(problem),
     onPercussion: (percussion) => (heard.percussion ??= []).push({ ...percussion, time: now() }),
+    onHealth: (health) => (heard.health ??= []).push(health),
     onPercussionLoad: (status) => (heard.loads ??= []).push(status),
   });
   t.after(() => {
@@ -1286,6 +1291,46 @@ test('sin internet y sin el motor guardado, dice que no se pudo bajar; con inter
   await band.play(song, 0, STATE);
   web.run(1);
   assert.ok(heard.starts.length > 0);
+});
+
+test('al dejar de sonar cuenta cómo le fue, si sonó 10 segundos o más', async (t) => {
+  const { band, web, heard } = setup(t);
+  await band.play(song, 0, STATE);
+  web.run(5);
+  band.stop();
+  await settle();
+  assert.equal(heard.health, undefined);
+  await band.play(song, 0, STATE);
+  web.run(12);
+  band.stop();
+  await settle();
+  assert.equal(heard.health.length, 1);
+  assert.deepEqual([heard.health[0].gaps, heard.health[0].percussion, heard.health[0].sampleRate], [0, false, 8000]);
+});
+
+test('al salir de la pantalla también, y después cierra el hilo', async (t) => {
+  const { band, web, heard } = setup(t);
+  await band.play(song, 0, { ...STATE, mix: { ...MIX, cajon: true } }, 60);
+  await settle();
+  web.run(30);
+  band.close();
+  await settle();
+  assert.equal(heard.health.length, 1);
+  assert.equal(heard.health[0].percussion, true);
+  assert.ok(web.workers[0].closed);
+});
+
+test('si el hilo no contesta, igual se cierra', async (t) => {
+  const { band, web, heard } = setup(t);
+  await band.play(song, 0, STATE);
+  web.run(12);
+  web.workers[0].onmessage = null;
+  band.close();
+  await settle();
+  web.run(1);
+  await settle();
+  assert.ok(web.workers[0].closed);
+  assert.equal(heard.health, undefined);
 });
 
 test('tocar y parar diez veces usa un solo hilo, y baja todo una vez', async (t) => {
