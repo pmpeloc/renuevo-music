@@ -11,6 +11,7 @@
     "start": "next start",
     "lint": "eslint",
     "test": "node --test --test-isolation=none tests/*.test.mjs",
+    "audio:check": "node scripts/audio/measure.mjs",
     "brand:assets": "node scripts/generate-brand-assets.mjs"
   },
   "dependencies": {
