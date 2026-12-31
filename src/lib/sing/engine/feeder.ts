@@ -1,0 +1,153 @@
+import type { Engine } from './engine.ts';
+import { STEMS, type Bank, type EngineEvent, type Sample, type Stems } from './types.ts';
+
+/** El sonido ya calculado que se guarda por delante, en segundos. Más tapa distracciones más largas, pero los cambios tardan más en entrar. */
+export const CUSHION = 0.5;
+/** Cuántos cuadros se calculan por vez. */
+export const BLOCK = 1024;
+/** Como mucho, cuántos bloques seguidos: entre medio hay que atender lo que llega, o se trabaja con una posición vieja. */
+const SPREE = 4;
+
+/** `data`: cada grupo con sus dos lados, uno detrás del otro. `turn`: cada vez que se empieza a tocar. */
+export type Block = { turn: number; frame: number; data: Float32Array<ArrayBuffer> };
+/** Lo que cuenta la salida: por dónde va, y los cortes desde que empezó el turno. `free`: un bloque que ya usó. */
+export type Report = { turn: number; played: number; gaps: number; gapFrames: number } | { free: Float32Array<ArrayBuffer> };
+/** Cómo viene el celular. `load`: segundos calculando por segundo de sonido; `peakLoad`: el peor segundo; `lowest`: lo menos que quedó guardado. */
+export type Health = { seconds: number; gaps: number; gapSeconds: number; load: number; peakLoad: number; lowest: number };
+
+export type FeedPort = { postMessage(message: Block, transfer?: Transferable[]): void; onmessage: ((event: { data: Report }) => void) | null };
+export type Order =
+  | { type: 'port'; port: FeedPort; rate: number }
+  | { type: 'load'; bank: Bank; samples: Map<number, Sample> }
+  | { type: 'start'; turn: number; frame: number }
+  | { type: 'event'; event: EngineEvent }
+  | { type: 'stop' };
+
+/**
+ * Lo que corre en el Worker: recibe las notas, y calcula por delante a medida que la salida avisa por dónde va.
+ * `later`: hace algo después de atender lo que ya llegó.
+ */
+export function createServer({ makeEngine, now, later }: { makeEngine(rate: number): Engine; now(): number; later(run: () => void): void }) {
+  const banks = new Map<Bank, Map<number, Sample>>();
+  let engine: Engine | null = null;
+  let port: FeedPort | null = null;
+  let rate = 0;
+  let turn = -1;
+  let running = false;
+  let next = 0;
+  let began = 0;
+  let spare: Float32Array<ArrayBuffer>[] = [];
+  let spent = 0;
+  let made = 0;
+  let recent = { spent: 0, made: 0 };
+  let worst = 0;
+  let lowest = CUSHION;
+  let played = 0;
+  /** Cuánto le lleva el reloj del sonido al de acá, en segundos, y si ya hay un cálculo pedido. */
+  let lead = 0;
+  let waiting = false;
+  let gaps = 0;
+  let gapFrames = 0;
+  /** Los lados de cada bloque, para no volver a cortarlos. */
+  const views = new WeakMap<ArrayBufferLike, Stems>();
+
+  function viewsOf(data: Float32Array<ArrayBuffer>): Stems {
+    let stems = views.get(data.buffer);
+    if (!stems) {
+      const side = (at: number) => data.subarray(at * BLOCK, (at + 1) * BLOCK);
+      stems = Object.fromEntries(STEMS.map((stem, i) => [stem, [side(i * 2), side(i * 2 + 1)]])) as Stems;
+      views.set(data.buffer, stems);
+    }
+    return stems;
+  }
+
+  function wake() {
+    if (waiting) return;
+    waiting = true;
+    later(pump);
+  }
+
+  function pump() {
+    waiting = false;
+    if (!running || !engine || !port) return;
+    const heard = () => (now() / 1000 + lead) * rate;
+    if (next > began + CUSHION * rate) lowest = Math.min(lowest, Math.max(0, next - played) / rate);
+    for (let i = 0; i < SPREE && next < heard() + CUSHION * rate; i++) {
+      // Lo que ya tendría que estar sonando no sirve: se sigue desde donde va la canción. Un celular que no llega salta más adelante,
+      // así toca tramos enteros en vez de pedacitos.
+      if (next < heard()) next = Math.ceil((heard() + (spent * rate > made * 0.9 ? (CUSHION / 2) * rate : BLOCK)) / BLOCK) * BLOCK;
+      const data = spare.pop() ?? new Float32Array(STEMS.length * 2 * BLOCK);
+      const start = now();
+      engine.render(next, viewsOf(data), BLOCK);
+      const took = (now() - start) / 1000;
+      port.postMessage({ turn, frame: next, data }, [data.buffer]);
+      next += BLOCK;
+      spent += took;
+      made += BLOCK;
+      recent.spent += took;
+      recent.made += BLOCK;
+      if (recent.made >= rate) {
+        worst = Math.max(worst, (recent.spent * rate) / recent.made);
+        recent = { spent: 0, made: 0 };
+      }
+    }
+    if (next < heard() + CUSHION * rate) wake();
+  }
+
+  function hear({ data }: { data: Report }) {
+    if ('free' in data) {
+      if (spare.length < 40) spare.push(data.free);
+      return;
+    }
+    if (data.turn !== turn || !running) return;
+    ({ played, gaps, gapFrames } = data);
+    // Un aviso puede haber esperado su turno: vale el que menos tardó. Se afloja de a poco, por si los relojes se corren.
+    lead = Math.max(lead - 0.002, played / rate - now() / 1000);
+    wake();
+  }
+
+  return {
+    receive(order: Order) {
+      switch (order.type) {
+        case 'port':
+          if (port) port.onmessage = null;
+          running = false;
+          port = order.port;
+          port.onmessage = hear;
+          if (!engine || rate !== order.rate) {
+            rate = order.rate;
+            engine = makeEngine(rate);
+            for (const [bank, samples] of banks) engine.load(bank, samples);
+          }
+          break;
+        case 'load':
+          banks.set(order.bank, order.samples);
+          engine?.load(order.bank, order.samples);
+          break;
+        case 'start':
+          engine?.reset();
+          turn = order.turn;
+          next = began = Math.floor(order.frame / BLOCK) * BLOCK;
+          played = next;
+          spent = made = worst = gaps = gapFrames = 0;
+          recent = { spent: 0, made: 0 };
+          lowest = CUSHION;
+          // Hasta el primer aviso no se sabe: falta, como mucho, lo que se espera para empezar.
+          lead = played / rate - now() / 1000 - 1;
+          running = true;
+          wake();
+          break;
+        case 'event':
+          engine?.push(order.event);
+          break;
+        case 'stop':
+          running = false;
+          spare = [];
+      }
+    },
+    health(): Health {
+      const load = made ? (spent * rate) / made : 0;
+      return { seconds: rate ? Math.max(0, played - began) / rate : 0, gaps, gapSeconds: rate ? gapFrames / rate : 0, load, peakLoad: Math.max(load, worst), lowest };
+    },
+  };
+}
