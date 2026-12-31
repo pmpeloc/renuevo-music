@@ -38,6 +38,7 @@ Con el sonido encendido, en `/cantar`, sin guardar tiempos de canciones reales: 
 - Con la percusión sonando, abajo se ve en qué parte va. «Callar» y «Que vuelva» hacen efecto en el compás siguiente, y al parar se olvida. En 360 × 640 la letra sigue teniendo lugar.
 - Percusión sin tempo cargado o en 6/8: los botones están deshabilitados y dicen por qué.
 - «Ritmo, para todos», solo en la canción QA: otra persona lo ve al abrirla, y «Corregir tiempos» no lo borra.
+- En un celular de gama baja, un minuto entero sin cortes, sin percusión y con el cajón y el shaker. Es lo que arregló el motor de audio propio.
 - Sin internet, con la percusión ya bajada: suena. Si no se había bajado: el piano sigue y el panel ofrece «Probar de nuevo».
 - En la canción QA, «Corregir tiempos» guarda y otra persona lo ve al abrirla. En un servicio, el tono y el historial no cambian.
 
