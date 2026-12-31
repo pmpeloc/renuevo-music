@@ -6,7 +6,9 @@ import { CADENA_DE, CADENAS, PANEO, REVERB, sala, VOLUMEN } from '../docs/duet/m
 import { parseChart } from '../src/lib/chart.ts';
 import { arrange } from '../src/lib/sing/arrange.ts';
 import { createPicker, DETUNE, hitGain, hitsIn, layerOf, measuresOf, rhythmOf } from '../src/lib/sing/percussion.ts';
-import { createPercussion, smallRoom } from '../src/lib/sing/percussionSound.ts';
+import { createPercussion } from '../src/lib/sing/percussionSound.ts';
+import { createRoom } from '../src/lib/sing/engine/dsp.ts';
+import { CHAINS, HIT_ROOM, ROOM_EQ, SHAKER_SIDE } from '../src/lib/sing/engine/engine.ts';
 import { SONG } from './helpers/song.mjs';
 
 const read = (path) => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'));
@@ -98,70 +100,59 @@ test('los golpes grabados están enteros en la app', () => {
   for (const { de, a } of takes) assert.ok(de >= 0 && de < a && a <= 505001, `${de} a ${a}`);
 });
 
-test('la sala suena igual que en la maqueta, a cualquier frecuencia', () => {
-  for (const rate of [44100, 48000])
+test('la sala se parece a la de la maqueta: los mismos rebotes, la misma energía y la misma caída', () => {
+  for (const rate of [44100, 48000]) {
+    const room = createRoom(rate, HIT_ROOM);
+    const total = Math.ceil((rate * 1.3) / 64) * 64;
+    const out = [new Float32Array(total), new Float32Array(total)];
+    const input = new Float32Array(64);
+    input[0] = 1;
+    for (let i = 0; i < total; i += 64) {
+      room.process(input, input, out[0].subarray(i, i + 64), out[1].subarray(i, i + 64), 64);
+      input[0] = 0;
+    }
     for (const channel of [0, 1]) {
       const reference = sala(channel, rate);
-      const room = smallRoom(channel, rate);
-      assert.equal(room.length, reference.length);
-      assert.ok(room.every((value, i) => Math.abs(value - reference[i]) < 1e-6), `${rate} Hz, canal ${channel}`);
+      const energy = (data, from, to) => 10 * Math.log10(data.subarray(Math.floor(from * rate), Math.floor(to * rate)).reduce((sum, value) => sum + value ** 2, 0));
+      const close = (from, to, margin) => {
+        const difference = energy(out[channel], from, to) - energy(reference, from, to);
+        assert.ok(Math.abs(difference) < margin, `${rate} Hz, canal ${channel}, de ${from} a ${to}: ${difference} dB`);
+      };
+      close(0, 1.2, 1);
+      for (let from = 0; from < 0.8; from += 0.2) close(from, from + 0.2, 3);
+      for (const [at, strength] of HIT_ROOM.echoes[channel]) assert.ok(Math.abs(out[channel][Math.round(at * rate)] - strength) < 0.12, `rebote de ${at}`);
     }
+  }
 });
 
 test('cada golpe pasa por los filtros y el paneo de la maqueta, con el volumen ajustado al piano', () => {
-  const node = (extra) => ({ ...extra, to: [], connect(next) { this.to.push(next); } });
-  const param = (value) => ({ value, setTargetAtTime(next) { this.value = next; } });
-  const master = node({});
-  const joined = (made, to) => (to && made.connect(to), made);
-  const convolvers = [];
-  const context = {
-    currentTime: 5,
-    sampleRate: 8000,
-    createConvolver: () => convolvers[convolvers.push(node({})) - 1],
-    createBuffer: (_, length) => ({ data: [new Float32Array(length), new Float32Array(length)], getChannelData(channel) { return this.data[channel]; } }),
-    createBufferSource: () => node({ playbackRate: param(1), start(...at) { this.at = at; }, stop() { this.cut = true; } }),
-  };
-  const desk = {
-    context, master, sounding: new Set(),
-    gain: (value, to) => joined(node({ gain: param(value) }), to),
-    filter: (type, frequency, boost, to, q = 0) => joined(node({ eq: [type, frequency, q, boost] }), to),
-    pan: (value, to) => joined(node({ pan: value }), to),
-  };
-  const take = (gain) => [{ buffer: {}, offset: 0.03, attack: 0.004, gain }];
-  const kit = Object.fromEntries('GAMtiSZF'.split('').map((kind) => [kind, [take(0.5)]]));
-  const table = createPercussion(desk, kit);
-  table.mix(1, 'off');
-  assert.equal(convolvers.length, 0);
-  table.mix(1, 'more');
-  assert.equal(convolvers.length, 1);
-  assert.equal(convolvers[0].normalize, false);
+  assert.equal(SHAKER_SIDE, PANEO.shaker);
+  assert.deepEqual(ROOM_EQ, REVERB.filtros);
+  const events = [];
+  const gains = {};
+  const loaded = [];
+  const kit = { samples: new Map([[7, {}]]), takes: Object.fromEntries('GAMtiSZF'.split('').map((kind) => [kind, [[{ id: 7, attack: 0.004, gain: 0.5 }]]])) };
+  let ids = 0;
+  const output = { push: (event) => events.push(event), gain: (stem, value) => (gains[stem] = value), gate() {} };
+  const table = createPercussion(output, { load: (bank, samples) => loaded.push([bank, samples.size]) }, kit, () => ++ids);
+  createPercussion(output, { load: () => assert.fail('pasan una sola vez') }, kit, () => ++ids);
+  assert.deepEqual(loaded, [['kit', 1]]);
 
+  table.mix(1, 'more');
   for (const kind of 'GAMtiSZF') {
     const instrument = 'SZF'.includes(kind) ? 'shaker' : 'cajon';
     const hit = { instrument, kind, step: 0, shift: 0, v: 0.8, f: 0.9 };
     const cancel = table.hit(hit, 6, createPicker());
-    const source = [...desk.sounding].at(-1);
-    assert.deepEqual(source.at, [6 - 0.004, 0.03]);
+    const event = events.at(-1);
+    assert.deepEqual([event.type, event.take, event.time], ['hit', 7, 6 - 0.004]);
     const chain = CADENAS[CADENA_DE[kind]];
-    let at = source.to[0].to[0];
-    for (const eq of chain.filtros) {
-      assert.deepEqual(at.eq, eq, kind);
-      at = at.to[0];
-    }
-    near(at.gain.value, 10 ** (chain.nivel / 20), kind);
-    at = at.to[0];
-    if (instrument === 'shaker') {
-      assert.equal(at.pan, PANEO.shaker);
-      at = at.to[0];
-    }
+    assert.deepEqual(CHAINS[event.chain], { boost: chain.nivel, eq: chain.filtros }, kind);
     // 1,6 veces la maqueta: ahí se midió contra una guitarra y contra el piano casi no se oía.
-    near(at.gain.value, VOLUMEN[instrument] * 1.6, instrument);
-    const [dry, send] = at.to;
-    assert.equal(dry, master);
-    near(send.gain.value, REVERB.envio[instrument] * REVERB.nivel.mas, kind);
-    assert.deepEqual([send.to[0].eq, send.to[0].to[0].eq], REVERB.filtros);
-    assert.equal(send.to[0].to[0].to[0], convolvers[0]);
+    near(gains[instrument], VOLUMEN[instrument] * 1.6, instrument);
+    near(gains[`${instrument}Room`], VOLUMEN[instrument] * 1.6 * REVERB.envio[instrument] * REVERB.nivel.mas, kind);
     cancel();
-    assert.ok(source.cut);
+    assert.deepEqual(events.at(-1), { type: 'off', id: event.id, time: 0 });
   }
+  table.mix(1, 'off');
+  assert.equal(gains.cajonRoom, 0);
 });

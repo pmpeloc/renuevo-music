@@ -35,7 +35,8 @@ const CASES = {
   cajon: { seconds: 5.5, mix: { cajon: true, reverb: 'off' }, events: hits('cajon', 'GtAtMi') },
   shaker: { seconds: 5.5, mix: { shaker: true, reverb: 'off' }, events: hits('shaker', 'SZF') },
   'cajon-reverb': { seconds: 5.5, mix: { cajon: true, reverb: 'more' }, events: hits('cajon', 'GtAtMi') },
-  'nota-sola': { seconds: 5, slices: true, events: [[0.1, (sound) => sound.note(60, 0.1, 0.3, 0.6)]] },
+  // Varias notas: el eco de una sola sube y baja al azar, y no se puede comparar.
+  cola: { seconds: 5, slices: true, events: [[0.1, (sound) => [43, 50, 54, 57, 61, 64, 68, 71].forEach((midi) => sound.note(midi, 0.1, 0.3, 0.3))]] },
   'golpe-solo': { seconds: 2, slices: true, mix: { cajon: true, reverb: 'more' }, events: [[0.1, hit('cajon', 'A', 0.1)]] },
 };
 
@@ -90,7 +91,87 @@ async function before(seconds, begin) {
   return { sound: [out.getChannelData(0), out.getChannelData(1)], load: spent / 1000 / seconds };
 }
 
-const stages = { before };
+/**
+ * El motor de ahora. En la app las cuentas van en otro hilo; acá corre todo en este y sin reloj, para poder sumar lo que gasta: el hilo de
+ * las cuentas y el del sonido, juntos.
+ */
+async function now(seconds, begin) {
+  const [{ createEngine }, { createServer }, source] = await Promise.all([
+    import('/src/lib/sing/engine/engine.ts'),
+    import('/src/lib/sing/engine/feeder.ts'),
+    fetch('/engine-worklet.js').then((response) => response.text()),
+  ]);
+  const scope = { currentFrame: 0 };
+  let Processor;
+  new Function('sampleRate', 'scope', 'registerProcessor', 'AudioWorkletProcessor', source.replaceAll('currentFrame', 'scope.currentFrame'))(
+    RATE, scope, (_, made) => (Processor = made), class { port = { postMessage() {} }; },
+  );
+  const context = { sampleRate: RATE, destination: {}, get currentTime() { return scope.currentFrame / RATE; }, audioWorklet: { async addModule() {} }, close: async () => {} };
+  let processor;
+  let later = null;
+  const real = { MessageChannel: window.MessageChannel, AudioWorkletNode: window.AudioWorkletNode };
+  window.MessageChannel = function () {
+    this.port1 = { postMessage: (data) => this.port2.onmessage?.({ data }) };
+    this.port2 = { postMessage: (data) => this.port1.onmessage?.({ data }) };
+  };
+  window.AudioWorkletNode = function () {
+    processor = new Processor();
+    this.port = { postMessage: (data) => processor.port.onmessage({ data }) };
+    this.connect = this.disconnect = () => {};
+  };
+  // El mismo sirve para todas: guarda las grabaciones, como en la app.
+  servers.make = () => createServer({ makeEngine: createEngine, now: () => (scope.currentFrame / RATE) * 1000, later: (run) => (later = run) });
+  servers.renew?.();
+  let tick;
+  try {
+    tick = await begin(context, '');
+  } finally {
+    Object.assign(window, real);
+  }
+  const attend = () => { while (later) { const run = later; later = null; run(); } };
+  const total = RATE * seconds;
+  const sound = [new Float32Array(total), new Float32Array(total)];
+  const quantum = [new Float32Array(128), new Float32Array(128)];
+  let spent = 0;
+  let next = STEP * RATE;
+  let since = performance.now();
+  attend();
+  for (let at = 0; at < total; at += 128) {
+    if (at >= next) {
+      spent += performance.now() - since;
+      tick();
+      next += STEP * RATE;
+      since = performance.now();
+    }
+    scope.currentFrame = at;
+    processor.process([], [quantum]);
+    attend();
+    for (const side of [0, 1]) sound[side].set(quantum[side].subarray(0, Math.min(128, total - at)), at);
+  }
+  spent += performance.now() - since;
+  return { sound, load: spent / 1000 / seconds };
+}
+
+/** El Worker, en este mismo hilo. Cada prueba estrena reloj y memoria, y recibe de nuevo las grabaciones. */
+const servers = { make: null };
+window.Worker = class {
+  banks = [];
+  constructor() {
+    servers.renew = () => {
+      this.server = servers.make();
+      for (const order of this.banks) this.server.receive(order);
+    };
+    if (servers.make) servers.renew();
+  }
+  postMessage(order) {
+    if (order.type === 'load') this.banks.push(order);
+    this.server.receive(order);
+    if (order.type === 'port') queueMicrotask(() => this.onmessage({ data: null }));
+  }
+  terminate() {}
+};
+
+const stages = { before, now };
 const kits = {};
 const banks = {};
 
@@ -99,7 +180,7 @@ async function play(stage, { seconds, events, mix, organ }) {
   return stages[stage](seconds, async (context, base) => {
     const [module, percussion, picker] = await Promise.all(['sound', 'percussionSound', 'percussion'].map((name) => import(`${base}/src/lib/sing/${name}.ts`)));
     banks[base] ??= await module.loadSamples();
-    if (organ) banks[base].organ ??= await module.loadOrgan();
+    if (organ) banks[base].organ ??= await module.loadOrgan(banks[base]);
     const kit = events.some(([, run]) => run.length > 1) ? (kits[base] ??= await percussion.loadKit()) : null;
     seed(1);
     const sound = await module.createSound(context, banks[base]);

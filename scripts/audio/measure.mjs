@@ -1,5 +1,6 @@
 // Compara el motor de audio con el que había antes: que suene igual y que gaste mucho menos. Usa el Chrome instalado, sin ventana.
 //   npm run audio:check                  compara volumen por banda y gasto (con --volumen o --gasto, solo eso)
+//   npm run audio:check -- --volumen --caso cola
 //   npm run audio:check -- --wav <dir>   además guarda 30 s de una canción con cada motor, para escuchar
 import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -14,6 +15,8 @@ const OLD = 'e8ea361';
 const ROOT = path.resolve(import.meta.dirname, '../..');
 const LIMIT = 85_000;
 const only = ['--volumen', '--gasto'].find((name) => process.argv.includes(name));
+/** `--caso <nombre>`: uno solo. En el gasto, `piano` o `percusion`. */
+const one = process.argv.includes('--caso') ? process.argv[process.argv.indexOf('--caso') + 1] : null;
 const wavs = process.argv.includes('--wav') ? process.argv[process.argv.indexOf('--wav') + 1] : null;
 const chrome = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe', '/usr/bin/google-chrome', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find((file) => file && existsSync(file));
 if (!chrome) throw new Error('No encontré Chrome: pasalo en la variable CHROME');
@@ -104,7 +107,7 @@ try {
   if (now === 'before') console.log('Todavía no hay motor nuevo: comparo el de antes consigo mismo.');
 
   if (only !== '--gasto') console.log('Volumen: diferencia en dB por banda (63, 200, 630, 2000, 6300 y 12000 Hz)');
-  for (const name of only === '--gasto' ? [] : await run('audio.cases')) {
+  for (const name of only === '--gasto' ? [] : (await run('audio.cases')).filter((name) => !one || name === one)) {
     const a = await ask('compare', 'before', name);
     const b = await ask('compare', now, name);
     const loud = Math.max(...a.bands);
@@ -117,7 +120,7 @@ try {
   }
 
   if (only !== '--volumen') console.log('Gasto: parte de un núcleo, lo mejor de tres');
-  for (const percussion of only === '--volumen' ? [] : [false, true]) {
+  for (const percussion of only === '--volumen' ? [] : [false, true].filter((on) => !one || on === (one === 'percusion'))) {
     const best = { before: Infinity, now: Infinity };
     for (let i = 0; i < 3; i++) for (const stage of ['before', 'now']) best[stage] = Math.min(best[stage], await ask('load', stage === 'now' ? now : stage, percussion));
     const text = `${percussion ? 'con percusión' : 'solo piano   '} antes ${(best.before * 100).toFixed(1)} %   ahora ${(best.now * 100).toFixed(1)} %`;

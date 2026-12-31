@@ -53,7 +53,7 @@ export type Band = {
 
 /** Cada cuánto se fija qué sigue, y con cuánta anticipación se programa cada compás. */
 const TICK = 30;
-const AHEAD = 0.6;
+const AHEAD = 0.9;
 /**
  * El sonido ya hecho que se guarda por delante, en segundos: si el celular se distrae menos que eso, no se corta. Chrome da hasta
  * 0,17. Con 'playback' daba 0,02 y al empezar se cortaba.
@@ -70,6 +70,9 @@ const BREATH = 0.65;
 const RING = 2.2;
 /** Lo que está por sonar ya mismo no se cambia, en segundos. */
 const TOO_LATE = 0.05;
+/** Hasta acá ya puede estar calculado (`CUSHION`, y un poco más): lo que se agrega a la percusión va después, en segundos. */
+const SETTLED = 0.65;
+const INSTRUMENTS = ['cajon', 'shaker'] as const;
 /** Para comparar pulsos que salen de sumar decimales. */
 const HAIR = 1e-6;
 /** Cuánto antes se corre la marca, en pulsos. */
@@ -79,7 +82,7 @@ const LOOK = 0.5;
 type Figure = [beat: number, length: number, strength: number, notes: number[]];
 
 /** El sonido abierto. Hay uno por vez, y se cierra al dejar de sonar: si no, en iPhone el micrófono le cambia la salida. */
-type Stage = { context: AudioContext; sound: Sound | null };
+type Stage = { context: AudioContext; opening: Promise<Sound> | null; sound: Sound | null };
 
 /**
  * La percusión de una canción. Sus pulsos se cuentan desde el comienzo del arreglo completo: así, empiece donde empiece, los golpes caen
@@ -99,7 +102,7 @@ type Drums = {
   /** Los golpes preparados que todavía no entraron en `AHEAD`: un acorde puede durar varios compases. */
   waiting: { measure: number; beat: number; hit: Hit }[];
   /** Los ya programados, por si hay que sacarlos. */
-  struck: { measure: number; time: number; cancel(): void }[];
+  struck: { measure: number; hit: Hit; time: number; cancel(): void }[];
   /** A qué hora cae cada pulso, según lo que ya programó el piano. */
   spans: { from: number; to: number; time: number; pulse: number }[];
 };
@@ -126,8 +129,8 @@ type Song = {
   /** Las teclas del órgano que siguen apretadas: hasta cuándo, y cómo soltarlas. `tuning`: el tono y el tempo con que se apretaron. */
   held: Map<number, { until: number; release(at: number): void }>;
   tuning: string;
-  /** `measure`: el compás de percusión que avisa. */
-  cues: { time: number; measure?: number; run(): void }[];
+  /** `measure`: el compás de percusión que avisa, y `now`, lo que dice. */
+  cues: { time: number; measure?: number; now?: PercussionNow; run(): void }[];
 };
 
 export function createBand(o: BandOptions): Band {
@@ -157,7 +160,7 @@ export function createBand(o: BandOptions): Band {
       if (song && context.state !== 'running') finish();
     };
     document.addEventListener('visibilitychange', onHide);
-    return { context, sound: null };
+    return { context, opening: null, sound: null };
   }
 
   /** Deja de tocar, con el sonido todavía abierto. Dice si estaba sonando. */
@@ -194,11 +197,28 @@ export function createBand(o: BandOptions): Band {
   }
 
   function load(): Promise<Samples> {
-    samples ??= loadSamples().catch((error) => {
-      samples = null; // la próxima vez se intenta de nuevo
-      throw error;
-    });
-    return samples;
+    if (samples) return samples;
+    const loading = loadSamples().then(
+      (loaded) => {
+        loaded.remote.onBroken = () => {
+          forget();
+          if (song) finish();
+        };
+        return loaded;
+      },
+      (error) => {
+        if (samples === loading) samples = null; // la próxima vez se intenta de nuevo
+        throw error;
+      },
+    );
+    return (samples = loading);
+  }
+
+  /** Cierra el hilo que hace las cuentas, con todas las grabaciones: son unos 40 MB. */
+  function forget() {
+    samples?.then(({ remote }) => remote.close(), () => {});
+    samples = null;
+    kit = null;
   }
 
   /** La percusión va aparte: si no se puede bajar, el piano ni se entera. */
@@ -262,7 +282,7 @@ export function createBand(o: BandOptions): Band {
     drums.waiting = drums.waiting.filter(({ measure, beat, hit }) => {
       const time = timeOf(drums, beat) + hit.shift;
       if (time > currentTime + AHEAD) return true;
-      drums.struck.push({ measure, time, cancel: sound.percussion(kit!).hit(hit, time, drums.pick) });
+      drums.struck.push({ measure, hit, time, cancel: sound.percussion(kit!).hit(hit, time, drums.pick) });
       return false;
     });
   }
@@ -275,7 +295,7 @@ export function createBand(o: BandOptions): Band {
   function prepare(song: Song, drums: Drums, measure: Measure, time: number) {
     const { cajon, shaker } = state.mix;
     const now: PercussionNow = { part: measure.part, cajon, shaker, muted };
-    song.cues.push({ time, measure: drums.next, run: () => o.onPercussion?.(now) });
+    song.cues.push({ time, measure: drums.next, now, run: () => o.onPercussion?.(now) });
     if (muted) return;
     const { pulse } = drums.spans.find(({ to }) => Math.max(measure.from, drums.from) < to - HAIR)!;
     const perStep = measureBeats(measure.half) / STEPS;
@@ -285,19 +305,43 @@ export function createBand(o: BandOptions): Band {
     }
   }
 
-  /** Cambió algo de la percusión: el compás que está sonando termina como empezó, y desde el siguiente se prepara de nuevo. */
-  function retake() {
+  /**
+   * Cambió algo de la percusión. El compás que está sonando termina como empezó. Lo que se calla, calla en el siguiente; lo que se
+   * agrega entra ahí o, si ya está calculado, un compás después. `settled`: hasta dónde está calculado, en segundos.
+   */
+  function retake(settled = SETTLED) {
     if (!song?.drums || !stage) return;
     const { drums } = song;
-    const soon = stage.context.currentTime + TOO_LATE;
+    const { currentTime } = stage.context;
     if (!drums.measures && !percussionOn()) return;
-    drums.measures ??= measuresFor(drums);
-    const next = drums.measures.findIndex(({ from, beats }) => from + beats > drums.from + HAIR && timeOf(drums, Math.max(from, drums.from)) > soon);
-    drums.next = next < 0 ? drums.measures.length : next;
-    drums.waiting = drums.waiting.filter(({ measure }) => measure < drums.next);
-    for (const { measure, cancel } of drums.struck) if (measure >= drums.next) cancel();
-    drums.struck = drums.struck.filter(({ measure }) => measure < drums.next);
-    song.cues = song.cues.filter(({ measure }) => measure === undefined || measure < drums.next);
+    const measures = (drums.measures ??= measuresFor(drums));
+    const starts = ({ from }: Measure) => timeOf(drums, Math.max(from, drums.from));
+    const after = (wait: number) => {
+      const next = measures.findIndex((measure) => measure.from + measure.beats > drums.from + HAIR && starts(measure) > currentTime + wait);
+      return next < 0 ? measures.length : next;
+    };
+    const soon = after(TOO_LATE);
+    const later = Math.max(soon, after(settled));
+    const on = (instrument: Hit['instrument']) => state.mix[instrument] && !muted;
+    const stays = ({ measure, hit }: { measure: number; hit: Hit }) => measure < soon || (measure < later && on(hit.instrument));
+
+    if (kit && stage.sound && settled) {
+      const percussion = stage.sound.percussion(kit);
+      for (const instrument of INSTRUMENTS) {
+        if (on(instrument)) percussion.wake(instrument, currentTime + settled);
+        else if (soon < measures.length && starts(measures[soon]) < Infinity) percussion.silence(instrument, starts(measures[soon]));
+      }
+    }
+    drums.next = later;
+    drums.waiting = drums.waiting.filter(stays);
+    for (const struck of drums.struck) if (!stays(struck)) struck.cancel();
+    drums.struck = drums.struck.filter(stays);
+    song.cues = song.cues.filter(({ measure }) => measure === undefined || measure < later);
+    for (const { measure, now } of song.cues) {
+      if (!now || measure! < soon) continue;
+      for (const instrument of INSTRUMENTS) now[instrument] &&= state.mix[instrument];
+      now.muted ||= muted;
+    }
     tick();
   }
 
@@ -489,21 +533,24 @@ export function createBand(o: BandOptions): Band {
       let notes: Samples;
       try {
         notes = await load();
-        if (arrangement.sound === 'organ') notes.organ ??= await loadOrgan();
+        if (arrangement.sound === 'organ') notes.organ ??= await loadOrgan(notes);
       } catch {
         if (mine === turn) fail('load');
         return;
       }
+      if (mine !== turn) return;
+      const opened = stage;
+      let sound: Sound;
+      try {
+        sound = opened.sound = await (opened.opening ??= createSound(context, notes));
+      } catch {
+        if (mine !== turn) return;
+        forget();
+        return fail('blocked'); // un navegador al que le falta algo
+      }
       await resumed;
       if (mine !== turn) return;
       if (context.state !== 'running') return fail('blocked');
-
-      let sound: Sound;
-      try {
-        sound = stage.sound ??= createSound(context, notes);
-      } catch {
-        return fail('blocked'); // un navegador al que le falta algo
-      }
       const top = entrance(arrangement, line);
       const { bars } = top.arrangement;
       const { bar, skip, lead } = startAt(top.arrangement, line);
@@ -537,7 +584,7 @@ export function createBand(o: BandOptions): Band {
       o.onLine(line);
       if (drummed && !wanted && percussionOn()) loadPercussion(); // la prendieron mientras cargaba el piano
       timer = setInterval(tick, TICK);
-      if (kit && percussionOn()) retake();
+      if (kit && percussionOn()) retake(0);
       else tick();
     },
     update({ rhythm, ...change }) {
@@ -565,8 +612,7 @@ export function createBand(o: BandOptions): Band {
     close() {
       closed = true;
       shut(QUICK);
-      samples = null; // son unos 80 MB
-      kit = null;
+      forget();
     },
   };
 }

@@ -197,19 +197,24 @@ const SPREAD = [[0.0047, 0.0083, 0.0127], [0.0053, 0.0077, 0.0139]];
 /** Por debajo de esto ya no se oye, y la sala deja de calcularse. */
 const ASLEEP = 2e-6;
 
-/** Una sala: ocho retardos que se alimentan entre sí. Gasta una fracción de lo que gastaba la convolución. */
+/**
+ * Una sala: ocho retardos que se alimentan entre sí. Gasta una fracción de lo que gastaba la convolución. Todos los retardos son más
+ * largos que un tramo (`frames`, hasta 64): por eso se calcula retardo por retardo y no cuadro por cuadro.
+ */
 export function createRoom(rate: number, o: RoomOptions) {
   const lines = LINES.map((seconds) => new Float32Array(Math.round(seconds * o.size * rate) | 1));
   const spread = SPREAD.map((side) => side.map((seconds) => new Float32Array(Math.round(seconds * o.size * rate) | 1)));
   const longest = Math.max(0, ...o.echoes.flat().map(([at]) => at));
   const taps = o.echoes.map((side) => side.map(([at, strength]) => ({ back: Math.round(at * rate), strength })));
-  const past = [0, 1].map(() => new Float32Array(Math.round(longest * rate) + 1));
+  const past = [0, 1].map(() => new Float32Array(Math.round(longest * rate) + 64));
   const places = new Int32Array(8);
   const diffused = [new Int32Array(3), new Int32Array(3)];
   const keep = Float64Array.from(lines, ({ length }) => 10 ** ((-3 * length) / (o.seconds * rate)));
   const dull = Float64Array.from(lines, ({ length }) => Math.min(0.9, (o.damping * length) / (0.065 * rate)));
   const memory = new Float64Array(8);
-  const taken = new Float64Array(8);
+  const taken = LINES.map(() => new Float32Array(64));
+  const fed = [new Float32Array(64), new Float32Array(64)];
+  const sum = new Float32Array(64);
   const color = new Float64Array(2);
   const shine = 1 - (1 - o.bright) ** (44100 / rate);
   let now = 0;
@@ -217,17 +222,24 @@ export function createRoom(rate: number, o: RoomOptions) {
   let quiet = 0;
   let awake = false;
 
-  function spreadOut(side: number, value: number): number {
-    for (let i = 0; i < 3; i++) {
-      const line = spread[side][i];
-      const at = diffused[side][i];
-      const old = line[at];
-      const next = value + old * 0.6;
-      line[at] = next;
-      value = old - next * 0.6;
-      diffused[side][i] = at + 1 === line.length ? 0 : at + 1;
+  /** Pinta y desparrama la entrada de un lado, para que el eco no se oiga como golpecitos. */
+  function spreadOut(side: number, input: Float32Array, frames: number) {
+    const data = fed[side];
+    let dark = color[side];
+    for (let i = 0; i < frames; i++) data[i] = dark += (input[i] - dark) * shine;
+    color[side] = Math.abs(dark) < TINY ? 0 : dark;
+    for (let n = 0; n < 3; n++) {
+      const line = spread[side][n];
+      let at = diffused[side][n];
+      for (let i = 0; i < frames; i++) {
+        const old = line[at];
+        const next = data[i] + old * 0.6;
+        line[at] = next;
+        data[i] = old - next * 0.6;
+        if (++at === line.length) at = 0;
+      }
+      diffused[side][n] = at;
     }
-    return value;
   }
 
   function reset() {
@@ -247,37 +259,56 @@ export function createRoom(rate: number, o: RoomOptions) {
       for (let i = 0; i < frames; i++) loud = Math.max(loud, Math.abs(left[i]), Math.abs(right[i]));
       if (!awake && loud === 0) return;
       awake = true;
+      spreadOut(0, left, frames);
+      spreadOut(1, right, frames);
+      sum.fill(0);
+      for (let j = 0; j < 8; j++) {
+        const line = lines[j];
+        const out = taken[j];
+        const kept = keep[j];
+        const damped = dull[j];
+        let at = places[j];
+        let last = memory[j];
+        for (let i = 0; i < frames; i++) {
+          const value = line[at];
+          last = value + (last - value) * damped;
+          sum[i] += out[i] = last * kept;
+          if (++at === line.length) at = 0;
+        }
+        memory[j] = Math.abs(last) < TINY ? 0 : last;
+      }
       let most = 0;
-      for (let i = 0; i < frames; i++) {
-        color[0] += (left[i] - color[0]) * shine;
-        color[1] += (right[i] - color[1]) * shine;
-        const l = spreadOut(0, color[0]);
-        const r = spreadOut(1, color[1]);
-        let sum = 0;
-        for (let j = 0; j < 8; j++) {
-          const value = lines[j][places[j]];
-          memory[j] = value + (memory[j] - value) * dull[j];
-          taken[j] = memory[j] * keep[j];
-          sum += taken[j];
+      for (let j = 0; j < 8; j++) {
+        const line = lines[j];
+        const back = taken[j];
+        const input = fed[j & 1];
+        const out = j & 1 ? outRight : outLeft;
+        const sign = j & 2 ? -1 : 1;
+        let at = places[j];
+        for (let i = 0; i < frames; i++) {
+          line[at] = input[i] * sign + back[i] - sum[i] * 0.25;
+          out[i] += back[i] * level;
+          if (++at === line.length) at = 0;
         }
-        sum *= 0.25;
-        for (let j = 0; j < 8; j++) {
-          lines[j][places[j]] = (j & 1 ? r : l) * (j & 2 ? -1 : 1) + taken[j] - sum;
-          places[j] = places[j] + 1 === lines[j].length ? 0 : places[j] + 1;
+        places[j] = at;
+        most = Math.max(most, Math.abs(back[0]) * level, Math.abs(back[frames >> 1]) * level);
+      }
+      if (longest) {
+        const size = past[0].length;
+        for (let side = 0; side < 2; side++) {
+          const store = past[side];
+          const input = side ? right : left;
+          const out = side ? outRight : outLeft;
+          for (let i = 0; i < frames; i++) store[(now + i) % size] = input[i];
+          for (const { back, strength } of taps[side]) {
+            let at = (now - back + size) % size;
+            for (let i = 0; i < frames; i++) {
+              out[i] += store[at] * strength;
+              if (++at === size) at = 0;
+            }
+          }
         }
-        const a = (taken[0] + taken[2] + taken[4] + taken[6]) * level;
-        const b = (taken[1] + taken[3] + taken[5] + taken[7]) * level;
-        most = Math.max(most, Math.abs(a), Math.abs(b));
-        outLeft[i] += a;
-        outRight[i] += b;
-        if (longest) {
-          const size = past[0].length;
-          past[0][now] = left[i];
-          past[1][now] = right[i];
-          for (const { back, strength } of taps[0]) outLeft[i] += past[0][(now - back + size) % size] * strength;
-          for (const { back, strength } of taps[1]) outRight[i] += past[1][(now - back + size) % size] * strength;
-          now = now + 1 === size ? 0 : now + 1;
-        }
+        now = (now + frames) % size;
       }
       quiet = loud < ASLEEP && most < ASLEEP ? quiet + frames : 0;
       if (quiet > rate * 0.2) reset();
@@ -289,15 +320,15 @@ export function createRoom(rate: number, o: RoomOptions) {
   const none = new Float32Array(64);
   const out = [new Float32Array(64), new Float32Array(64)];
   const savedTaps = taps.map((side) => side.splice(0));
-  let sum = 0;
+  let total = 0;
   hit[0] = 1;
   for (let i = 0; i < rate * o.seconds * 0.6; i += 64) {
     out[0].fill(0);
     out[1].fill(0);
     room.process(i ? none : hit, i ? none : hit, out[0], out[1], 64);
-    for (let j = 0; j < 64; j++) sum += out[0][j] ** 2 + out[1][j] ** 2;
+    for (let j = 0; j < 64; j++) total += out[0][j] ** 2 + out[1][j] ** 2;
   }
-  level = Math.sqrt((2 * o.energy) / sum);
+  level = Math.sqrt((2 * o.energy) / total);
   taps.forEach((side, i) => side.push(...savedTaps[i]));
   reset();
   return room;

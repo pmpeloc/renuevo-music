@@ -47,7 +47,7 @@ test('el compresor deja pasar lo suave, aprieta lo fuerte y no cambia los dos la
 
 for (const rate of [44100, 48000]) {
   test(`la sala cae 60 dB en su tiempo, con la energía pedida, y se duerme (${rate})`, () => {
-    for (const [seconds, energy] of [[5.6, 0.215], [1, 1]]) {
+    for (const [seconds, energy] of [[5.6, 0.16], [1, 1]]) {
       const room = createRoom(rate, { seconds, energy, bright: 0.75, damping: 0.05, size: 1, echoes: [[], []] });
       const total = Math.ceil((rate * seconds * 1.2) / 64) * 64;
       const input = new Float32Array(64);

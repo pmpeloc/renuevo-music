@@ -20,8 +20,8 @@ const DRONE_IN = 1;
 const DRONE_OUT = 0.8;
 /** El tono y la fuerza de cada golpe del metrónomo. `half`: el cuarto pulso de un 6/8. */
 const CLICKS = { strong: [1760, 1], half: [1480, 0.85], weak: [1175, 0.72] } as const;
-/** La energía que tenía la sala del piano: su ruido, con la normalización de Web Audio a 48 kHz. */
-const PIANO_ROOM = { seconds: 5.6, energy: 0.215, bright: 0.75, damping: 0.09, size: 1, echoes: [[], []] };
+/** Medida contra la convolución que había antes: por banda y por tiempo, la misma energía con medio decibel de diferencia. */
+const PIANO_ROOM = { seconds: 5.6, energy: 0.16, bright: 0.75, damping: 0.08, size: 1, echoes: [[], []] };
 
 type Eq = [type: FilterType, frequency: number, q: number, boost: number];
 /** Los del sonido pulido del cajón y el shaker (`docs/duet/maquetas/percusion/sonido.mjs`). */
@@ -43,7 +43,7 @@ const ECHOES = [[0.011, 0.019, 0.027, 0.041], [0.013, 0.022, 0.031, 0.047]].map(
   const level = Math.sqrt(EARLY / strengths.reduce((sum, value) => sum + value * value, 0));
   return side.map((at, i): [number, number] => [at, strengths[i] * level * (i % 2 ? -1 : 1)]);
 });
-const HIT_ROOM = { seconds: 1, energy: 1 - EARLY, bright: 0.5, damping: 0.27, size: 0.6, echoes: ECHOES };
+export const HIT_ROOM = { seconds: 1, energy: 1 - EARLY, bright: 0.5, damping: 0.27, size: 0.6, echoes: ECHOES };
 
 type Kind = 'note' | 'organ' | 'pad' | 'drone' | 'click' | 'hit';
 
@@ -418,11 +418,13 @@ export function createEngine(rate: number) {
       out.music[1][at + i] += right[i] * 0.5;
     }
     for (let n = 0; n < 2; n++) {
+      // Nada nuevo ni eco sonando: no hay nada que hacer.
+      const playing = n ? !buses[BUS.shaker].clean : !(buses[BUS.low].clean && buses[BUS.dry].clean && buses[BUS.open].clean && buses[BUS.tips].clean);
+      if (!playing && !rooms[n].awake) continue;
       const dry = n ? out.shaker : out.cajon;
       const wet = n ? out.shakerRoom : out.cajonRoom;
       sendLeft.set(dry[0].subarray(at, at + QUANTUM));
       sendRight.set(dry[1].subarray(at, at + QUANTUM));
-      if (!rooms[n].awake && !loud(sendLeft) && !loud(sendRight)) continue;
       for (const filter of roomEqs[n]) filter.process(sendLeft, sendRight, 0, QUANTUM);
       left.fill(0);
       right.fill(0);
@@ -433,7 +435,6 @@ export function createEngine(rate: number) {
       }
     }
   }
-  const loud = (data: Float32Array) => data.some((value) => value !== 0);
 
   return {
     load(bank: Bank, samples: Map<number, Sample>) {
