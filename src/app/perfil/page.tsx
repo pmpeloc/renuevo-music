@@ -28,6 +28,7 @@ import {
   type AvatarColor,
   type Profile,
 } from '@/types';
+import { iconOf } from '@/lib/notifyTeam';
 import { clearActiveProfileId, formatDate, getInitials, serviceDisplayName, toLocalDateKey } from '@/lib/utils';
 import { orderMyServices, type ServiceHistoryItem } from '@/lib/profileServices';
 import AppShell from '@/components/AppShell';
@@ -281,6 +282,15 @@ function PerfilScreen({ initial, onLeave }: { initial: Profile; onLeave: () => v
   }
 
   const hasPhoto = !!me.photo_url;
+  async function sendTestNotice() {
+    setError('');
+    try {
+      await push.sendTest(iconOf(me));
+    } catch {
+      setError('No pudimos mostrar el aviso de prueba. Probá de nuevo.');
+    }
+  }
+
   const pushDenied = push.permission === 'denied';
   const pushUnsupported = push.permission === 'unsupported';
 
@@ -456,6 +466,13 @@ function PerfilScreen({ initial, onLeave }: { initial: Profile; onLeave: () => v
                           onChange={togglePush}
                         />
                       )}
+                    </div>
+                  )}
+                  {push.active && push.permission === 'granted' && (
+                    <div className='py-2'>
+                      <Button variant='secondary' className='w-full' onClick={sendTestNotice}>
+                        Enviarme un aviso de prueba
+                      </Button>
                     </div>
                   )}
 

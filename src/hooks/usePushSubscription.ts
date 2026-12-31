@@ -89,5 +89,20 @@ export function usePushSubscription(profileId: string | undefined) {
     setActive(false);
   }, []);
 
-  return { permission, active, subscribe, unsubscribe };
+  /** Muestra un aviso solo en este dispositivo, sin pasar por el servidor. Mismas opciones que public/sw.js. */
+  const sendTest = useCallback(async (icon: string): Promise<void> => {
+    const reg = await navigator.serviceWorker.ready;
+    const options: NotificationOptions & { renotify: boolean; vibrate: number[] } = {
+      body: 'Así se ven los avisos del equipo en este dispositivo.',
+      icon,
+      badge: '/icons/badge-72.png',
+      vibrate: [200, 100, 200],
+      tag: 'renuevo-prueba',
+      renotify: true,
+      data: { url: '/perfil' },
+    };
+    await reg.showNotification('Aviso de prueba', options);
+  }, []);
+
+  return { permission, active, subscribe, unsubscribe, sendTest };
 }

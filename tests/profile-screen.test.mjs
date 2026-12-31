@@ -93,3 +93,11 @@ test('guardar en Perfil avisa al menú para que refresque el perfil', () => {
 test('muestra el instrumento bajo el nombre', () => {
   assert.match(page, /me\.instrument && <p[^>]*>\{me\.instrument\}<\/p>/);
 });
+
+test('el aviso de prueba sale solo en este dispositivo, sin llamar al servidor', () => {
+  const hook = readFileSync('src/hooks/usePushSubscription.ts', 'utf8');
+  const sendTest = hook.slice(hook.indexOf('const sendTest'), hook.indexOf('return { permission'));
+  assert.match(sendTest, /reg\.showNotification\(/);
+  assert.doesNotMatch(sendTest, /fetch\(|registerSubscription/);
+  assert.match(readFileSync('src/app/perfil/page.tsx', 'utf8'), /Enviarme un aviso de prueba/);
+});

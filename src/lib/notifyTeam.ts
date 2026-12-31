@@ -9,7 +9,7 @@ type Notice = {
   tag?: string;
 };
 
-function iconOf(profile: Notice['profile']): string {
+export function iconOf(profile: Notice['profile']): string {
   if (profile?.photo_url) return profile.photo_url;
   const query = new URLSearchParams({ initials: profile?.initials ?? '?', color: profile?.color ?? 'purple' });
   return `${window.location.origin}/api/avatar?${query}`;
