@@ -20,7 +20,7 @@ const RECORDED = Object.entries(TAKES).flatMap(([kind, layers]) => layers.flat()
 
 /** Lo que el motor haría sonar por cada pedido. `level`: la fuerza con que sale, antes del volumen de su grupo (`stem`). */
 const SOUNDS = {
-  note: ({ midi, time, length, strength }) => [{ file: '/piano/nota', midi, stem: 'music', level: strength, started: time, stopped: time + length + 0.75 }],
+  note: ({ midi, time, length, strength }) => [{ file: '/piano/nota', midi, stem: 'music', level: strength * 2.1, started: time, stopped: time + length + 0.75 }], // 2,1: la mesa del piano, en `engine.ts`
   organ: ({ midi, time, length, strength }) => [{ file: '/piano/organo-', midi, stem: 'music', level: strength, started: time, stopped: time + Math.max(0.06, length) + 0.12 }],
   pad: ({ notes, time, length }) => notes.map(([midi, strength]) => ({ file: '/piano/pad-', midi, stem: 'pad', level: strength * 0.57, started: time, stopped: time + length + 5 })),
   click: ({ time, accent, counting }) => {
