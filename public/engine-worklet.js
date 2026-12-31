@@ -168,6 +168,12 @@ class EngineOutput extends AudioWorkletProcessor {
     const { mixed, held } = this;
     let loud = 0;
     for (let i = 0; i < QUANTUM; i++) loud = Math.max(loud, Math.abs(mixed[0][i]), Math.abs(mixed[1][i]));
+    if (!Number.isFinite(loud)) {
+      // Un número roto no puede quedarse a vivir acá.
+      mixed[0].fill(0);
+      mixed[1].fill(0);
+      loud = 0;
+    }
     const limit = loud <= THRESHOLD ? 1 : (THRESHOLD * (loud / THRESHOLD) ** 0.05) / loud;
     const from = this.limit;
     this.limit = Math.min(limit, this.heldLimit, from + (1 - from) * reach(0.15));

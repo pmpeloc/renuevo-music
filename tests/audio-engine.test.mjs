@@ -140,6 +140,29 @@ test('nunca más de 64 a la vez: se va la más débil, sin chasquido', () => {
   assert.ok(engine.voices <= 64, `${engine.voices}`);
 });
 
+test('lo que todavía no empezó no le saca lugar a nada: un acorde larguísimo suena entero', () => {
+  const engine = setup();
+  for (let i = 0; i < 150; i++) engine.push(note({ id: i, time: 0.1 + i * 0.1, length: 0.1, strength: 0.05 }));
+  render(engine, 0.05);
+  assert.equal(engine.voices, 150);
+});
+
+test('una nota sin fuerza no rompe la cuenta', () => {
+  const engine = setup();
+  engine.push(note({ time: 0, length: 0.1, strength: 0 }));
+  engine.push(note({ id: 2, time: 0.2 }));
+  const [left] = render(engine, 1.2).music;
+  assert.ok(left.every(Number.isFinite) && peak(left) > 0.01);
+});
+
+test('un evento que llega tarde entra sin chasquido', () => {
+  const engine = setup();
+  render(engine, 1);
+  engine.push({ type: 'pad', notes: [[57, 1]], time: -3, length: 8 });
+  const [left] = render(engine, 0.5, { from: 48128 }).pad;
+  assert.ok(peak(left) > 0.1 && Math.max(Math.abs(left[0]), jump(left, 0, 400)) <= jump(left, 5000, 20000) * 1.5);
+});
+
 test('el pedal del órgano crece, y `reset` deja todo en silencio', () => {
   const engine = setup();
   engine.push({ type: 'swell', from: 0, to: 1, time: 0, length: 2 });

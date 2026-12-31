@@ -5,6 +5,8 @@ import { STEMS, type Bank, type EngineEvent, type Sample, type Stems } from './t
 export const CUSHION = 0.5;
 /** Cuántos cuadros se calculan por vez. */
 export const BLOCK = 1024;
+/** Lo que se calcula antes de que empiece: tapa la primera ráfaga que pide el navegador. Más que esto podría pasarse de lo que `band.ts` ya programó. */
+const HEAD_START = 0.35;
 /** Como mucho, cuántos bloques seguidos: entre medio hay que atender lo que llega, o se trabaja con una posición vieja. */
 const SPREE = 4;
 
@@ -19,7 +21,10 @@ export type FeedPort = { postMessage(message: Block, transfer?: Transferable[]):
 export type Order =
   | { type: 'port'; port: FeedPort; rate: number }
   | { type: 'load'; bank: Bank; samples: Map<number, Sample> }
-  | { type: 'start'; turn: number; frame: number }
+  /** Olvida todo y se prepara para empezar en `frame`. `at`: por dónde va el sonido ahora. */
+  | { type: 'start'; turn: number; frame: number; at: number }
+  /** Ya tiene las primeras notas: a calcular. */
+  | { type: 'go' }
   | { type: 'event'; event: EngineEvent }
   | { type: 'stop' };
 
@@ -48,18 +53,10 @@ export function createServer({ makeEngine, now, later }: { makeEngine(rate: numb
   let waiting = false;
   let gaps = 0;
   let gapFrames = 0;
-  /** Los lados de cada bloque, para no volver a cortarlos. */
-  const views = new WeakMap<ArrayBufferLike, Stems>();
-
-  function viewsOf(data: Float32Array<ArrayBuffer>): Stems {
-    let stems = views.get(data.buffer);
-    if (!stems) {
-      const side = (at: number) => data.subarray(at * BLOCK, (at + 1) * BLOCK);
-      stems = Object.fromEntries(STEMS.map((stem, i) => [stem, [side(i * 2), side(i * 2 + 1)]])) as Stems;
-      views.set(data.buffer, stems);
-    }
-    return stems;
-  }
+  /** Se calcula siempre acá y se copia al bloque: así no se corta un arreglo nuevo por vez. */
+  const work = new Float32Array(STEMS.length * 2 * BLOCK);
+  const side = (at: number) => work.subarray(at * BLOCK, (at + 1) * BLOCK);
+  const stems = Object.fromEntries(STEMS.map((stem, i) => [stem, [side(i * 2), side(i * 2 + 1)]])) as Stems;
 
   /** Las primeras cuentas de un programa son varias veces más lentas. Se hacen acá, mientras carga, y no con la canción empezada. */
   function warmUp(engine: Engine) {
@@ -67,8 +64,7 @@ export function createServer({ makeEngine, now, later }: { makeEngine(rate: numb
     engine.push({ type: 'pad', notes: [[60, 0.8], [67, 0.8]], time: 0, length: 0.5 });
     engine.push({ type: 'hold', tonic: 0, time: 0 });
     engine.push({ type: 'click', time: 0.1, accent: 'strong', counting: true });
-    const data = new Float32Array(STEMS.length * 2 * BLOCK);
-    for (let i = 0; i < 40; i++) engine.render(i * BLOCK, viewsOf(data), BLOCK);
+    for (let i = 0; i < 40; i++) engine.render(i * BLOCK, stems, BLOCK);
     engine.reset();
   }
 
@@ -82,14 +78,16 @@ export function createServer({ makeEngine, now, later }: { makeEngine(rate: numb
     waiting = false;
     if (!running || !engine || !port) return;
     const heard = () => (now() / 1000 + lead) * rate;
-    for (let i = 0; i < SPREE && next < heard() + CUSHION * rate; i++) {
+    const goal = () => Math.max(heard() + CUSHION * rate, began + HEAD_START * rate);
+    for (let i = 0; i < SPREE && next < goal(); i++) {
       if (next > began + CUSHION * rate) lowest = Math.min(lowest, Math.max(0, next - heard()) / rate);
       // Lo que ya tendría que estar sonando no sirve: se sigue desde donde va la canción. Un celular que no llega salta más adelante,
       // así toca tramos enteros en vez de pedacitos.
       if (next < heard()) next = Math.ceil((heard() + (spent * rate > made * 0.9 ? (CUSHION / 2) * rate : BLOCK)) / BLOCK) * BLOCK;
-      const data = spare.pop() ?? new Float32Array(STEMS.length * 2 * BLOCK);
       const start = now();
-      engine.render(next, viewsOf(data), BLOCK);
+      engine.render(next, stems, BLOCK);
+      const data = spare.pop() ?? new Float32Array(work.length);
+      data.set(work);
       const took = (now() - start) / 1000;
       port.postMessage({ turn, frame: next, data }, [data.buffer]);
       next += BLOCK;
@@ -102,7 +100,7 @@ export function createServer({ makeEngine, now, later }: { makeEngine(rate: numb
         recent = { spent: 0, made: 0 };
       }
     }
-    if (next < heard() + CUSHION * rate) wake();
+    if (next < goal()) wake();
   }
 
   function hear({ data }: { data: Report }) {
@@ -144,8 +142,10 @@ export function createServer({ makeEngine, now, later }: { makeEngine(rate: numb
           spent = made = worst = gaps = gapFrames = 0;
           recent = { spent: 0, made: 0 };
           lowest = CUSHION;
-          // Hasta el primer aviso no se sabe: falta, como mucho, lo que se espera para empezar.
-          lead = played / rate - now() / 1000 - 1;
+          lead = order.at / rate - now() / 1000;
+          running = false;
+          break;
+        case 'go':
           running = true;
           wake();
           break;

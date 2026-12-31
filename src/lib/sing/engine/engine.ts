@@ -3,7 +3,9 @@ import { STEMS, type Bank, type Chain, type EngineEvent, type Sample, type Stems
 
 /** Todo se calcula de a esta cantidad de cuadros, alineada al reloj: así da igual de a cuántos lo pidan. */
 export const QUANTUM = 64;
+/** Cuántos suenan a la vez, y cuántos pueden estar esperando: un acorde larguísimo se pide entero de una vez. */
 const MOST = 64;
+const PLACES = 320;
 /** Lo que tarda en irse un sonido que hay que sacar, en segundos. */
 const CUT = 0.005;
 
@@ -55,6 +57,8 @@ class Voice {
   /** En cuadros desde el comienzo del reloj. */
   start = 0;
   end = 0;
+  /** Desde dónde entra, si se lo pidió tarde. */
+  late = -Infinity;
   /** Desde dónde se apaga en CUT. */
   cut = Infinity;
   length = 0;
@@ -93,7 +97,7 @@ const BUS = Object.fromEntries(BUSES.map((name, i) => [name, i])) as Record<(typ
 /** El piano, el órgano, el pad, el metrónomo, el cajón y el shaker. No sabe de navegadores: se le dan eventos y se le piden cuadros. */
 export function createEngine(rate: number) {
   const banks: Record<Bank, Map<number, Sample>> = { piano: new Map(), pad: new Map(), drone: new Map(), organ: new Map(), kit: new Map() };
-  const voices = Array.from({ length: MOST + 8 }, () => new Voice(rate));
+  const voices = Array.from({ length: PLACES }, () => new Voice(rate));
   const pair = (): [Float32Array, Float32Array] => [new Float32Array(QUANTUM), new Float32Array(QUANTUM)];
   const buses = BUSES.map(() => ({ sides: pair(), until: -1, used: false, clean: true }));
   const [left, right] = pair();
@@ -116,19 +120,14 @@ export function createEngine(rate: number) {
   let tonic = -1;
   let swells: { time: number; length: number; from: number; to: number }[] = [];
 
+  /** Un lugar libre. Si no queda ninguno, el del más débil. */
   function free(): Voice {
-    let live = 0;
-    let empty: Voice | null = null;
-    let weakest: Voice | null = null;
+    let weakest = voices[0];
     for (const voice of voices) {
-      if (!voice.on) empty ??= voice;
-      else if (voice.cut === Infinity) {
-        live++;
-        if (voice !== drone && (!weakest || voice.strength < weakest.strength)) weakest = voice;
-      }
+      if (!voice.on) return voice;
+      if (voice !== drone && (weakest === drone || voice.strength < weakest.strength)) weakest = voice;
     }
-    if (live >= MOST && weakest) weakest.cut = Math.max(weakest.start, clock);
-    return empty ?? weakest!;
+    return weakest;
   }
   let clock = 0;
 
@@ -140,6 +139,7 @@ export function createEngine(rate: number) {
     voice.id = id;
     voice.start = Math.round(time * rate);
     voice.end = voice.start + Math.round(seconds * rate);
+    voice.late = voice.start < clock ? clock : -Infinity;
     voice.cut = voice.off = Infinity;
     voice.strength = strength;
     voice.parts = 0;
@@ -187,6 +187,7 @@ export function createEngine(rate: number) {
   }
 
   function push(event: EngineEvent) {
+    if ('strength' in event && !(event.strength > 0)) return;
     switch (event.type) {
       case 'note': {
         const { midi, time, length, strength } = event;
@@ -282,6 +283,7 @@ export function createEngine(rate: number) {
         if (frame > voice.off) value *= Math.exp((voice.off - frame) / rate / voice.fall);
       }
     }
+    if (frame - voice.late < CUT * rate) value *= (frame - voice.late) / (CUT * rate);
     return frame > voice.cut ? value * Math.max(0, 1 - (frame - voice.cut) / (CUT * rate)) : value;
   }
 
@@ -332,7 +334,9 @@ export function createEngine(rate: number) {
   }
 
   function quantum(frame: number, out: Stems, at: number) {
-    clock = frame;
+    clock = frame + QUANTUM;
+    let live = 0;
+    let weakest: Voice | null = null;
     for (const bus of buses) if (bus.used) {
       bus.sides[0].fill(0);
       bus.sides[1].fill(0);
@@ -344,6 +348,10 @@ export function createEngine(rate: number) {
       if (end <= frame) {
         voice.on = false;
         continue;
+      }
+      if (voice.cut === Infinity) {
+        live++;
+        if (voice !== drone && (!weakest || voice.strength < weakest.strength)) weakest = voice;
       }
       const from = Math.max(0, voice.start - frame);
       const to = Math.min(QUANTUM, Math.ceil(end - frame));
@@ -376,6 +384,9 @@ export function createEngine(rate: number) {
         busRight[i] += (left[i] * lr + right[i] * rr) * gain;
       }
     }
+
+    // De a una por tramo: en unas milésimas ya está.
+    if (live > MOST && weakest) weakest.cut = clock;
 
     sendLeft.fill(0);
     sendRight.fill(0);
@@ -460,6 +471,7 @@ export function createEngine(rate: number) {
       drone = null;
       tonic = -1;
       swells = [];
+      clock = 0;
     },
     /** Cuántos suenan o están por sonar. */
     get voices() {

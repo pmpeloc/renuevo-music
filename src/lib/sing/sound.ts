@@ -51,8 +51,7 @@ export async function loadOrgan({ remote }: Samples): Promise<true> {
   return true;
 }
 
-export async function loadSamples(): Promise<Samples> {
-  const remote = openRemote();
+export async function loadSamples(remote = openRemote()): Promise<Samples> {
   try {
     await Promise.all([
       read(PIANO, false).then((notes) => remote.load('piano', notes)),
@@ -118,6 +117,8 @@ export async function createSound(context: AudioContext, { remote }: Samples) {
     },
     /** Empieza de cero a esa hora. Va antes que las notas. */
     open: output.begin,
+    /** Ya están las primeras notas: empieza a calcular. */
+    go: output.go,
     /** Baja el volumen general hasta el silencio en `seconds`, y deja de calcular. */
     fade: output.fade,
     health: output.health,

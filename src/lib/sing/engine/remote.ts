@@ -13,7 +13,10 @@ export function openRemote() {
   /** Contesta en orden. */
   const waiting: { done(answer: unknown): void; fail(error: Error): void }[] = [];
   let turn = 0;
+  // La salida se pide ya, y no al tocar: queda guardada, y después se puede tocar sin internet.
+  void fetch(OUTPUT).catch(() => {});
   const remote = {
+    get alive() { return worker !== null; },
     /** Se rompió y hay que abrir otro. */
     onBroken: () => {},
     load(bank: Bank, samples: Map<number, Sample>) {
@@ -54,6 +57,7 @@ export function openRemote() {
   /** Une el hilo de las cuentas con la salida de un `AudioContext`. */
   async function attach(context: AudioContext) {
     await context.audioWorklet.addModule(OUTPUT);
+    if (context.state === 'closed') throw new Error('Se cerró el sonido'); // pararon mientras tanto
     const node = new AudioWorkletNode(context, 'renuevo-engine', { numberOfInputs: 0, outputChannelCount: [2] });
     const { port1, port2 } = new MessageChannel();
     node.port.postMessage({ type: 'port', port: port1 }, [port1]);
@@ -64,10 +68,12 @@ export function openRemote() {
       /** Empieza de cero a esa hora: lo que estaba sonando se olvida. */
       begin(time: number) {
         turn++;
-        tell({ type: 'start', turn, frame: frame(time) });
+        tell({ type: 'start', turn, frame: frame(time), at: frame(context.currentTime) });
         node.port.postMessage({ type: 'turn', turn, frame: frame(time) });
         node.port.postMessage({ type: 'open', frame: frame(time) });
       },
+      /** Ya están pedidas las primeras notas. */
+      go: () => tell({ type: 'go' }),
       push: (event: EngineEvent) => tell({ type: 'event', event }),
       /** El volumen de un grupo, al instante. `slow`: cuánto tarda en llegar, en segundos. */
       gain: (stem: Stem, value: number, slow: number) => node.port.postMessage({ type: 'gain', stem, value, slow }),

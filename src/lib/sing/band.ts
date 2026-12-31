@@ -2,6 +2,7 @@ import type { MusicalKey } from '../../types/index.ts';
 import { interval } from '../chords.ts';
 import { audioSession } from '../voice/player.ts';
 import { USUAL_BEATS, barOf, entrance, restsOf, startAt, type Arrangement, type Bar, type Rhythm } from './arrange.ts';
+import { openRemote, type Remote } from './engine/remote.ts';
 import { createPicker, hitsIn, measureBeats, measuresOf, rhythmOf, STEPS, type Hit, type Measure } from './percussion.ts';
 import { loadKit, type Kit } from './percussionSound.ts';
 import { createSound, loadOrgan, loadSamples, type Mix, type Samples, type Sound } from './sound.ts';
@@ -143,6 +144,8 @@ export function createBand(o: BandOptions): Band {
   let stage: Stage | null = null;
   let song: Song | null = null;
   let timer: ReturnType<typeof setInterval> | undefined;
+  /** Se abre con la pantalla y espera al primer toque. */
+  let spare: Remote | null = openRemote();
   let samples: Promise<Samples> | null = null;
   let kit: Kit | null = null;
   let loadingKit = false;
@@ -200,7 +203,9 @@ export function createBand(o: BandOptions): Band {
 
   function load(): Promise<Samples> {
     if (samples) return samples;
-    const loading = loadSamples().then(
+    const remote = spare?.alive ? spare : openRemote();
+    spare = null;
+    const loading = loadSamples(remote).then(
       (loaded) => {
         loaded.remote.onBroken = () => {
           forget();
@@ -218,6 +223,8 @@ export function createBand(o: BandOptions): Band {
 
   /** Cierra el hilo que hace las cuentas, con todas las grabaciones: son unos 40 MB. */
   function forget() {
+    spare?.close();
+    spare = null;
     samples?.then(({ remote }) => remote.close(), () => {});
     samples = null;
     kit = null;
@@ -548,11 +555,12 @@ export function createBand(o: BandOptions): Band {
       } catch {
         if (mine !== turn) return;
         forget();
-        return fail('blocked'); // un navegador al que le falta algo
+        return fail(navigator.onLine === false ? 'load' : 'blocked'); // sin internet no se bajó; si no, al navegador le falta algo
       }
       await resumed;
       if (mine !== turn) return;
       if (context.state !== 'running') return fail('blocked');
+      if (!notes.remote.alive) return fail('blocked');
       const top = entrance(arrangement, line);
       const { bars } = top.arrangement;
       const { bar, skip, lead } = startAt(top.arrangement, line);
@@ -588,6 +596,7 @@ export function createBand(o: BandOptions): Band {
       timer = setInterval(tick, TICK);
       if (kit && percussionOn()) retake(0);
       else tick();
+      sound.go();
     },
     update({ rhythm, ...change }) {
       const before = state?.mix;

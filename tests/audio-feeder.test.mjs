@@ -12,12 +12,13 @@ const peak = (data) => data.reduce((max, value) => Math.max(max, Math.abs(value)
  * Un celular: el sonido sale siempre a tiempo, y el Worker tarda lo que diga `load` (segundos de cálculo por segundo de sonido) más
  * lo que se distraiga. `level`: lo que suena en cada cuadro.
  */
-function phone({ load = () => 0.05, stalls = [], level = () => 0.1, cold = 0 } = {}) {
+function phone({ load = () => 0.05, stalls = [], level = () => 0.1, cold = 0, burst = 1 } = {}) {
   const worklet = loadWorklet(RATE);
   const inbox = [];
   const outbox = [];
   let busy = 0;
   let freezing = cold;
+  let clock = 0;
   const pauses = [...stalls];
   const engine = {
     voices: 0, load() {}, push() {}, reset() {},
@@ -31,28 +32,30 @@ function phone({ load = () => 0.05, stalls = [], level = () => 0.1, cold = 0 } =
   };
   const server = createServer({ makeEngine: () => engine, now: () => busy * 1000, later: (run) => inbox.push({ at: busy, run }) });
   const port = { postMessage: (data) => outbox.push({ at: busy, data }) };
-  const deliver = worklet.wire((data) => inbox.push({ at: seconds(worklet.scope.currentFrame), run: () => port.onmessage({ data }) }));
+  const deliver = worklet.wire((data) => inbox.push({ at: seconds(clock), run: () => port.onmessage({ data }) }));
   server.receive({ type: 'port', port, rate: RATE });
   const sound = [];
   return {
     worklet, sound,
-    main: (message) => inbox.push({ at: seconds(worklet.scope.currentFrame), run: () => { if (message.type === 'start') server.turn = message.turn; server.receive(message); } }),
+    main: (message) => inbox.push({ at: seconds(clock), run: () => { if (message.type === 'start') server.turn = message.turn; server.receive(message); } }),
     /** Empieza un turno en ese cuadro, como lo hace `remote.ts`. */
     begin(turn, frame) {
-      this.main({ type: 'start', turn, frame });
+      this.main({ type: 'start', turn, frame, at: worklet.scope.currentFrame });
+      this.main({ type: 'go' });
       worklet.tell({ type: 'turn', turn, frame });
       worklet.tell({ type: 'open', frame });
     },
     run(time) {
-      for (const until = worklet.scope.currentFrame + time * RATE; worklet.scope.currentFrame < until; ) {
-        const t = seconds(worklet.scope.currentFrame);
+      for (const until = clock + time * RATE; clock < until; clock += 128) {
+        const t = seconds(clock);
         // Lo que llegó primero se atiende primero, aunque haya llegado mientras calculaba.
         for (inbox.sort((a, b) => a.at - b.at); inbox.length && busy <= t && inbox[0].at <= t; inbox.sort((a, b) => a.at - b.at)) {
           busy = Math.max(busy, t);
           inbox.shift().run();
         }
         while (outbox.length && outbox[0].at <= t) deliver(outbox.shift().data);
-        for (const value of worklet.process()[0]) sound.push(value);
+        // El navegador puede pedir muchos tramos de una vez.
+        if (worklet.scope.currentFrame <= clock) for (let i = 0; i < burst; i++) for (const value of worklet.process()[0]) sound.push(value);
       }
     },
     health: () => server.health(),
@@ -86,6 +89,41 @@ test('las primeras cuentas, que son lentas, se hacen antes de decir «listo»', 
   it.run(4);
   assert.equal(it.health().gaps, 0);
   assert.ok(it.sound.slice(1.8 * RATE).every((value) => value > 0.1));
+});
+
+test('aunque el navegador pida el sonido de a ráfagas, el comienzo no se pierde', () => {
+  for (const wait of [0.12, 0.17, 0.77]) {
+    const it = phone({ burst: 64, load: () => 0.3 });
+    music(it.worklet);
+    it.run(2.05);
+    const from = it.worklet.scope.currentFrame + Math.round(wait * RATE);
+    it.begin(1, from);
+    it.run(5);
+    const first = it.sound.findIndex((value) => value > 0.01);
+    assert.ok(first > 0 && first < from + 0.03 * RATE, `con ${wait} s de aviso, empieza ${((first - from) / RATE).toFixed(3)} s tarde`);
+    assert.equal(it.health().gaps, 0);
+  }
+});
+
+test('hasta el «dale» no calcula: así las primeras notas llegan antes', () => {
+  let rendered = 0;
+  const it = phone({ level: () => (rendered++, 0.1) });
+  it.run(1);
+  rendered = 0;
+  it.main({ type: 'start', turn: 1, frame: 2 * RATE, at: RATE });
+  it.run(0.3);
+  assert.equal(rendered, 0);
+  it.main({ type: 'go' });
+  it.run(0.1);
+  assert.ok(rendered > 0);
+});
+
+test('si llegara un número roto, el sonido se recupera', () => {
+  const it = phone({ level: (frame) => (frame > RATE && frame < RATE + 50 ? NaN : 0.1) });
+  music(it.worklet);
+  it.begin(1, 0);
+  it.run(3);
+  assert.ok(it.sound.slice(RATE * 2).every((value) => value > 0.05));
 });
 
 test('si el celular no llega, los cortes se cuentan, no hacen chasquido y lo que sigue suena a su hora', () => {
@@ -187,7 +225,8 @@ test('los bloques se devuelven y se vuelven a usar', () => {
   const deliver = worklet.wire((data) => port.onmessage({ data }));
   port.postMessage = (block) => { used.add(block.data); deliver(block); };
   server.receive({ type: 'port', port, rate: RATE });
-  server.receive({ type: 'start', turn: 1, frame: 0 });
+  server.receive({ type: 'start', turn: 1, frame: 0, at: 0 });
+  server.receive({ type: 'go' });
   worklet.tell({ type: 'turn', turn: 1, frame: 0 });
   for (let i = 0; i < (RATE * 10) / 128; i++) worklet.process();
   assert.ok(used.size <= Math.ceil((CUSHION * RATE) / BLOCK) + 4, `${used.size}`);

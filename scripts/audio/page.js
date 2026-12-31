@@ -193,6 +193,7 @@ async function play(stage, { seconds, events, mix, organ }) {
       while (waiting.length && waiting[0][0] < context.currentTime + AHEAD) waiting.shift()[1](sound, kit, pick);
     };
     tick();
+    sound.go?.();
     return tick;
   });
 }

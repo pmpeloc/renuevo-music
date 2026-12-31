@@ -42,7 +42,8 @@ class FakeWorker {
       this.context = order.port.peer.context;
       queueMicrotask(() => this.onmessage?.({ data: null }));
     }
-    if (order.type === 'start') this.drone = null;
+    if (order.type === 'start') { this.drone = null; this.going = false; }
+    if (order.type === 'go') { this.going = true; this.ready = this.context.sources.length; }
     if (order.type === 'event') this.play(order.event);
   }
   play(event) {
@@ -121,6 +122,7 @@ function browser(t, { files = async () => ({ ok: true }), resume = async (contex
     AudioWorkletNode: FakeOutput,
     MessageChannel: FakeChannel,
     fetch: async (url) => {
+      if (url.includes('engine-worklet')) return (asked.output = (asked.output ?? 0) + 1), { ok: true };
       asked.push(url);
       const { ok } = await files(url);
       return { ok, status: ok ? 200 : 404, arrayBuffer: async () => ({ slice: () => ({}) }) };
@@ -1258,6 +1260,34 @@ test('apagar uno a último momento no corta al otro', async (t) => {
 // El hilo que hace las cuentas
 // ------------------------------------------------------------
 
+test('al abrir la pantalla ya se baja el motor, para poder tocar después sin internet', async (t) => {
+  const { band, web } = setup(t);
+  assert.equal(web.workers.length, 1);
+  assert.equal(web.asked.output, 1);
+  assert.equal(web.asked.length, 0, 'las grabaciones, recién al tocar');
+  band.close();
+  assert.ok(web.workers[0].closed);
+});
+
+test('empieza a calcular con las primeras notas ya pedidas', async (t) => {
+  const { band, web } = setup(t);
+  await band.play(song, 0, STATE);
+  assert.ok(web.workers[0].going && web.workers[0].ready > 0);
+});
+
+test('sin internet y sin el motor guardado, dice que no se pudo bajar; con internet, suena', async (t) => {
+  const { band, web, heard } = setup(t);
+  navigator.onLine = false;
+  web.workers[0].onerror();
+  await band.play(song, 0, STATE);
+  web.workers.at(-1).onerror?.();
+  assert.equal(heard.problems.length + heard.ends, 1);
+  navigator.onLine = true;
+  await band.play(song, 0, STATE);
+  web.run(1);
+  assert.ok(heard.starts.length > 0);
+});
+
 test('tocar y parar diez veces usa un solo hilo, y baja todo una vez', async (t) => {
   const { band, web } = setup(t);
   for (let i = 0; i < 10; i++) {
@@ -1286,14 +1316,17 @@ test('salir mientras carga también cierra el hilo', async (t) => {
 test('si la salida no abre, avisa, y al reintentar arranca de cero', async (t) => {
   let broken = true;
   const { band, web, heard } = setup(t, { worklet: async () => { if (broken) throw new Error('no'); } });
+  navigator.onLine = false;
+  await band.play(song, 0, STATE);
+  navigator.onLine = true;
   await band.play(song, 0, STATE);
   await settle();
-  assert.deepEqual(heard.problems, ['blocked']);
+  assert.deepEqual(heard.problems, ['load', 'blocked'], 'sin internet, lo que falló fue bajarlo');
   broken = false;
   await band.play(song, 0, STATE);
   web.run(1);
-  assert.deepEqual(heard.problems, ['blocked']);
-  assert.deepEqual(web.workers.map(({ closed }) => Boolean(closed)), [true, false]);
+  assert.equal(heard.problems.length, 2);
+  assert.deepEqual(web.workers.map(({ closed }) => Boolean(closed)), [true, true, false]);
   assert.equal(heard.starts.length, 1);
 });
 
