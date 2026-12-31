@@ -66,6 +66,8 @@ const QUICK = 0.1;
 const GENTLE = 0.48;
 /** Al pasar a otra línea, el silencio entre una y otra. */
 const BREATH = 0.65;
+/** La salida se abre un instante antes de la primera nota: hasta ahí, el motor junta reserva. */
+const OPENING = 0.12;
 /** Lo que se deja sonar el último acorde. */
 const RING = 2.2;
 /** Lo que está por sonar ya mismo no se cambia, en segundos. */
@@ -556,7 +558,7 @@ export function createBand(o: BandOptions): Band {
       const { bar, skip, lead } = startAt(top.arrangement, line);
       const start = context.currentTime + (wasPlaying ? BREATH : 0.05);
       sound.mix(state.mix);
-      sound.open(start);
+      sound.open(start + OPENING);
       const position = total(bars.slice(0, bar));
       // El comienzo cambia según desde dónde se cante; el final no. Por eso se cuenta desde ahí.
       const shift = total(arrangement.bars) - total(bars);

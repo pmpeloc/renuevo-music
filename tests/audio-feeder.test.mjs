@@ -12,18 +12,20 @@ const peak = (data) => data.reduce((max, value) => Math.max(max, Math.abs(value)
  * Un celular: el sonido sale siempre a tiempo, y el Worker tarda lo que diga `load` (segundos de cálculo por segundo de sonido) más
  * lo que se distraiga. `level`: lo que suena en cada cuadro.
  */
-function phone({ load = () => 0.05, stalls = [], level = () => 0.1 } = {}) {
+function phone({ load = () => 0.05, stalls = [], level = () => 0.1, cold = 0 } = {}) {
   const worklet = loadWorklet(RATE);
   const inbox = [];
   const outbox = [];
   let busy = 0;
+  let freezing = cold;
   const pauses = [...stalls];
   const engine = {
     voices: 0, load() {}, push() {}, reset() {},
     render(frame, out, frames) {
       for (const stem of STEMS) for (const side of out[stem]) side.fill(stem === 'cajon' ? 0.2 : 0);
       for (let i = 0; i < frames; i++) out.music[0][i] = out.music[1][i] = level(frame + i, server.turn);
-      busy += load(busy) * seconds(frames);
+      busy += load(busy) * seconds(frames) + (freezing > 0 ? 0.03 : 0);
+      freezing--;
       if (pauses.length && busy >= pauses[0][0]) busy += pauses.shift()[1];
     },
   };
@@ -77,21 +79,30 @@ test('en cuatro celulares simulados no se corta nunca en un minuto', () => {
   }
 });
 
+test('las primeras cuentas, que son lentas, se hacen antes de decir «listo»', () => {
+  const it = phone({ cold: 40 });
+  music(it.worklet);
+  it.begin(1, Math.round(1.7 * RATE)); // el hilo queda libre a los 1,3 segundos, y en la app se espera su «listo»
+  it.run(4);
+  assert.equal(it.health().gaps, 0);
+  assert.ok(it.sound.slice(1.8 * RATE).every((value) => value > 0.1));
+});
+
 test('si el celular no llega, los cortes se cuentan, no hacen chasquido y lo que sigue suena a su hora', () => {
   const it = phone({ load: () => 1.3, level: (frame) => 0.1 + 0.1 * Math.floor(frame / RATE) * 0.1 });
   music(it.worklet);
-  it.begin(1, 0);
-  it.run(20);
+  it.begin(1, 2 * RATE);
+  it.run(22);
   const { gaps, gapSeconds, load, peakLoad } = it.health();
   assert.ok(gaps > 0 && gapSeconds > 1 && gapSeconds < 10, `${gaps} cortes, ${gapSeconds} s`);
   assert.ok(load > 1.2 && load < 1.4 && peakLoad >= load);
   let most = 0;
-  for (let i = RATE; i < it.sound.length; i++) most = Math.max(most, Math.abs(it.sound[i] - it.sound[i - 1]));
+  for (let i = 3 * RATE; i < it.sound.length; i++) most = Math.max(most, Math.abs(it.sound[i] - it.sound[i - 1]));
   assert.ok(most < 0.02, `salto de ${most}`);
   // A los 15,5 segundos suena lo de ese momento, y no algo atrasado.
   const loudest = peak(it.sound.slice(RATE * 15.1, RATE * 15.9));
-  const base = peak(it.sound.slice(RATE * 0.5, RATE * 0.9));
-  assert.ok(Math.abs(loudest / base - 2.5) < 0.1, `${loudest / base}`);
+  const base = peak(it.sound.slice(RATE * 2.5, RATE * 2.9));
+  assert.ok(Math.abs(loudest / base - 0.25 / 0.12) < 0.1, `${loudest / base}`);
 });
 
 test('una distracción más larga que el colchón corta una vez y sigue', () => {
@@ -100,6 +111,7 @@ test('una distracción más larga que el colchón corta una vez y sigue', () => 
   it.begin(1, 0);
   it.run(12);
   assert.equal(it.health().gaps, 1);
+  assert.equal(it.health().lowest, 0, 'se quedó sin reserva, y lo dice');
   assert.ok(it.sound.slice(RATE * 7).every((value) => value > 0.1));
 });
 

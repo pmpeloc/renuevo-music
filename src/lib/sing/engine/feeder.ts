@@ -61,6 +61,17 @@ export function createServer({ makeEngine, now, later }: { makeEngine(rate: numb
     return stems;
   }
 
+  /** Las primeras cuentas de un programa son varias veces más lentas. Se hacen acá, mientras carga, y no con la canción empezada. */
+  function warmUp(engine: Engine) {
+    for (let id = 0; id < 12; id++) engine.push({ type: 'note', id, midi: 48 + id * 3, time: id * 0.05, length: 0.5, strength: 0.4 });
+    engine.push({ type: 'pad', notes: [[60, 0.8], [67, 0.8]], time: 0, length: 0.5 });
+    engine.push({ type: 'hold', tonic: 0, time: 0 });
+    engine.push({ type: 'click', time: 0.1, accent: 'strong', counting: true });
+    const data = new Float32Array(STEMS.length * 2 * BLOCK);
+    for (let i = 0; i < 40; i++) engine.render(i * BLOCK, viewsOf(data), BLOCK);
+    engine.reset();
+  }
+
   function wake() {
     if (waiting) return;
     waiting = true;
@@ -71,8 +82,8 @@ export function createServer({ makeEngine, now, later }: { makeEngine(rate: numb
     waiting = false;
     if (!running || !engine || !port) return;
     const heard = () => (now() / 1000 + lead) * rate;
-    if (next > began + CUSHION * rate) lowest = Math.min(lowest, Math.max(0, next - played) / rate);
     for (let i = 0; i < SPREE && next < heard() + CUSHION * rate; i++) {
+      if (next > began + CUSHION * rate) lowest = Math.min(lowest, Math.max(0, next - heard()) / rate);
       // Lo que ya tendría que estar sonando no sirve: se sigue desde donde va la canción. Un celular que no llega salta más adelante,
       // así toca tramos enteros en vez de pedacitos.
       if (next < heard()) next = Math.ceil((heard() + (spent * rate > made * 0.9 ? (CUSHION / 2) * rate : BLOCK)) / BLOCK) * BLOCK;
@@ -118,6 +129,7 @@ export function createServer({ makeEngine, now, later }: { makeEngine(rate: numb
             rate = order.rate;
             engine = makeEngine(rate);
             for (const [bank, samples] of banks) engine.load(bank, samples);
+            warmUp(engine);
           }
           break;
         case 'load':
