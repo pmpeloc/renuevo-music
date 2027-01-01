@@ -90,6 +90,13 @@ test('en las rápidas la estrofa va en negras y el coro suma el «y» del 2', ()
   assert.equal(ghosts('verse'), 0);
 });
 
+test('en las rápidas la estrofa no se cae después de una parte fuerte: baja un poco y el shaker sigue', () => {
+  for (const { measure, hits } of quickHits().filter(({ measure }) => measure.kind === 'verse')) {
+    assert.ok(measure.strength >= 0.75, `compás ${measure.index + 1}: ${measure.strength}`);
+    assert.ok(steps(hits, 'SZF').includes(4) && steps(hits, 'SZF').includes(12));
+  }
+});
+
 test('en las rápidas nada toca semicorcheas, y antes de cambiar de parte hay un remate', () => {
   for (const { measure, hits } of quickHits('fast')) assert.ok(hits.every(({ step }) => step % 2 === 0), `${measure.part}, compás ${measure.index + 1}`);
   const closing = quickHits().filter(({ measure }) => measure.index === 7 && measure.kind !== 'intro');

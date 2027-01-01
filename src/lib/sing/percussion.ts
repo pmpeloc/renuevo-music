@@ -196,7 +196,9 @@ export function measuresOf({ bars }: Pick<Arrangement, 'bars'>, rhythm: Rhythm, 
         }
       }
       const index = Math.max(0, i);
-      const strength = soft + (loud - soft) * (of > 1 ? index / (of - 1) : 1);
+      const climb = soft + (loud - soft) * (of > 1 ? index / (of - 1) : 1);
+      // En las rápidas la batería casi no baja en la estrofa: más suave que esto, parece que se cae.
+      const strength = quick ? Math.max(0.76, climb) : climb;
       // Un compás corto toca el final de la frase si anuncia o empieza por la mitad; si no, el comienzo.
       const skip = fill || rise || pickup ? STEPS - beats * stepsPerBeat : 0;
       const stepOf = (beat: number) => (beat - from) * stepsPerBeat + skip;
@@ -212,7 +214,7 @@ export function measuresOf({ bars }: Pick<Arrangement, 'bars'>, rhythm: Rhythm, 
         pace,
         notes,
         strength: fill ? Math.max(strength, kind === 'verse' ? 0.78 : 0.85) : strength,
-        shaking: shaking[Math.floor((index * shaking.length) / of)],
+        shaking: shaking[Math.floor((index * shaking.length) / of)] || (quick && kind === 'verse' ? 'backbeat' : ''),
         ...(fill && { fill }),
         ...(rise && { rise }),
         skip,
