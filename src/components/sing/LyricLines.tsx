@@ -5,8 +5,8 @@ import { hasWords, type Segment } from '@/lib/chart';
 import { scrollBehavior } from '@/lib/scroll';
 import type { SingLine } from '@/lib/sing/arrange';
 
-/** Pinta una sílaba mientras se canta; `clear` despinta todo. */
-export type Painter = { sing(line: number, index: number, seconds: number): void; clear(): void };
+/** Pinta una sílaba mientras se canta y un acorde cuando suena; `clear` despinta todo. */
+export type Painter = { sing(line: number, index: number, seconds: number): void; chord(line: number, index: number, seconds: number): void; clear(): void };
 
 type LyricLinesProps = {
   lines: SingLine[];
@@ -35,23 +35,33 @@ export default function LyricLines({ lines, current, chords, size, rest, onSing,
         piece.getAnimations().forEach((animation) => animation.cancel());
         delete piece.dataset.painted;
       });
+    // Solo las de antes: el primer acorde de la que sigue puede sonar mientras todavía se canta esta.
+    const before = (line: number) => [...(box.current?.children ?? [])].slice(0, line).forEach(wash);
+    const paint = (pieces: HTMLElement[], seconds: number) => {
+      const letters = pieces.reduce((sum, { textContent }) => sum + textContent!.length, 0);
+      const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      let delay = 0;
+      for (const piece of pieces) {
+        const duration = (seconds * 1000 * piece.textContent!.length) / letters;
+        piece.dataset.painted = '';
+        piece.animate({ backgroundSize: ['0% 100%, auto', '100% 100%, auto'] }, { duration: still ? 0 : duration, delay, fill: 'both' });
+        delay += duration;
+      }
+    };
     return {
       clear: () => wash(box.current),
       sing(line, index, seconds) {
-        const lines = box.current?.children;
-        // La línea de antes se despinta recién cuando empieza la voz de esta.
-        if (lines) for (const other of lines) if (other !== lines[line]) wash(other);
+        // La línea de antes se despinta recién cuando empieza la voz de esta. Un acorde de esta que ya sonó queda pintado.
+        before(line);
         // Un acorde puede partir una sílaba en dos: cada pedazo se lleva su parte del tiempo.
-        const pieces = [...(lines?.[line]?.querySelectorAll<HTMLElement>(`[data-sung="${index}"]`) ?? [])];
-        const letters = pieces.reduce((sum, { textContent }) => sum + textContent!.length, 0);
-        const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-        let delay = 0;
-        for (const piece of pieces) {
-          const duration = (seconds * 1000 * piece.textContent!.length) / letters;
-          piece.dataset.painted = '';
-          piece.animate({ backgroundSize: ['0% 100%, auto', '100% 100%, auto'] }, { duration: still ? 0 : duration, delay, fill: 'both' });
-          delay += duration;
-        }
+        paint([...(box.current?.children[line]?.querySelectorAll<HTMLElement>(`[data-sung="${index}"]`) ?? [])], seconds);
+      },
+      chord(line, index, seconds) {
+        const now = box.current?.children[line];
+        // Si no tiene voz medida, la línea de antes se despinta con el primer acorde de esta.
+        if (now && !now.querySelector('[data-sung]')) before(line);
+        const chord = now?.querySelectorAll<HTMLElement>('[data-chord]')[index];
+        if (chord) paint([chord], seconds);
       },
     };
   }, []);

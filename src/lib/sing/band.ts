@@ -2,7 +2,7 @@ import type { MusicalKey } from '../../types/index.ts';
 import type { AudioHealth } from '../audioHealth.ts';
 import { interval } from '../chords.ts';
 import { audioSession } from '../voice/player.ts';
-import { USUAL_BEATS, barOf, entrance, restsOf, startAt, type Arrangement, type Bar, type Rhythm } from './arrange.ts';
+import { USUAL_BEATS, barOf, entrance, restsOf, startAt, type Arrangement, type Bar, type Rhythm, type RiffNote } from './arrange.ts';
 import { openRemote, type Remote } from './engine/remote.ts';
 import { createPicker, hitsIn, measureBeats, measuresOf, rhythmOf, STEPS, type Hit, type Measure } from './percussion.ts';
 import { loadKit, type Kit } from './percussionSound.ts';
@@ -21,6 +21,8 @@ export type BandOptions = {
   onLine(line: number): void;
   /** Empieza a cantarse una sílaba de esa línea, y cuántos segundos dura. Solo si se midió en la grabación. */
   onSung?(line: number, index: number, seconds: number): void;
+  /** Empieza a sonar un acorde escrito de esa línea, y en cuántos segundos se pinta. */
+  onChord?(line: number, index: number, seconds: number): void;
   onCount(n: Count): void;
   /** En una parte sin letra, los compases que le quedan. */
   onRest(bars: number): void;
@@ -82,6 +84,8 @@ const SETTLED = 0.65;
 const ENOUGH = 10;
 /** Lo que se espera esa respuesta al cerrar, en milisegundos. */
 const ANSWER = 500;
+/** Empieza con un acorde de tres notas o más: es el acompañamiento escrito, y no una melodía. */
+const chordal = (riff: RiffNote[]) => new Set(riff.filter(([beat]) => beat < 0.25).map(([, , step]) => ((step % 12) + 12) % 12)).size >= 3;
 const INSTRUMENTS = ['cajon', 'shaker'] as const;
 /** Para comparar pulsos que salen de sumar decimales. */
 const HAIR = 1e-6;
@@ -408,10 +412,10 @@ export function createBand(o: BandOptions): Band {
     const play = organ ? sound.organ : sound.note;
     const drive = song.arrangement.feel === 'drive' && meter === 4;
     const riff = !last && !bar.quiet && bar.riff;
-    // Una banda no tiene pad: acompaña la cuenta y los acordes largos. En un riff, un corte o acordes que corren, los embarraba.
+    // Una banda no tiene pad: acompaña la cuenta y los acordes largos. En una melodía, un corte o acordes que corren, los embarraba.
     if (!drive || bar.quiet) sound.hold(tonic, start);
     else sound.release(start);
-    if (!drive || bar.quiet || ((!riff || bar.over) && bar.beats >= USUAL_BEATS)) sound.pad([[bass + 12, 0.9], [low, 0.8], [middle, 0.8], [high, 0.8], [high + 12, 0.25]], start, length - 0.1);
+    if (!drive || bar.quiet || ((!riff || bar.over || chordal(riff)) && bar.beats >= USUAL_BEATS)) sound.pad([[bass + 12, 0.9], [low, 0.8], [middle, 0.8], [high, 0.8], [high + 12, 0.25]], start, length - 0.1);
     if (organ) sound.swell(bar.quiet ? [1, 1] : bar.rise ?? [1, 1], start, length);
     if (organ) holdChord(song, sound, tonic, bass, start, pulse, length);
     if (riff) {
@@ -499,6 +503,10 @@ export function createBand(o: BandOptions): Band {
     for (const { line, index, beat, length } of bar.sung ?? []) {
       if (beat < song.skip) continue;
       song.cues.push({ time: start + (beat - song.skip) * pulse, run: () => o.onSung?.(line, index, length * pulse) });
+    }
+    for (const { line, index, beat, length } of bar.shown ?? []) {
+      if (beat < song.skip) continue;
+      song.cues.push({ time: start + (beat - song.skip) * pulse, run: () => o.onChord?.(line, index, length * pulse) });
     }
     mark(song, bar, start - song.skip * pulse, pulse, look);
     song.time += length;

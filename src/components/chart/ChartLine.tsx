@@ -16,6 +16,7 @@ function Chord({ text, original, sounding, capo, notation, simple }: Omit<ChartV
   const known = parseChord(text) !== null;
   return (
     <b
+      data-chord
       className={`font-bold ${known ? 'text-accent-soft' : 'text-warning underline decoration-dotted underline-offset-2'}`}
       title={known ? undefined : 'No se reconoce como acorde'}>
       {renderChord(text, { original, sounding, capo, notation, simple })}

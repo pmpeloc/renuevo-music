@@ -173,6 +173,7 @@ function setup(t, options) {
   const band = createBand({
     onLine: (line) => heard.lines.push([line, now()]),
     onSung: (line, index, seconds) => (heard.sung ??= []).push([line, index, seconds, now()]),
+    onChord: (line, index, seconds) => (heard.chords ??= []).push([line, index, seconds, now()]),
     onCount: (n) => heard.counts.push([n, now()]),
     onRest: (bars) => heard.rests.push([bars, now()]),
     onStart: () => heard.starts.push(now()),
@@ -753,6 +754,30 @@ test('con empuje, un riff con `over` también se suma al acompañamiento', async
   // Lo de siempre: el acorde cada dos pulsos y el bajo en cada corchea. En el «3 y», además, la nota del riff.
   assert.deepEqual([8, 8.5, 10, 10.5, 11].map((beat) => at(beat).length), [4, 1, 4, 2, 1]);
   assert.ok(web.context.sources.filter(isPad).some(({ started }) => Math.abs(started - start - 8) < 0.05), 'sigue el pad de los acordes largos');
+});
+
+test('con empuje, si el riff toca los acordes el pad los acompaña; si es una melodía, no', async (t) => {
+  const { chart } = parseChart('{Intro}\n[C] [G]\n{Verso}\n[F]Luz [C]mía [G]hoy [C]fin');
+  const chord = [[0, 3.9, 0, 0.5], [0, 3.9, 4, 0.5], [0.02, 3.9, 7, 0.5]];
+  const melody = [[0, 0.9, 0, 0.5], [1, 0.9, 4, 0.5], [2, 0.9, 7, 0.5]];
+  for (const [name, notes, expected] of [['acordes', chord, true], ['melodía', melody, false]]) await t.test(name, async (t) => {
+    const { band, web } = setup(t);
+    await band.play(arrange(chart, 'C', chart.route, { signature: signatureOf(chart), beats: {}, feel: 'drive', riffs: [{ notes, at: [2], beats: 4 }] }), 0, STATE);
+    const start = web.context.currentTime + 0.25 + 3;
+    web.run(24);
+    assert.equal(web.context.sources.filter(isPad).some(({ started }) => Math.abs(started - start - 8) < 0.05), expected);
+  });
+});
+
+test('avisa qué acorde escrito empieza a sonar, también en lo que no se canta y entrando por la mitad', async (t) => {
+  const { chart } = parseChart('{Intro}\n[C] [G]\n{Verso}\n[F]Luz [C]mía\n[G]hoy [C]fin');
+  const song = arrange(chart, 'C', chart.route, { signature: signatureOf(chart), beats: { 1: 2 } });
+  for (const [line, expected] of [[0, ['0.0', '0.1', '1.0', '1.1', '2.0', '2.1']], [2, ['2.0', '2.1']]]) await t.test(`desde la ${line}`, async (t) => {
+    const { band, web, heard } = setup(t);
+    await band.play(song, line, STATE);
+    web.run(40);
+    assert.deepEqual(heard.chords.map(([line, index]) => `${line}.${index}`), expected);
+  });
 });
 
 test('la fuerza de la banda cambia dónde dice la grabación, y con otro orden no se usa', async (t) => {

@@ -171,6 +171,7 @@ export default function SingScreen({ song, chart, original, opening, asInService
         setLine((line) => (line === null || line < at ? at : line));
         painter.current?.sing(at, index, seconds);
       },
+      onChord: (at, index, seconds) => painter.current?.chord(at, index, seconds),
       onCount: setCount,
       onRest: setRest,
       onEnd() {

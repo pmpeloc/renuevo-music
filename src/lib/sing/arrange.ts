@@ -18,8 +18,9 @@ export type Entry = { line: number; beat: number; ahead?: number };
 export type RiffNote = [beat: number, length: number, step: number, strength?: number];
 /** `riff`: lo que toca el piano en lugar del acorde; vacío, calla. `over`: lo toca encima del acorde. `force`: con cuánta fuerza, si no es la de siempre. `down`: acá empieza una parte, y con ella un compás; con `half`, la mitad de uno. `part`: cómo se llama esa parte. */
 /** Una sílaba cantada: `index`, cuál de su línea; `beat`, en qué pulso del compás empieza, y cuánto se la estira. */
+/** En `shown`, un acorde escrito que empieza a sonar: cuál de los de su línea. */
 export type Sung = { line: number; index: number; beat: number; length: number };
-export type Bar = { chord: SingChord; beats: number; entries: Entry[]; quiet?: true; riff?: RiffNote[]; over?: true; force?: Force; down?: true; part?: string; half?: true; rise?: [from: number, to: number]; sung?: Sung[] };
+export type Bar = { chord: SingChord; beats: number; entries: Entry[]; quiet?: true; riff?: RiffNote[]; over?: true; force?: Force; down?: true; part?: string; half?: true; rise?: [from: number, to: number]; sung?: Sung[]; shown?: Sung[] };
 /** `part`: el nombre de la sección, solo en su primera línea. `music`: suena y no se canta; ahí `part` dice qué es. */
 /** `cuts`: en qué letra empieza cada sílaba, sin contar los espacios, si se midió cuándo se canta. */
 export type SingLine = { text: string; part: string | null; music?: true; cuts?: number[] };
@@ -296,6 +297,9 @@ export function arrange(chart: Chart, original: MusicalKey, route: string[], tim
   for (const { line, slot, words } of sung) {
     for (let i = 0; i < words.length; i += 3) place(bars, { line, index: i / 3, beat: starts[slot] + words[i + 1], length: words[i + 2] - words[i + 1] });
   }
+  const written = chordRows(chart, route).flatMap((row, line) => Array.from({ length: row.reduce((sum, segments) => sum + chordsIn(segments), 0) }, (_, index) => ({ line, index })));
+  // Pasa de largo los que no son de ninguna línea: nunca se pinta uno por otro.
+  if (written.length === slots.length - 1) written.forEach((chord, i) => place(bars, { ...chord, beat: starts[i + 1], length: Math.min(pace, slots[i + 1].beats) }, 'shown'));
   return { bars, lines, signature, ...(usual === 6 && { meter: 6 }), ...(timing?.feel && { feel: timing.feel }), ...(timing?.sound && { sound: timing.sound }), ...(timing?.rhythm && { rhythm: timing.rhythm }), ...(timing?.quick && { quick: true as const }) };
 }
 
@@ -331,11 +335,11 @@ function sing(bars: Bar[], line: number, chord: number, early: number) {
   bar.entries.sort((a, b) => a.line - b.line);
 }
 
-/** Pone una sílaba en el compás donde se canta; `beat` llega contado desde el comienzo. */
-function place(bars: Bar[], { beat, ...rest }: Sung) {
+/** Pone una sílaba, o un acorde escrito, en el compás donde va; `beat` llega contado desde el comienzo. */
+function place(bars: Bar[], { beat, ...rest }: Sung, what: 'sung' | 'shown' = 'sung') {
   let start = 0;
   const bar = bars.find(({ beats }) => beat < start + beats || ((start += beats), false));
-  if (bar && beat >= 0) (bar.sung ??= []).push({ ...rest, beat: beat - start });
+  if (bar && beat >= 0) (bar[what] ??= []).push({ ...rest, beat: beat - start });
 }
 
 function slotEntries({ beats, own, early, starts, before }: Slot, pace: number): Entry[] {
@@ -386,7 +390,9 @@ export function entrance(arrangement: Arrangement, line: number): { arrangement:
   // Las sílabas, en su lugar: también las que se adelantan y quedan en la cuenta.
   let from = count - cut - bars.slice(0, first).reduce((sum, { beats }) => sum + beats, 0);
   for (const bar of bars.slice(0, first + 1)) {
-    for (const word of bar.sung ?? []) if (word.line >= line) place(head, { ...word, beat: from + word.beat });
+    for (const what of ['sung', 'shown'] as const) {
+      for (const word of bar[what] ?? []) if (word.line >= line) place(head, { ...word, beat: from + word.beat }, what);
+    }
     from += bar.beats;
   }
   // El acento se cuenta desde que empezó la parte: la anterior puede terminar con un compás más corto.
