@@ -23,7 +23,7 @@ export type Bar = { chord: SingChord; beats: number; entries: Entry[]; quiet?: t
 /** `part`: el nombre de la sección, solo en su primera línea. `music`: suena y no se canta; ahí `part` dice qué es. */
 /** `cuts`: en qué letra empieza cada sílaba, sin contar los espacios, si se midió cuándo se canta. */
 export type SingLine = { text: string; part: string | null; music?: true; cuts?: number[] };
-export type Arrangement = { bars: Bar[]; lines: SingLine[]; signature: string; meter?: 6; feel?: Feel; sound?: 'organ'; rhythm?: Rhythm };
+export type Arrangement = { bars: Bar[]; lines: SingLine[]; signature: string; meter?: 6; feel?: Feel; sound?: 'organ'; rhythm?: Rhythm; quick?: true };
 /** Cuántos pulsos dura cada acorde, de 1 a 32. La clave es su lugar entre los acordes del texto guardado. */
 /** `meter: 6`: va en 6/8 y el pulso es la corchea; el tempo se da en negras. Es de la canción, no de sus acordes: vale aunque cambien. */
 /** `voice`: cuántos pulsos antes de su primer acorde se empieza a cantar cada línea, medido en la grabación; negativo, después. Sin eso se calcula por las sílabas. */
@@ -41,6 +41,8 @@ export type Timing = {
   meter?: 6;
   feel?: Feel;
   rhythm?: Rhythm;
+  /** Rápida y ya revisada: la percusión va a tempo con el piano. Sin esto, a más de 112 cuenta a la mitad. */
+  quick?: true;
   voice?: Record<string, number>;
   riffs?: { notes: RiffNote[]; at: number[]; beats?: number; over?: true }[];
   force?: { route: string; from: [pulse: number, force: Force][] };
@@ -294,7 +296,7 @@ export function arrange(chart: Chart, original: MusicalKey, route: string[], tim
   for (const { line, slot, words } of sung) {
     for (let i = 0; i < words.length; i += 3) place(bars, { line, index: i / 3, beat: starts[slot] + words[i + 1], length: words[i + 2] - words[i + 1] });
   }
-  return { bars, lines, signature, ...(usual === 6 && { meter: 6 }), ...(timing?.feel && { feel: timing.feel }), ...(timing?.sound && { sound: timing.sound }), ...(timing?.rhythm && { rhythm: timing.rhythm }) };
+  return { bars, lines, signature, ...(usual === 6 && { meter: 6 }), ...(timing?.feel && { feel: timing.feel }), ...(timing?.sound && { sound: timing.sound }), ...(timing?.rhythm && { rhythm: timing.rhythm }), ...(timing?.quick && { quick: true as const }) };
 }
 
 /** Las notas que quedan pasados esos pulsos. */

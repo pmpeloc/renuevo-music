@@ -49,6 +49,7 @@ export function tempoChange(
     ...(saved?.timing?.feel && { feel: saved.timing.feel }),
     ...(saved?.timing?.sound && { sound: saved.timing.sound }),
     ...(saved?.timing?.rhythm && { rhythm: saved.timing.rhythm }),
+    ...(saved?.timing?.quick && { quick: true as const }),
     ...(same?.voice && { voice: same.voice }),
     ...(same?.riffs && { riffs: same.riffs }),
     ...(same?.force && { force: same.force }),

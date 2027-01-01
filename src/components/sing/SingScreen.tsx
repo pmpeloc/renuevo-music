@@ -154,7 +154,7 @@ export default function SingScreen({ song, chart, original, opening, asInService
   const sounding = phase !== 'stopped';
   const noPercussion = saved === 'failed' ? NO_PERCUSSION.failed : known?.timing?.meter === 6 ? NO_PERCUSSION.meter : known?.bpm == null ? NO_PERCUSSION.tempo : null;
   // Con el tempo de la canción, y no el que está probando.
-  const rhythm = known?.timing?.rhythm ?? rhythmOf(songBpm, known?.timing?.feel).rhythm;
+  const rhythm = known?.timing?.rhythm ?? rhythmOf(songBpm, known?.timing?.feel, known?.timing?.quick).rhythm;
   useWakeLock(sounding);
 
   useEffect(() => {

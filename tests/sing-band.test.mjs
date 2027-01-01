@@ -5,7 +5,7 @@ import test from 'node:test';
 import { parseChart } from '../src/lib/chart.ts';
 import { arrange, entrance, practice, signatureOf } from '../src/lib/sing/arrange.ts';
 import { createBand } from '../src/lib/sing/band.ts';
-import { hitsIn, measuresOf, rhythmOf } from '../src/lib/sing/percussion.ts';
+import { hitsIn, measureBeats, measuresOf, rhythmOf } from '../src/lib/sing/percussion.ts';
 import { voicing } from '../src/lib/sing/voicing.ts';
 import { SONG } from './helpers/song.mjs';
 
@@ -982,9 +982,9 @@ const beatsOfHits = (context) => {
 
 /** Lo que tiene que sonar en la canción entera, en pulsos desde el comienzo del arreglo. A 60, un segundo es un pulso. */
 function wanted(arrangement, bpm, on = { cajon: true, shaker: true }) {
-  const { rhythm, quick } = rhythmOf(bpm, arrangement.feel);
-  return measuresOf(arrangement, arrangement.rhythm ?? rhythm, quick).flatMap((measure) =>
-    hitsIn(measure, 60, on).map((hit) => ({ ...hit, from: measure.from, beat: measure.from + hit.step / 4 + hit.shift })),
+  const { rhythm, pace } = rhythmOf(bpm, arrangement.feel, arrangement.quick);
+  return measuresOf(arrangement, arrangement.rhythm ?? rhythm, pace).flatMap((measure) =>
+    hitsIn(measure, 60 / (pace === 'half' ? 2 : 1), on).map((hit) => ({ ...hit, from: measure.from, beat: measure.from + (hit.step * measureBeats(pace)) / 16 + hit.shift })),
   );
 }
 const ordered = (hits) => hits.toSorted((a, b) => a[0].localeCompare(b[0]) || a[1] - b[1]);
@@ -1043,6 +1043,17 @@ test('desde cualquier línea, los golpes caen en los mismos pulsos que en la can
     // Desde donde entra la banda no falta ninguno.
     sameBeats(hits, wanted(song, 70).filter(({ beat, shift }) => beat - shift >= from - 1e-6).map(({ kind, beat }) => [kind, beat]), `línea ${line}`);
   }
+});
+
+test('una rápida ya revisada lleva la percusión a tempo con el piano', async (t) => {
+  const { band, web } = setup(t);
+  await band.play({ ...LONG, quick: true }, 0, ON, 140);
+  await settle();
+  web.run(60);
+  const half = wanted(LONG, 140);
+  const quick = wanted({ ...LONG, quick: true }, 140);
+  assert.notEqual(quick.length, half.length);
+  assert.equal(web.contexts[0].sources.filter(isHit).length, quick.length);
 });
 
 test('entrando por la mitad de un compás, solo suenan los golpes que faltan', async (t) => {

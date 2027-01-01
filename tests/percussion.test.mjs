@@ -28,12 +28,11 @@ function sameHits(hits, wanted, what) {
   });
 }
 
-// La rápida de la referencia contaba a la mitad: nadie la había escuchado, y Misael pidió que vaya a tempo (2027-01-01).
-for (const { nombre, bpm, feel, bars, da } of expected.canciones.filter((song) => !song.da.doble)) {
+for (const { nombre, bpm, feel, bars, da } of expected.canciones) {
   test(`toca lo mismo que la referencia: ${nombre}`, () => {
-    const { rhythm, quick } = rhythmOf(bpm, feel);
-    assert.deepEqual([rhythm, quick], [RHYTHMS[da.ritmo], false]);
-    const measures = measuresOf({ bars }, rhythm, quick);
+    const { rhythm, pace } = rhythmOf(bpm, feel);
+    assert.deepEqual([rhythm, pace], [RHYTHMS[da.ritmo], da.doble ? 'half' : 'usual']);
+    const measures = measuresOf({ bars }, rhythm, pace);
     assert.equal(measures.length, da.compases.length);
     da.compases.forEach((wanted, i) => {
       const measure = measures[i];
@@ -44,8 +43,9 @@ for (const { nombre, bpm, feel, bars, da } of expected.canciones.filter((song) =
         what,
       );
       near(measure.strength, wanted.fuerza, what);
-      sameHits(hitsIn(measure, bpm, { cajon: true, shaker: true }), wanted.losDos, what);
-      sameHits(hitsIn(measure, bpm, { cajon: true, shaker: false }), wanted.soloCajon, `${what}, solo el cajón`);
+      const real = pace === 'half' ? bpm / 2 : bpm;
+      sameHits(hitsIn(measure, real, { cajon: true, shaker: true }), wanted.losDos, what);
+      sameHits(hitsIn(measure, real, { cajon: true, shaker: false }), wanted.soloCajon, `${what}, solo el cajón`);
     });
   });
 }
@@ -56,11 +56,12 @@ const QUICK = (() => {
   return [...part('Intro'), ...part('Verso 1'), ...part('Pre-coro'), ...part('Coro'), ...part('Puente'), ...part('Coro 2'), { chord: {}, beats: 4, entries: [] }];
 })();
 const quickHits = (rhythm = 'medium', bpm = 139.5) =>
-  measuresOf({ bars: QUICK }, rhythm, true).map((measure) => ({ measure, hits: hitsIn(measure, bpm, { cajon: true, shaker: true }) }));
+  measuresOf({ bars: QUICK }, rhythm, 'quick').map((measure) => ({ measure, hits: hitsIn(measure, bpm, { cajon: true, shaker: true }) }));
 const steps = (hits, kinds) => hits.filter(({ kind }) => kinds.includes(kind)).map(({ step }) => step);
 
 test('una canción rápida va a tempo: un compás de percusión por cada compás de la banda', () => {
-  assert.deepEqual([112, 113, 139.5].map((bpm) => rhythmOf(bpm, 'drive').quick), [false, true, true]);
+  assert.deepEqual(rhythmOf(139.5, 'drive', true), { rhythm: 'medium', pace: 'quick' });
+  assert.equal(rhythmOf(139.5, 'drive').pace, 'half', 'la que todavía no se revisó queda como estaba');
   const all = quickHits();
   assert.deepEqual(all.map(({ measure }) => measure.from), Array.from({ length: 49 }, (_, i) => i * 4));
   assert.ok(all.every(({ measure }) => measure.beats === 4));
@@ -114,14 +115,14 @@ test('dos veces seguidas da lo mismo, y no toca el arreglo', () => {
   const { chart } = parseChart(SONG);
   const song = arrange(chart, 'C', chart.route, null);
   const before = structuredClone(song);
-  const all = () => measuresOf(song, 'slow', false).map((measure) => hitsIn(measure, 72, { cajon: true, shaker: true }));
+  const all = () => measuresOf(song, 'slow', 'usual').map((measure) => hitsIn(measure, 72, { cajon: true, shaker: true }));
   assert.deepEqual(all(), all());
   assert.deepEqual(song, before);
 });
 
 test('una vuelta de acordes no tiene partes que seguir, y una sin nombre no rompe nada', () => {
-  assert.deepEqual(measuresOf({ bars: [{ beats: 4 }, { beats: 4 }, { beats: 4 }] }, 'slow', false), []);
-  assert.equal(measuresOf({ bars: [{ beats: 4 }, { beats: 4, down: true }, { beats: 4 }] }, 'slow', false)[0].kind, 'turn');
+  assert.deepEqual(measuresOf({ bars: [{ beats: 4 }, { beats: 4 }, { beats: 4 }] }, 'slow', 'usual'), []);
+  assert.equal(measuresOf({ bars: [{ beats: 4 }, { beats: 4, down: true }, { beats: 4 }] }, 'slow', 'usual')[0].kind, 'turn');
 });
 
 test('el arreglo lleva el nombre de cada parte y el ritmo que eligieron', () => {
@@ -133,6 +134,8 @@ test('el arreglo lleva el nombre de cada parte y el ritmo que eligieron', () => 
   assert.equal('rhythm' in song, false);
   // Es de la canción, como `feel`: vale aunque cambien los acordes.
   assert.equal(arrange(chart, 'C', chart.route, { signature: 'otra', beats: {}, rhythm: 'fast' }).rhythm, 'fast');
+  assert.equal('quick' in song, false);
+  assert.equal(arrange(chart, 'C', chart.route, { signature: 'otra', beats: {}, quick: true }).quick, true);
 });
 
 // ------------------------------------------------------------

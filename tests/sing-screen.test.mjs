@@ -421,6 +421,7 @@ test('corregir los tiempos no le saca el 6/8 a la canción', () => {
   const force = { route: 'V', from: [[0, 3]] };
   assert.deepEqual(tempoChange({ ...saved, timing: { ...saved.timing, force } }, signature, { bpm: 165, beats: { 1: 3 } }).timing.force, force);
   assert.deepEqual(tempoChange({ ...saved, timing: { ...saved.timing, half: [1] } }, signature, { bpm: 165, beats: { 1: 3 } }).timing.half, [1]);
+  assert.equal(tempoChange({ ...saved, timing: { ...saved.timing, quick: true } }, 'D\nA', { bpm: 165, beats: { 1: 3 } }).timing.quick, true);
   assert.equal(tempoChange({ ...saved, timing: { ...saved.timing, sound: 'organ' } }, signature, { bpm: 165, beats: { 1: 3 } }).timing.sound, 'organ');
   assert.deepEqual(tempoChange({ ...saved, timing: { ...saved.timing, rise: [[0, 1]] } }, signature, { bpm: 165, beats: { 1: 3 } }).timing.rise, [[0, 1]]);
   assert.equal(tempoChange({ ...saved, timing: { ...saved.timing, rhythm: 'fast' } }, 'D\nA', { bpm: 165, beats: { 1: 3 } }).timing.rhythm, 'fast');
@@ -450,7 +451,7 @@ test('se calla y vuelve con un toque, y al parar se olvida', () => {
 });
 
 test('el ritmo sale del tempo de la canción, y al corregir tiempos no hay percusión', () => {
-  assert.match(screen, /rhythmOf\(songBpm, /);
+  assert.match(screen, /rhythmOf\(songBpm, known\?\.timing\?\.feel, known\?\.timing\?\.quick\)/);
   assert.match(screen, /if \(done\) return;\s*put\(before\);\s*tell\(\{ rhythm \}\);/, 'si no se guardó, vuelve el ritmo que estaba');
   assert.match(screen, /play\(from, draft, tempo, null\)/);
 });
