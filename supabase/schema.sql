@@ -25,6 +25,16 @@ alter table public.profiles
   add column if not exists voice_high text check (voice_high ~ '^[A-G][#b]?[2-6]$'),
   add column if not exists voice_measured_at timestamptz;
 
+-- «Lo que te falta»: también en 20270101120000_registration.sql, que además crea `reminders_sent`.
+alter table public.profiles
+  add column if not exists duties text[] check (duties <@ array['dirijo', 'coro', 'instrumento', 'otra']), -- qué hace en el equipo
+  add column if not exists push_confirmed_at timestamptz, -- tocó «Sí, me llegó»
+  add column if not exists lead text check (lead in ('general', 'cantantes')), -- a quién tiene a cargo
+  add column if not exists unlocked_until date, -- hasta qué día puede armar su lista aunque le falte algo
+  add column if not exists unlocked_by uuid references public.profiles(id) on delete set null,
+  add column if not exists paused_at timestamptz, -- no participa por ahora
+  add column if not exists no_push_at timestamptz; -- su celular no puede recibir avisos
+
 -- Insertar perfil inicial de Misael
 insert into public.profiles (name, initials, color)
 values ('Misael Peloc', 'MP', 'purple');

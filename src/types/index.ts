@@ -18,6 +18,10 @@ export type MemberRole =
   | 'director_adoraciones'
   | 'coro';
 
+/** Qué hace cada persona en el equipo. */
+export const DUTIES = ['dirijo', 'coro', 'instrumento', 'otra'] as const;
+export type Duty = typeof DUTIES[number];
+
 export type AvatarColor =
   | 'purple' | 'teal' | 'coral' | 'blue' | 'pink' | 'amber';
 
@@ -59,6 +63,18 @@ export interface Profile {
   voice_low: string | null;
   voice_high: string | null;
   voice_measured_at: string | null;
+  duties: Duty[] | null;
+  /** Cuándo dijo que le llegó el aviso de prueba. */
+  push_confirmed_at: string | null;
+  /** Encargado de todo el equipo, o de quienes cantan. */
+  lead: 'general' | 'cantantes' | null;
+  /** Hasta qué día puede armar su lista aunque le falte algo, y quién lo habilitó. */
+  unlocked_until: string | null;
+  unlocked_by: string | null;
+  /** No participa por ahora. */
+  paused_at: string | null;
+  /** Su celular no puede recibir avisos. */
+  no_push_at: string | null;
 }
 
 export interface Service {
@@ -175,6 +191,8 @@ export interface KeyAttempt {
   real_key: MusicalKey | null;
   version: string;
   created_at: string;
+  /** Si la app quedó segura del tono. `null`: un intento de antes. */
+  clear: boolean | null;
 }
 
 /** La melodía de una canción, para recomendar un tono. Una para todos. Guarda las notas, nunca el audio. */

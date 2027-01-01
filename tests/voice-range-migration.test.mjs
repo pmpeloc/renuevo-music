@@ -69,7 +69,7 @@ test('los tipos acompañan a la base', () => {
   for (const column of ['voice_low', 'voice_high', 'voice_measured_at']) assert.match(profile, new RegExp(`${column}: string \\| null`));
   const attempt = types.match(/export interface KeyAttempt \{([\s\S]*?)\n\}/)[1];
   const columns = [...table.matchAll(/(?:^|, )(\w+) (?:uuid|text|jsonb|timestamptz)/g)].map((m) => m[1]);
-  assert.deepEqual([...attempt.matchAll(/^\s+(\w+):/gm)].map((m) => m[1]), columns);
+  assert.deepEqual([...attempt.matchAll(/^\s+(\w+):/gm)].map((m) => m[1]), [...columns, 'clear']); // `clear` llega en 20270101120000_registration.sql
 });
 
 // ── Leer y guardar ─────────────────────────────────────────────────────────

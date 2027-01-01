@@ -16,7 +16,7 @@ componentes la muestran: la lista entera en Perfil y una tarjeta corta en Inicio
 ## Global Constraints
 
 - Next: leer la guía de `node_modules/next/dist/docs/` antes de tocar páginas o rutas.
-- Node: `export PATH="/c/Users/pmpel/AppData/Local/nvm/v$(tr -d 'v\r\n' < .nvmrc):$PATH"`. Nunca `nvm use`.
+- Node: `export PATH="/c/Users/pmpel/AppData/Local/nvm/v26.14.0:$PATH"`. Nunca `nvm use`.
 - La migración solo agrega. Se corre en producción antes de publicar, con el OK de Misael.
 - Textos en español rioplatense, sin pronombres que supongan el género de nadie. Botones de al menos 44 px.
 - El permiso de avisos se pide solo desde un toque.
