@@ -94,10 +94,26 @@ test('muestra el instrumento bajo el nombre', () => {
   assert.match(page, /me\.instrument && <p[^>]*>\{me\.instrument\}<\/p>/);
 });
 
-test('el aviso de prueba sale solo en este dispositivo, sin llamar al servidor', () => {
-  const hook = readFileSync('src/hooks/usePushSubscription.ts', 'utf8');
-  const sendTest = hook.slice(hook.indexOf('const sendTest'), hook.indexOf('return { permission'));
-  assert.match(sendTest, /reg\.showNotification\(/);
-  assert.doesNotMatch(sendTest, /fetch\(|registerSubscription/);
-  assert.match(readFileSync('src/app/perfil/page.tsx', 'utf8'), /Enviarme un aviso de prueba/);
+test('el aviso de prueba viaja por el servidor, solo a esa persona, y dice si salió', () => {
+  const sendTest = push.slice(push.indexOf('const sendTest'), push.indexOf('return { permission'));
+  assert.match(sendTest, /method: 'POST'/);
+  assert.match(sendTest, /toProfileIds: \[profileId\]/);
+  assert.match(sendTest, /url: '\/perfil\?aviso=prueba'/);
+  assert.match(sendTest, /return sent > 0;/);
+  assert.doesNotMatch(sendTest, /showNotification/);
+});
+
+test('mirar otro perfil no le saca los avisos a nadie: solo se mudan al activarlos', () => {
+  const mount = push.slice(push.indexOf('useEffect('), push.indexOf('const subscribe'));
+  const subscribe = push.slice(push.indexOf('const subscribe'), push.indexOf('const unsubscribe'));
+  assert.match(mount, /registerSubscription\(existing, profileId, false\)/);
+  assert.match(mount, /setActive\(mine\)/);
+  assert.match(mount, /setElsewhere\(!mine\)/);
+  assert.match(subscribe, /registerSubscription\(sub, profileId, true\)/);
+
+  const route = read('src/app/api/push/route.ts');
+  const put = route.slice(route.indexOf('export async function PUT'), route.indexOf('export async function DELETE'));
+  assert.match(put, /ignoreDuplicates: claim !== true/);
+  assert.match(put, /mine: data\.profile_id === profileId/);
+  assert.equal((put.match(/if \((?:error|readError)\) throw/g) ?? []).length, 2);
 });

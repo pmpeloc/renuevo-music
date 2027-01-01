@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { sendNotification, setVapidDetails } from 'web-push';
+import { recipientsOf } from '@/lib/pushTargets';
 import { getSupabaseAdmin } from '@/lib/supabase';
 
 setVapidDetails(
@@ -8,16 +9,17 @@ setVapidDetails(
   process.env.VAPID_PRIVATE_KEY!
 );
 
-// POST /api/push — Enviar push a todos los suscriptores (excepto el emisor)
+// POST /api/push — Enviar push a todo el equipo (excepto el emisor), o solo a `toProfileIds`
 export async function POST(req: NextRequest) {
   try {
-    const { title, body, url, icon, tag, excludeProfileId } = await req.json();
+    const { title, body, url, icon, tag, excludeProfileId, toProfileIds } = await req.json();
     const supabase = getSupabaseAdmin();
 
+    const to = recipientsOf({ toProfileIds, excludeProfileId });
+    if (!to) return NextResponse.json({ sent: 0 });
     let query = supabase.from('push_subscriptions').select('*');
-    if (excludeProfileId) {
-      query = query.neq('profile_id', excludeProfileId);
-    }
+    if ('only' in to) query = query.in('profile_id', to.only);
+    else if (to.except) query = query.neq('profile_id', to.except);
     const { data: subs } = await query;
 
     if (!subs || subs.length === 0) {
@@ -60,23 +62,32 @@ export async function POST(req: NextRequest) {
   }
 }
 
-// POST /api/push/subscribe — Registrar suscripción
+// PUT /api/push — Registrar los avisos de un dispositivo. Si ya son de otro perfil, solo se mudan con `claim`.
+// `mine`: si le quedaron a quien preguntó.
 export async function PUT(req: NextRequest) {
   try {
-    const { profileId, subscription } = await req.json();
+    const { profileId, subscription, claim } = await req.json();
     const supabase = getSupabaseAdmin();
 
-    await supabase.from('push_subscriptions').upsert(
+    const { error } = await supabase.from('push_subscriptions').upsert(
       {
         profile_id: profileId,
         endpoint: subscription.endpoint,
         p256dh: subscription.keys.p256dh,
         auth: subscription.keys.auth,
       },
-      { onConflict: 'endpoint' }
+      { onConflict: 'endpoint', ignoreDuplicates: claim !== true }
     );
+    if (error) throw error;
 
-    return NextResponse.json({ ok: true });
+    const { data, error: readError } = await supabase
+      .from('push_subscriptions')
+      .select('profile_id')
+      .eq('endpoint', subscription.endpoint)
+      .single();
+    if (readError) throw readError;
+
+    return NextResponse.json({ ok: true, mine: data.profile_id === profileId });
   } catch (err) {
     console.error('Subscribe error:', err);
     return NextResponse.json({ error: 'Error al suscribir' }, { status: 500 });

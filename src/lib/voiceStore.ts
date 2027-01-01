@@ -28,7 +28,7 @@ export async function clearRange(profileId: string, client: Client = supabase): 
   return !error;
 }
 
-type NewAttempt = Pick<KeyAttempt, 'profile_id' | 'song_id' | 'status' | 'take' | 'hints' | 'options'>;
+type NewAttempt = Pick<KeyAttempt, 'profile_id' | 'song_id' | 'status' | 'take' | 'hints' | 'options'> & Partial<Pick<KeyAttempt, 'clear'>>;
 
 const cents = (value: number) => Math.round(value * 100) / 100;
 
@@ -36,7 +36,7 @@ const cents = (value: number) => Math.round(value * 100) / 100;
  * Devuelve el `id` para completarlo después, o `null` si no se pudo guardar. Nunca falla: es para mejorar la prueba, y quien
  * está cantando no tiene por qué enterarse. Los campos van uno por uno para que del audio no salga nada.
  */
-export async function saveAttempt({ profile_id, song_id, status, take, hints, options }: NewAttempt, client: Client = supabase): Promise<string | null> {
+export async function saveAttempt({ profile_id, song_id, status, take, hints, options, clear = null }: NewAttempt, client: Client = supabase): Promise<string | null> {
   const notes = take?.notes.map(({ midi, start, duration }) => ({ midi: cents(midi), start: cents(start), duration: cents(duration) }));
   try {
     const { data, error } = await client
@@ -48,6 +48,7 @@ export async function saveAttempt({ profile_id, song_id, status, take, hints, op
         take: take && { notes, voiced: cents(take.voiced), tuning: cents(take.tuning), drift: cents(take.drift) },
         hints,
         options,
+        clear,
         version: ANALYSIS_VERSION,
       })
       .select('id')

@@ -116,12 +116,13 @@ test('medir guarda las dos notas en la persona, y borrar las vacía', async () =
 const TAKE = { notes: [{ midi: 57.1234567, start: 0.123456, duration: 0.5 }], voiced: 12.34567, tuning: 0.1, drift: 0 };
 
 test('un intento devuelve su número, o null si no se pudo: nunca corta la prueba', async () => {
-  const attempt = { profile_id: 'caro', song_id: 'luz', status: 'listened', take: TAKE, hints: null, options: [{ key: 'F', score: 0.98 }] };
+  const attempt = { profile_id: 'caro', song_id: 'luz', status: 'listened', take: TAKE, hints: null, options: [{ key: 'F', score: 0.98 }], clear: true };
   const db = base();
   assert.equal(await saveAttempt(attempt, db), 'intento');
   const [name, row] = db.sent[0];
   assert.equal(name, 'key_attempts');
   assert.equal(row.version, '1');
+  assert.equal(row.clear, true);
   assert.deepEqual(row.take.notes, [{ midi: 57.12, start: 0.12, duration: 0.5 }]);
   assert.equal(await saveAttempt(attempt, base({ error: {} })), null);
   // Sin red, o con la base sin la migración, tampoco falla.
@@ -132,7 +133,7 @@ test('de lo grabado solo salen las notas, aunque alguien le pase de más', async
   const db = base();
   const samples = new Float32Array(48000);
   await saveAttempt({ profile_id: 'caro', song_id: 'luz', status: 'quiet', take: { ...TAKE, samples }, hints: null, options: null, samples }, db);
-  assert.deepEqual(Object.keys(db.sent[0][1]).sort(), ['hints', 'options', 'profile_id', 'song_id', 'status', 'take', 'version']);
+  assert.deepEqual(Object.keys(db.sent[0][1]).sort(), ['clear', 'hints', 'options', 'profile_id', 'song_id', 'status', 'take', 'version']);
   assert.deepEqual(Object.keys(db.sent[0][1].take).sort(), ['drift', 'notes', 'tuning', 'voiced']);
   assert.ok(JSON.stringify(db.sent).length < 1000);
 });

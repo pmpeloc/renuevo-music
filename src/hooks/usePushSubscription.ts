@@ -7,13 +7,15 @@ function isSupported() {
   return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 }
 
-async function registerSubscription(sub: PushSubscription, profileId: string) {
+/** Con `claim`, los avisos del dispositivo pasan a este perfil. Devuelve si le quedaron a este perfil. */
+async function registerSubscription(sub: PushSubscription, profileId: string, claim: boolean): Promise<boolean> {
   const res = await fetch('/api/push', {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ profileId, subscription: sub.toJSON() }),
+    body: JSON.stringify({ profileId, subscription: sub.toJSON(), claim }),
   });
   if (!res.ok) throw new Error('No se pudo registrar la suscripción');
+  return (await res.json()).mine;
 }
 
 /**
@@ -24,6 +26,8 @@ async function registerSubscription(sub: PushSubscription, profileId: string) {
 export function usePushSubscription(profileId: string | undefined) {
   const [permission, setPermission] = useState<PushPermission>('unknown');
   const [active, setActive] = useState(false);
+  // Los avisos de este dispositivo le llegan a otro perfil.
+  const [elsewhere, setElsewhere] = useState(false);
 
   useEffect(() => {
     if (!profileId || typeof window === 'undefined') return;
@@ -41,9 +45,15 @@ export function usePushSubscription(profileId: string | undefined) {
         const reg = await navigator.serviceWorker.ready;
         const existing = await reg.pushManager.getSubscription();
         if (cancelled) return;
-        setActive(!!existing);
-        // Ya suscripto: asegurarse de que el servidor lo tenga.
-        if (existing) await registerSubscription(existing, profileId);
+        if (!existing) {
+          setActive(false);
+          return;
+        }
+        // Ya suscripto: asegurarse de que el servidor lo tenga, sin sacárselo a otro perfil.
+        const mine = await registerSubscription(existing, profileId, false);
+        if (cancelled) return;
+        setActive(mine);
+        setElsewhere(!mine);
       } catch (err) {
         console.warn('Push check error:', err);
       }
@@ -67,8 +77,9 @@ export function usePushSubscription(profileId: string | undefined) {
         userVisibleOnly: true,
         applicationServerKey: process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY!,
       }));
-    await registerSubscription(sub, profileId);
+    await registerSubscription(sub, profileId, true);
     setActive(true);
+    setElsewhere(false);
     return true;
   }, [profileId]);
 
@@ -89,20 +100,24 @@ export function usePushSubscription(profileId: string | undefined) {
     setActive(false);
   }, []);
 
-  /** Muestra un aviso solo en este dispositivo, sin pasar por el servidor. Mismas opciones que public/sw.js. */
-  const sendTest = useCallback(async (icon: string): Promise<void> => {
-    const reg = await navigator.serviceWorker.ready;
-    const options: NotificationOptions & { renotify: boolean; vibrate: number[] } = {
-      body: 'Así se ven los avisos del equipo en este dispositivo.',
-      icon,
-      badge: '/icons/badge-72.png',
-      vibrate: [200, 100, 200],
-      tag: 'renuevo-prueba',
-      renotify: true,
-      data: { url: '/perfil' },
-    };
-    await reg.showNotification('Aviso de prueba', options);
-  }, []);
+  /** Manda un aviso de verdad, por el servidor, a los dispositivos de esta persona. Dice si salió. */
+  const sendTest = useCallback(async (icon: string): Promise<boolean> => {
+    const res = await fetch('/api/push', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        title: 'Aviso de prueba',
+        body: 'Así te van a llegar los avisos del equipo.',
+        url: '/perfil?aviso=prueba',
+        icon,
+        tag: 'renuevo-prueba',
+        toProfileIds: [profileId],
+      }),
+    });
+    if (!res.ok) return false;
+    const { sent } = await res.json();
+    return sent > 0;
+  }, [profileId]);
 
-  return { permission, active, subscribe, unsubscribe, sendTest };
+  return { permission, active, elsewhere, subscribe, unsubscribe, sendTest };
 }
