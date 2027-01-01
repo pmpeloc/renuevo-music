@@ -1,6 +1,6 @@
 # Registro del equipo y organización semanal
 
-**Estado:** enfoque aprobado por Misael el 31/12/2026 (por etapas). Falta que apruebe este documento.
+**Estado:** aprobado por Misael el 31/12/2026 (enfoque por etapas y este documento).
 Lo marcado con **[propuesta]** lo decidió Claude Code.
 
 ## Para qué
