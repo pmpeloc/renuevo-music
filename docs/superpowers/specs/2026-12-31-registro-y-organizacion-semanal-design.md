@@ -41,7 +41,7 @@ al dejar el ingreso con Google para más adelante. No se guarda ningún dato sen
 | 1. Activá los avisos | Todos | Hay una suscripción de esa persona **y** tocó «Sí, me llegó» después de un aviso de prueba que viajó por el servidor |
 | 2. Tu foto y qué hacés en el equipo | Todos | Tiene foto y eligió al menos una opción: «Dirijo», «Canto en el coro», «Toco un instrumento» (con cuál), «Otra tarea» (sonido, medios) |
 | 3. Tu registro vocal | Quien dirige o canta en el coro | `voice_low` y `voice_high` cargados |
-| 4. Cantá tus canciones | Quien dirige | Cantó tres canciones distintas de las que dirigió (`key_attempts.status = 'sung'`) y su melodía quedó guardada |
+| 4. Cantá tus canciones | Quien dirige | Cantó tres canciones distintas de las que dirigió (`key_attempts.status` en `listened` o `sung`: no hace falta tocar después el piano) y su melodía quedó guardada |
 
 - **A quién le toca** sale de lo que eligió en el paso 2 **o** de haber estado en ese rol en los últimos 90 días o en un servicio que viene. Así nadie se saca
   una tarea destildando una opción. **[propuesta]**

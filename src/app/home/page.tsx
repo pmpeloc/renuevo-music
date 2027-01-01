@@ -17,6 +17,7 @@ import PageHeader from '@/components/ui/PageHeader';
 import Skeleton from '@/components/ui/Skeleton';
 import EmptyState from '@/components/ui/EmptyState';
 import NextServiceCard from '@/components/home/NextServiceCard';
+import PendingCard from '@/components/registration/PendingCard';
 import SingCard from '@/components/home/SingCard';
 import WeekStrip from '@/components/home/WeekStrip';
 import WeekBoard from '@/components/home/WeekBoard';
@@ -41,9 +42,8 @@ function startOfToday(): Date {
 
 export default function HomePage() {
   const { profile, loading: profileLoading } = useActiveProfile();
-  // Como antes del rediseño: al abrir la app, si los avisos ya están permitidos,
-  // la suscripción de este dispositivo se vuelve a asociar al perfil activo.
-  // No pide permiso (eso solo pasa desde el interruptor de Perfil).
+  // Al abrir la app, si los avisos ya están permitidos, confirma que el servidor tenga este dispositivo.
+  // No pide permiso ni se los saca a otro perfil: eso solo pasa al activarlos desde Perfil.
   usePushSubscription(profile?.id);
 
   const [today] = useState(startOfToday);
@@ -179,6 +179,8 @@ export default function HomePage() {
           ) : (
             <NextServiceCard next={next.next} mySongCount={next.mySongCount} today={today} />
           )}
+
+          <PendingCard profile={profile} />
 
           <SingCard />
 

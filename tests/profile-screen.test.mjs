@@ -15,7 +15,7 @@ test('la página no recarga, no usa alert ni habla de cerrar sesión', () => {
 });
 
 test('tiene las secciones y textos del diseño', () => {
-  for (const text of ['Cambiar de perfil', 'Qué tocás', 'Tus servicios', 'Avisos del equipo', 'Eliminar mi perfil']) {
+  for (const text of ['Cambiar de perfil', 'Qué hacés en el equipo', 'Tus servicios', 'Avisos del equipo', 'Eliminar mi perfil']) {
     assert.ok(page.includes(text), `falta «${text}»`);
   }
   assert.match(page, /<Avatar[^>]*size='xl'/);

@@ -9,7 +9,7 @@ export type DirectedSong = {
   times: number;
   /** Tiene acordes y letra suficientes para cantarla en la app. */
   singable: boolean;
-  /** Ya la cantó en «Registro vocal». */
+  /** Ya la cantó en «Registro vocal» y salió un tono. */
   sung: boolean;
   /** La app no quedó segura del tono: no le ofrece guardar la melodía. */
   unsure: boolean;

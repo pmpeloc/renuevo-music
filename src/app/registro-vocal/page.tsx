@@ -35,7 +35,7 @@ function RegistroVocal() {
 
   // Canta y sigue en Modo ensayo, en el tono que salió.
   const songId = params.get('cancion');
-  if (songId) return <SingSong key={songId} songId={songId} asked={null} profile={profile} finding backHref={PATH} />;
+  if (songId) return <SingSong key={songId} songId={songId} asked={null} profile={profile} finding backHref={params.get('desde') === 'perfil' ? '/perfil' : PATH} />;
 
   return (
     <AppShell>

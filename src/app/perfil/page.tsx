@@ -15,6 +15,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import StepList from '@/components/registration/StepList';
 import MyVoice from '@/components/sing/MyVoice';
 import { supabase } from '@/lib/supabase';
 import { PROFILE_UPDATED_EVENT, useActiveProfile } from '@/hooks/useActiveProfile';
@@ -23,9 +24,11 @@ import { usePushSubscription } from '@/hooks/usePushSubscription';
 import {
   AVATAR_COLORS,
   AVATAR_COLOR_LIST,
+  DUTIES,
   INSTRUMENTS,
   ROLE_LABELS,
   type AvatarColor,
+  type Duty,
   type Profile,
 } from '@/types';
 import { iconOf } from '@/lib/notifyTeam';
@@ -52,6 +55,13 @@ const COLOR_NAMES: Record<AvatarColor, string> = {
   amber: 'Ámbar',
 };
 
+const DUTY_LABELS: Record<Duty, string> = {
+  dirijo: 'Dirijo',
+  coro: 'Canto en el coro',
+  instrumento: 'Toco un instrumento',
+  otra: 'Otra tarea (sonido, medios)',
+};
+
 type ServiceRow = {
   service_id: string;
   role: ServiceHistoryItem['role'];
@@ -60,9 +70,9 @@ type ServiceRow = {
 
 const SAVE_ERROR = 'No pudimos guardar. Probá de nuevo.';
 
-function Card({ title, children }: { title: string; children: React.ReactNode }) {
+function Card({ id, title, children }: { id?: string; title: string; children: React.ReactNode }) {
   return (
-    <section className='flex flex-col gap-3 rounded-2xl border border-border bg-surface p-4 lg:p-5'>
+    <section id={id} className='flex flex-col gap-3 rounded-2xl border border-border bg-surface p-4 lg:p-5'>
       <h2 className='font-display text-base font-semibold text-text'>{title}</h2>
       {children}
     </section>
@@ -193,6 +203,14 @@ function PerfilScreen({ initial, onLeave }: { initial: Profile; onLeave: () => v
     void updateProfile({ instrument: me.instrument === instrument ? null : instrument });
   }
 
+  async function toggleDuty(duty: Duty) {
+    const before = me.duties;
+    const duties = before?.includes(duty) ? before.filter((d) => d !== duty) : [...(before ?? []), duty];
+    // Se marca en el momento: así, dos toques seguidos no se pisan.
+    setMe((prev) => ({ ...prev, duties }));
+    if (!(await updateProfile({ duties }))) setMe((prev) => ({ ...prev, duties: before }));
+  }
+
   async function handleFileChange(event: React.ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     event.target.value = '';
@@ -285,9 +303,9 @@ function PerfilScreen({ initial, onLeave }: { initial: Profile; onLeave: () => v
   async function sendTestNotice() {
     setError('');
     try {
-      await push.sendTest(iconOf(me));
+      if (!(await push.sendTest(iconOf(me)))) throw new Error('No salió');
     } catch {
-      setError('No pudimos mostrar el aviso de prueba. Probá de nuevo.');
+      setError('No pudimos mandar el aviso de prueba. Probá de nuevo.');
     }
   }
 
@@ -305,6 +323,14 @@ function PerfilScreen({ initial, onLeave }: { initial: Profile; onLeave: () => v
               {error}
             </p>
           )}
+
+          <StepList
+            profile={initial}
+            push={push}
+            installState={installState}
+            onPhoto={() => setShowPhotoMenu(true)}
+            onDuties={() => document.getElementById('que-haces')?.scrollIntoView({ block: 'center' })}
+          />
 
           <div className='flex flex-col gap-5 lg:grid lg:grid-cols-2 lg:items-start'>
             <div className='flex flex-col gap-5'>
@@ -388,22 +414,37 @@ function PerfilScreen({ initial, onLeave }: { initial: Profile; onLeave: () => v
                 )}
               </section>
 
-              {/* Qué tocás */}
-              <Card title='Qué tocás'>
+              {/* Qué hacés en el equipo */}
+              <Card id='que-haces' title='Qué hacés en el equipo'>
+                <p className='text-[15px] text-muted'>Marcá todo lo que corresponda.</p>
                 <div className='flex flex-wrap gap-2'>
-                  {INSTRUMENTS.map((instrument) => (
-                    <Chip
-                      key={instrument}
-                      pressed={me.instrument === instrument}
-                      onClick={() => saveInstrument(instrument)}>
-                      {instrument}
+                  {DUTIES.map((duty) => (
+                    <Chip key={duty} pressed={Boolean(me.duties?.includes(duty))} onClick={() => void toggleDuty(duty)}>
+                      {DUTY_LABELS[duty]}
                     </Chip>
                   ))}
                 </div>
+                {(me.duties?.includes('instrumento') || me.instrument) && (
+                  <div role='group' aria-labelledby='instrumento-titulo' className='flex flex-col gap-2 border-t border-border pt-3'>
+                    <p id='instrumento-titulo' className='text-[15px] font-semibold text-text'>
+                      Cuál tocás
+                    </p>
+                    <div className='flex flex-wrap gap-2'>
+                      {INSTRUMENTS.map((instrument) => (
+                        <Chip
+                          key={instrument}
+                          pressed={me.instrument === instrument}
+                          onClick={() => saveInstrument(instrument)}>
+                          {instrument}
+                        </Chip>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </Card>
 
               <Card title='Mi voz'>
-                <MyVoice profile={me} />
+                <MyVoice profile={initial} />
               </Card>
             </div>
 

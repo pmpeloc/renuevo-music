@@ -22,9 +22,9 @@ test('Registro vocal: arriba la voz medida, abajo sacar el tono, y dice que est√
 });
 
 test('las tres entradas usan lo mismo, no una copia', () => {
-  assert.match(page, /<SingSong [^>]*finding backHref=\{PATH\}/);
+  assert.match(page, /<SingSong [^>]*finding backHref=\{params\.get\('desde'\) === 'perfil' \? '\/perfil' : PATH\}/);
   assert.match(page, /<MyVoice profile=\{profile\} \/>/);
-  assert.match(profile, /<Card title='Mi voz'>\s*<MyVoice profile=\{me\} \/>/);
+  assert.match(profile, /<Card title='Mi voz'>\s*<MyVoice profile=\{initial\} \/>/);
   assert.match(screen, /'No s√© mi tono'/);
   assert.match(screen, /<FindKey\b/);
   assert.match(voice, /<MeasureVoice\b/);

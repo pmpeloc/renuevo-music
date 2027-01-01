@@ -29,7 +29,7 @@ export async function loadFacts(profile: Profile, today: string, client: Client 
     client.from('push_subscriptions').select('id').eq('profile_id', profile.id).limit(1),
     client.from('service_members').select('role, service:services!inner(date)').eq('profile_id', profile.id).gte('service.date', since),
     client.from('service_songs').select('song_id, song:songs(title)').eq('profile_id', profile.id),
-    client.from('key_attempts').select('song_id, clear, real_key').eq('profile_id', profile.id).eq('status', 'sung'),
+    client.from('key_attempts').select('song_id, clear, real_key').eq('profile_id', profile.id).in('status', ['listened', 'sung']),
   ]);
 
   const songs = new Map<string, { title: string; times: number }>();

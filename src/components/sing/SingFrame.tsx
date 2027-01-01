@@ -18,7 +18,10 @@ type SingFrameProps = {
 };
 
 /** Qué dice el enlace que vuelve a `backHref`. */
-export const backText = (backHref: string) => (backHref.startsWith('/service/') ? 'Volver al servicio' : 'Elegir otra canción');
+export const backText = (backHref: string) => {
+  if (backHref.startsWith('/service/')) return 'Volver al servicio';
+  return backHref === '/perfil' ? 'Volver a Perfil' : 'Elegir otra canción';
+};
 
 /** La pantalla entera, sin el menú: la letra se queda con todo el lugar que se pueda. */
 export default function SingFrame({ title = '', backHref = '/cantar', details, onSettings, strip, dock, children }: SingFrameProps) {

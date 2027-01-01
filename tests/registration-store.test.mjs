@@ -60,7 +60,8 @@ test('pide lo propio: sus intentos cantados y sus roles de los últimos 90 días
   await loadFacts(ana, '2027-01-02', db);
   const has = (...call) => assert.ok(db.asked.some((asked) => JSON.stringify(asked) === JSON.stringify(call)), call.join(' '));
   has('key_attempts', 'eq', 'profile_id', 'ana');
-  has('key_attempts', 'eq', 'status', 'sung');
+  // Con que haya salido un tono ya cantó: probarlo después con el piano es aparte.
+  has('key_attempts', 'in', 'status', ['listened', 'sung']);
   has('service_songs', 'eq', 'profile_id', 'ana');
   has('service_members', 'gte', 'service.date', '2026-10-04');
 });

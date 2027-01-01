@@ -34,7 +34,8 @@ test('vuelve a la lista del servicio, también mientras carga', () => {
   assert.match(page, /`\/service\/\$\{encodeURIComponent\(from\.serviceId\)\}`/);
   assert.match(page, /if \(!profile\) return loading\(backHref\)/);
   assert.match(page, /from=\{from\} backHref=\{backHref\}/);
-  assert.match(frame, /startsWith\('\/service\/'\) \? 'Volver al servicio' : 'Elegir otra canción'/);
+  assert.match(frame, /startsWith\('\/service\/'\)\) return 'Volver al servicio';/);
+  assert.match(frame, /backHref === '\/perfil' \? 'Volver a Perfil' : 'Elegir otra canción'/);
   assert.match(frame, /backLabel=\{backText\(backHref\)\}/);
   assert.match(loader, /\{backText\(href\)\}/);
 });
