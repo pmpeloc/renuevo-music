@@ -5,7 +5,7 @@ import test from 'node:test';
 import { parseChart } from '../src/lib/chart.ts';
 import { arrange, entrance, practice, signatureOf } from '../src/lib/sing/arrange.ts';
 import { createBand } from '../src/lib/sing/band.ts';
-import { hitsIn, measureBeats, measuresOf, rhythmOf } from '../src/lib/sing/percussion.ts';
+import { hitsIn, measuresOf, rhythmOf } from '../src/lib/sing/percussion.ts';
 import { voicing } from '../src/lib/sing/voicing.ts';
 import { SONG } from './helpers/song.mjs';
 
@@ -982,9 +982,9 @@ const beatsOfHits = (context) => {
 
 /** Lo que tiene que sonar en la canción entera, en pulsos desde el comienzo del arreglo. A 60, un segundo es un pulso. */
 function wanted(arrangement, bpm, on = { cajon: true, shaker: true }) {
-  const { rhythm, half } = rhythmOf(bpm, arrangement.feel);
-  return measuresOf(arrangement, arrangement.rhythm ?? rhythm, half).flatMap((measure) =>
-    hitsIn(measure, 60 / (half ? 2 : 1), on).map((hit) => ({ ...hit, from: measure.from, beat: measure.from + (hit.step * measureBeats(half)) / 16 + hit.shift })),
+  const { rhythm, quick } = rhythmOf(bpm, arrangement.feel);
+  return measuresOf(arrangement, arrangement.rhythm ?? rhythm, quick).flatMap((measure) =>
+    hitsIn(measure, 60, on).map((hit) => ({ ...hit, from: measure.from, beat: measure.from + hit.step / 4 + hit.shift })),
   );
 }
 const ordered = (hits) => hits.toSorted((a, b) => a[0].localeCompare(b[0]) || a[1] - b[1]);

@@ -14,6 +14,27 @@ type Phrases = Record<PhraseList, Note[][]>;
 const PHRASES = phraseData as unknown as Record<'lento' | 'medio' | 'movido', Phrases>;
 const PHRASES_OF = { slow: PHRASES.lento, medium: PHRASES.medio, fast: PHRASES.movido };
 
+/**
+ * Las rápidas, en corcheas: a ese tempo las semicorcheas suenan como una metralleta. Como la batería de las grabaciones: bombo en el 1
+ * y el 3, caja en el 2 y el 4. La estrofa va en negras; el coro suma el «y» del 2. `H`: toquecitos, para cuando no está el shaker.
+ */
+const QUARTERS: Note[] = [[0, 'K', 0.88], [4, 'S', 0.8], [8, 'K', 0.82], [12, 'S', 0.84]];
+const GHOSTS: Note[] = [[2, 'H', 0.45], [6, 'H', 0.55], [10, 'H', 0.45], [14, 'H', 0.6]];
+const DRIVING: Note[] = [[0, 'K', 1], [2, 'H', 0.5], [4, 'S', 0.96], [6, 'K', 0.82], [8, 'K', 0.86], [10, 'H', 0.5], [12, 'S', 1], [14, 'H', 0.6]];
+const PUSHED: Note[] = [...DRIVING.slice(0, -1), [14, 'K', 0.7]];
+const CLOSING: Note[] = [[0, 'K', 1], [4, 'S', 0.9], [6, 'T2', 0.8], [8, 'T1', 0.85], [10, 'T1', 0.9], [12, 'S', 0.94], [14, 'S', 1]];
+const quickPhrases = (chorus: Note[][]): Phrases => ({
+  entrada: [QUARTERS],
+  estrofa: [QUARTERS],
+  puente: [[...QUARTERS, ...GHOSTS]],
+  vuelta: [[...QUARTERS, ...GHOSTS]],
+  coro: chorus,
+  corofinal: chorus,
+  remate: [CLOSING],
+  final: [CLOSING],
+});
+const QUICK_PHRASES = { slow: quickPhrases([[...QUARTERS, ...GHOSTS]]), medium: quickPhrases([DRIVING]), fast: quickPhrases([DRIVING, PUSHED]) };
+
 export type PartKind = 'intro' | 'verse' | 'build' | 'chorus' | 'turn' | 'bridge' | 'last' | 'end';
 /** Cuánto toca el shaker: nada, los pulsos 2 y 4, corcheas, y con algunas semicorcheas o todas. `one`: un solo golpe. */
 type Shaking = '' | 'backbeat' | 'eighths' | 'most' | 'all' | 'one';
@@ -30,8 +51,8 @@ export type Measure = {
   /** Dónde empieza y cuánto dura, en pulsos desde el comienzo del arreglo. */
   from: number;
   beats: number;
-  /** Cuenta a la mitad: el compás de percusión dura 8 pulsos. */
-  half: boolean;
+  /** De una canción rápida: todo en corcheas. */
+  quick: boolean;
   notes: Note[];
   strength: number;
   shaking: Shaking;
@@ -52,16 +73,15 @@ export type Hit = { instrument: Instrument; kind: HitKind; step: number; shift: 
 
 /** Las semicorcheas de un compás de percusión. */
 export const STEPS = 16;
-export const measureBeats = (half: boolean) => (half ? 2 * USUAL_BEATS : USUAL_BEATS);
-/** Más rápido que esto, dieciséis golpes por compás suenan como una metralleta: se cuenta a la mitad. */
+const STEPS_PER_BEAT = STEPS / USUAL_BEATS;
+/** Más rápido que esto, en corcheas. Nunca a la mitad del tempo: se despega del piano, y en las grabaciones la batería va a tempo. */
 const FASTEST = 112;
 
 /** Se elige por el tempo original de la canción, nunca por el que está probando el que canta. */
-export function rhythmOf(bpm: number, feel?: Feel): { rhythm: Rhythm; half: boolean } {
-  const half = bpm > FASTEST;
-  const real = half ? bpm / 2 : bpm;
-  const n = (real < 75 ? 0 : real < 90 ? 1 : 2) + (feel === 'drive' ? 1 : 0);
-  return { rhythm: (['slow', 'medium', 'fast'] as const)[Math.min(2, n)], half };
+export function rhythmOf(bpm: number, feel?: Feel): { rhythm: Rhythm; quick: boolean } {
+  if (bpm > FASTEST) return { rhythm: 'medium', quick: true };
+  const n = (bpm < 75 ? 0 : bpm < 90 ? 1 : 2) + (feel === 'drive' ? 1 : 0);
+  return { rhythm: (['slow', 'medium', 'fast'] as const)[Math.min(2, n)], quick: false };
 }
 
 // ------------------------------------------------------------
@@ -102,10 +122,8 @@ function shortStops(bars: Bar[], starts: number[]): [from: number, to: number][]
 }
 
 /** Los compases de percusión de toda la canción, sobre el arreglo completo: antes de `entrance`. */
-export function measuresOf({ bars }: Pick<Arrangement, 'bars'>, rhythm: Rhythm, half: boolean): Measure[] {
-  const phrases = PHRASES_OF[rhythm];
-  const full = measureBeats(half);
-  const stepsPerBeat = STEPS / full;
+export function measuresOf({ bars }: Pick<Arrangement, 'bars'>, rhythm: Rhythm, quick: boolean): Measure[] {
+  const phrases = (quick ? QUICK_PHRASES : PHRASES_OF)[rhythm];
   const starts: number[] = [];
   let sum = 0;
   for (const { beats } of bars) {
@@ -134,7 +152,7 @@ export function measuresOf({ bars }: Pick<Arrangement, 'bars'>, rhythm: Rhythm, 
       spans.push({ from: at, beats, pickup: true });
       at += beats;
     }
-    for (; at < part.to; at += full) spans.push({ from: at, beats: Math.min(full, part.to - at) });
+    for (; at < part.to; at += USUAL_BEATS) spans.push({ from: at, beats: Math.min(USUAL_BEATS, part.to - at) });
     const of = spans.filter(({ pickup }) => !pickup).length;
 
     spans.forEach(({ from, beats, pickup }, s) => {
@@ -159,7 +177,7 @@ export function measuresOf({ bars }: Pick<Arrangement, 'bars'>, rhythm: Rhythm, 
             const ending = phrases.remate[0].filter(([t, piece]) => t >= 11.5 && 'KSXT1T2T3'.includes(piece));
             notes = [...notes.filter(([t]) => t < 11.5), ...ending.map(([t, piece, v]): Note => [t, piece, v * 0.75])];
           } else if ((part.kind === 'bridge' || part.kind === 'build') && of >= 4 && (next.kind === 'chorus' || next.kind === 'last') && force !== 1) {
-            notes = RISE;
+            notes = quick ? RISE.filter(([at]) => Math.round(at) % 2 === 0) : RISE;
             rise = true;
           } else {
             notes = phrases.remate[0];
@@ -170,8 +188,8 @@ export function measuresOf({ bars }: Pick<Arrangement, 'bars'>, rhythm: Rhythm, 
       const index = Math.max(0, i);
       const strength = soft + (loud - soft) * (of > 1 ? index / (of - 1) : 1);
       // Un compás corto toca el final de la frase si anuncia o empieza por la mitad; si no, el comienzo.
-      const skip = fill || rise || pickup ? STEPS - beats * stepsPerBeat : 0;
-      const stepOf = (beat: number) => (beat - from) * stepsPerBeat + skip;
+      const skip = fill || rise || pickup ? STEPS - beats * STEPS_PER_BEAT : 0;
+      const stepOf = (beat: number) => (beat - from) * STEPS_PER_BEAT + skip;
       for (const [, back] of stops) if (back >= from && back < from + beats) notes = grounded(notes, stepOf(back));
       measures.push({
         kind,
@@ -181,7 +199,7 @@ export function measuresOf({ bars }: Pick<Arrangement, 'bars'>, rhythm: Rhythm, 
         n: measures.length + 1,
         from,
         beats,
-        half,
+        quick,
         notes,
         strength: fill ? Math.max(strength, kind === 'verse' ? 0.78 : 0.85) : strength,
         shaking: shaking[Math.floor((index * shaking.length) / of)],
@@ -195,7 +213,7 @@ export function measuresOf({ bars }: Pick<Arrangement, 'bars'>, rhythm: Rhythm, 
   // Con el último acorde, un golpe, y se deja sonar. No se frena: el tiempo lo lleva el piano.
   if (parts.length) {
     const { beats, force } = bars[lastBar];
-    measures.push({ kind: 'end', part: parts.at(-1)!.title, index: 0, of: 1, n: measures.length + 1, from: end, beats, half, notes: [[0, 'K', 1]], strength: force === 1 ? 0.6 : 1, shaking: 'one', last: true, skip: 0, hush: [] });
+    measures.push({ kind: 'end', part: parts.at(-1)!.title, index: 0, of: 1, n: measures.length + 1, from: end, beats, quick, notes: [[0, 'K', 1]], strength: force === 1 ? 0.6 : 1, shaking: 'one', last: true, skip: 0, hush: [] });
   }
   return measures;
 }
@@ -248,7 +266,7 @@ const SHARED = 0.07;
 
 /** `shaker`: en qué semicorcheas suena. */
 function cajonIn(measure: Measure, bpm: number, shaker: number[]): Stroke[] {
-  const { notes, n, fill, last, rise } = measure;
+  const { notes, n, fill, last, rise, quick } = measure;
   const step = stepSeconds(bpm);
   const wanted = notes.flatMap(([at, piece, v]): Stroke[] => {
     const on = ON_CAJON[piece];
@@ -257,7 +275,7 @@ function cajonIn(measure: Measure, bpm: number, shaker: number[]): Stroke[] {
     return [piece === 'S' && v < 0.4 ? { at, kind: 'M', v: v * 0.9 } : { at, kind: on[0], v: v * on[1] }];
   });
   const busy = notes.some(([at, piece]) => 'HOR'.includes(piece) && Math.round(at) % 2);
-  if (!busy && !shaker.length && !fill && !last && !rise) {
+  if (!busy && !shaker.length && !fill && !last && !rise && !quick) {
     for (const [at, v] of pick(TAPS, n * 3.7)) wanted.push({ at: at + wobble(n + at) * 0.05, kind: 'i', v });
   }
   wanted.sort((a, b) => RANK[b.kind] - RANK[a.kind] || b.v - a.v);
@@ -335,9 +353,10 @@ function shakerIn(measure: Measure, bpm: number): (Shake & { kind: 'S' | 'Z' | '
     });
 }
 
-function shakesIn({ shaking, rise, fill, notes, n }: Measure): Shake[] {
+function shakesIn({ shaking, rise, fill, notes, n, quick }: Measure): Shake[] {
   if (shaking === 'one') return [even(0, 1)];
-  if (rise) return [0, 2, 4, 6, 8, 10, 11, 12, 13, 14, 15].map((step) => even(step, (step % 2 ? 0.3 : 0.42) + 0.035 * step));
+  if (rise) return [0, 2, 4, 6, 8, 10, 11, 12, 13, 14, 15].filter((step) => !quick || step % 2 === 0).map((step) => even(step, (step % 2 ? 0.3 : 0.42) + 0.035 * step));
+  if (quick) return (shaking === 'backbeat' ? [4, 12] : [0, 2, 4, 6, 8, 10, 12, 14]).map((step) => even(step, 0.8));
   const heard = new Map<number, Shake>();
   for (const [at, piece, v] of notes) {
     const step = Math.round(at);
@@ -362,13 +381,13 @@ function shakesIn({ shaking, rise, fill, notes, n }: Measure): Shake[] {
   return shakes;
 }
 
-/** Los golpes de un compás. `bpm`: el que está sonando, a la mitad si cuenta a la mitad. */
+/** Los golpes de un compás. `bpm`: el que está sonando. */
 export function hitsIn(measure: Measure, bpm: number, on: Record<Instrument, boolean>): Hit[] {
   const seconds = stepSeconds(bpm);
   const { skip, hush, strength: f } = measure;
   const shakes = on.shaker ? shakerIn(measure, bpm) : [];
   const strokes = on.cajon ? cajonIn(measure, bpm, shakes.map(({ step }) => step)) : [];
-  const until = measure.last ? STEPS : skip + measure.beats * (STEPS / measureBeats(measure.half));
+  const until = measure.last ? STEPS : skip + measure.beats * STEPS_PER_BEAT;
   return [
     ...strokes.map(({ at, kind, v }) => ({ instrument: 'cajon' as const, kind, step: Math.max(0, Math.min(STEPS - 1, Math.round(at))), at: Math.max(-0.02, at * seconds), v })),
     ...shakes.map((shake) => ({ instrument: 'shaker' as const, ...shake })),

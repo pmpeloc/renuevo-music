@@ -4,7 +4,7 @@ import { interval } from '../chords.ts';
 import { audioSession } from '../voice/player.ts';
 import { USUAL_BEATS, barOf, entrance, restsOf, startAt, type Arrangement, type Bar, type Rhythm } from './arrange.ts';
 import { openRemote, type Remote } from './engine/remote.ts';
-import { createPicker, hitsIn, measureBeats, measuresOf, rhythmOf, STEPS, type Hit, type Measure } from './percussion.ts';
+import { createPicker, hitsIn, measuresOf, rhythmOf, STEPS, type Hit, type Measure } from './percussion.ts';
 import { loadKit, type Kit } from './percussionSound.ts';
 import { createSound, loadOrgan, loadSamples, type Mix, type Samples, type Sound } from './sound.ts';
 import { voicing } from './voicing.ts';
@@ -325,8 +325,8 @@ export function createBand(o: BandOptions): Band {
   }
 
   function measuresFor({ arrangement, original }: Drums): Measure[] {
-    const { rhythm, half } = rhythmOf(original, arrangement.feel);
-    return measuresOf(arrangement, arrangement.rhythm ?? rhythm, half);
+    const { rhythm, quick } = rhythmOf(original, arrangement.feel);
+    return measuresOf(arrangement, arrangement.rhythm ?? rhythm, quick);
   }
 
   function prepare(song: Song, drums: Drums, measure: Measure, time: number) {
@@ -335,8 +335,8 @@ export function createBand(o: BandOptions): Band {
     song.cues.push({ time, measure: drums.next, now, run: () => o.onPercussion?.(now) });
     if (muted) return;
     const { pulse } = drums.spans.find(({ to }) => Math.max(measure.from, drums.from) < to - HAIR)!;
-    const perStep = measureBeats(measure.half) / STEPS;
-    for (const hit of hitsIn(measure, 60 / pulse / (measure.half ? 2 : 1), { cajon, shaker })) {
+    const perStep = USUAL_BEATS / STEPS;
+    for (const hit of hitsIn(measure, 60 / pulse, { cajon, shaker })) {
       const beat = measure.from + hit.step * perStep;
       if (beat >= drums.from - HAIR) drums.waiting.push({ measure: drums.next, beat, hit });
     }

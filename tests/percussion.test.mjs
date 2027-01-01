@@ -28,11 +28,12 @@ function sameHits(hits, wanted, what) {
   });
 }
 
-for (const { nombre, bpm, feel, bars, da } of expected.canciones) {
+// La rápida de la referencia contaba a la mitad: nadie la había escuchado, y Misael pidió que vaya a tempo (2027-01-01).
+for (const { nombre, bpm, feel, bars, da } of expected.canciones.filter((song) => !song.da.doble)) {
   test(`toca lo mismo que la referencia: ${nombre}`, () => {
-    const { rhythm, half } = rhythmOf(bpm, feel);
-    assert.deepEqual([rhythm, half], [RHYTHMS[da.ritmo], da.doble]);
-    const measures = measuresOf({ bars }, rhythm, half);
+    const { rhythm, quick } = rhythmOf(bpm, feel);
+    assert.deepEqual([rhythm, quick], [RHYTHMS[da.ritmo], false]);
+    const measures = measuresOf({ bars }, rhythm, quick);
     assert.equal(measures.length, da.compases.length);
     da.compases.forEach((wanted, i) => {
       const measure = measures[i];
@@ -43,12 +44,57 @@ for (const { nombre, bpm, feel, bars, da } of expected.canciones) {
         what,
       );
       near(measure.strength, wanted.fuerza, what);
-      const real = half ? bpm / 2 : bpm;
-      sameHits(hitsIn(measure, real, { cajon: true, shaker: true }), wanted.losDos, what);
-      sameHits(hitsIn(measure, real, { cajon: true, shaker: false }), wanted.soloCajon, `${what}, solo el cajón`);
+      sameHits(hitsIn(measure, bpm, { cajon: true, shaker: true }), wanted.losDos, what);
+      sameHits(hitsIn(measure, bpm, { cajon: true, shaker: false }), wanted.soloCajon, `${what}, solo el cajón`);
     });
   });
 }
+
+// Las rápidas: los bombos, las cajas y los shakers de cada parte, a 139,5 como «Mi Gozo».
+const QUICK = (() => {
+  const part = (name, force) => Array.from({ length: 8 }, (_, i) => ({ chord: {}, beats: 4, entries: [], ...(force && { force }), ...(i === 0 && { down: true, part: name }) }));
+  return [...part('Intro'), ...part('Verso 1'), ...part('Pre-coro'), ...part('Coro'), ...part('Puente'), ...part('Coro 2'), { chord: {}, beats: 4, entries: [] }];
+})();
+const quickHits = (rhythm = 'medium', bpm = 139.5) =>
+  measuresOf({ bars: QUICK }, rhythm, true).map((measure) => ({ measure, hits: hitsIn(measure, bpm, { cajon: true, shaker: true }) }));
+const steps = (hits, kinds) => hits.filter(({ kind }) => kinds.includes(kind)).map(({ step }) => step);
+
+test('una canción rápida va a tempo: un compás de percusión por cada compás de la banda', () => {
+  assert.deepEqual([112, 113, 139.5].map((bpm) => rhythmOf(bpm, 'drive').quick), [false, true, true]);
+  const all = quickHits();
+  assert.deepEqual(all.map(({ measure }) => measure.from), Array.from({ length: 49 }, (_, i) => i * 4));
+  assert.ok(all.every(({ measure }) => measure.beats === 4));
+});
+
+test('en las rápidas la caja cae en el 2 y el 4, y el bombo en el 1 y el 3', () => {
+  for (const rhythm of ['slow', 'medium', 'fast']) {
+    for (const { measure, hits } of quickHits(rhythm)) {
+      if (measure.fill || measure.rise || measure.last) continue;
+      const what = `${rhythm}, ${measure.part}, compás ${measure.index + 1}`;
+      assert.deepEqual(steps(hits, 'AM').filter((step) => step % 4 === 0), [4, 12], what);
+      assert.deepEqual(steps(hits, 'G').filter((step) => step % 4 === 0), [0, 8], what);
+    }
+  }
+});
+
+test('en las rápidas la estrofa va en negras y el coro suma el «y» del 2', () => {
+  const plain = quickHits().filter(({ measure }) => !measure.fill && !measure.rise && !measure.last);
+  const of = (kind) => plain.filter(({ measure }) => measure.kind === kind);
+  for (const { hits } of of('verse')) assert.deepEqual(steps(hits, 'GAM'), [0, 4, 8, 12]);
+  for (const { hits } of [...of('chorus'), ...of('last')]) {
+    assert.ok(steps(hits, 'G').includes(6));
+    assert.deepEqual(steps(hits, 'SZF'), [0, 2, 4, 6, 8, 10, 12, 14], 'el shaker, en corcheas constantes');
+  }
+  const ghosts = (kind) => of(kind).flatMap(({ hits }) => steps(hits, 'ti')).length / of(kind).length;
+  assert.equal(ghosts('verse'), 0);
+});
+
+test('en las rápidas nada toca semicorcheas, y antes de cambiar de parte hay un remate', () => {
+  for (const { measure, hits } of quickHits('fast')) assert.ok(hits.every(({ step }) => step % 2 === 0), `${measure.part}, compás ${measure.index + 1}`);
+  const closing = quickHits().filter(({ measure }) => measure.index === 7 && measure.kind !== 'intro');
+  assert.ok(closing.every(({ measure, hits }) => (measure.fill || measure.rise) && hits.length >= 6));
+  assert.ok(closing.filter(({ measure }) => measure.part === 'Pre-coro').every(({ measure }) => measure.rise));
+});
 
 test('elige las mismas tomas y los mismos volúmenes que la referencia', () => {
   const choose = createPicker();
