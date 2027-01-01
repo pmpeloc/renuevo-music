@@ -70,3 +70,15 @@ test('quien abre el aviso de prueba encuentra la pregunta, aunque sea otra venta
   for (const text of ['Sí, me llegó', 'No me llegó', 'Mandar otro']) assert.ok(push.includes(text), text);
   assert.doesNotMatch(push, /requestPermission/);
 });
+
+test('al volver de los ajustes del celular se mira todo de nuevo: el permiso, el perfil y lo que falta', () => {
+  const hook = read('src/hooks/usePushSubscription.ts');
+  assert.match(hook, /addEventListener\('visibilitychange'/);
+  assert.match(hook, /\}, \[profileId, checks\]\);/);
+  assert.match(read('src/hooks/useRegistration.ts'), /visibilityState === 'visible'\) window\.dispatchEvent\(new Event\(PROFILE_UPDATED_EVENT\)\)/);
+});
+
+test('reactivar borra la confirmación vieja, y «Mi voz» no tapa lo que se midió desde la lista', () => {
+  assert.match(push, /if \(profile\.push_confirmed_at\) await unconfirmPush\(profile\.id\)/);
+  assert.match(read('src/hooks/useVoiceRange.ts'), /changed\?\.of === profile \? changed\.range : rangeOf\(profile\)/);
+});

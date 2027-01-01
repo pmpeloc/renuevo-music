@@ -8,7 +8,7 @@ import { PROFILE_UPDATED_EVENT } from '@/hooks/useActiveProfile';
 import type { usePushSubscription } from '@/hooks/usePushSubscription';
 import type { usePWAInstall } from '@/hooks/usePWAInstall';
 import { iconOf } from '@/lib/notifyTeam';
-import { confirmPush } from '@/lib/registrationStore';
+import { confirmPush, unconfirmPush } from '@/lib/registrationStore';
 import { isOldIOS, pushSituation } from '@/lib/registrationText';
 import type { Profile } from '@/types';
 
@@ -46,7 +46,12 @@ export default function PushStep({ profile, lapsed, push, installState }: PushSt
     return '';
   };
   const activate = async () => {
-    if (await push.subscribe()) return send();
+    if (await push.subscribe()) {
+      if (profile.push_confirmed_at) await unconfirmPush(profile.id);
+      const said = await send();
+      window.dispatchEvent(new Event(PROFILE_UPDATED_EVENT));
+      return said;
+    }
     // Si dijo que no, la pantalla pasa sola a explicar cómo desbloquearlos.
     return Notification.permission === 'denied' ? '' : 'No se activaron los avisos. Probá de nuevo y elegí «Permitir».';
   };

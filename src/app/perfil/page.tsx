@@ -111,6 +111,9 @@ function PerfilScreen({ initial, onLeave }: { initial: Profile; onLeave: () => v
   const [nameValue, setNameValue] = useState(me.name);
   const [savingName, setSavingName] = useState(false);
 
+  // Los guardados de «Qué hacés» salen de a uno: el último toque es el que queda.
+  const savingDuties = useRef<Promise<unknown>>(Promise.resolve());
+
   // ── Foto ──
   const galleryInputRef = useRef<HTMLInputElement>(null);
   const cameraInputRef = useRef<HTMLInputElement>(null);
@@ -208,7 +211,9 @@ function PerfilScreen({ initial, onLeave }: { initial: Profile; onLeave: () => v
     const duties = before?.includes(duty) ? before.filter((d) => d !== duty) : [...(before ?? []), duty];
     // Se marca en el momento: así, dos toques seguidos no se pisan.
     setMe((prev) => ({ ...prev, duties }));
-    if (!(await updateProfile({ duties }))) setMe((prev) => ({ ...prev, duties: before }));
+    const saved = savingDuties.current.then(() => updateProfile({ duties }));
+    savingDuties.current = saved;
+    if (!(await saved)) setMe((prev) => ({ ...prev, duties: before }));
   }
 
   async function handleFileChange(event: React.ChangeEvent<HTMLInputElement>) {
@@ -265,6 +270,7 @@ function PerfilScreen({ initial, onLeave }: { initial: Profile; onLeave: () => v
       console.warn('Push toggle error:', err);
       setError('No pudimos cambiar los avisos. Probá de nuevo.');
     } finally {
+      window.dispatchEvent(new Event(PROFILE_UPDATED_EVENT));
       setPushBusy(false);
     }
   }

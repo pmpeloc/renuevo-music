@@ -5,7 +5,7 @@ import test from 'node:test';
 // voiceStore usa el cliente de src/lib/supabase.ts, que se crea al importarlo: con valores de prueba no pide nada.
 process.env.NEXT_PUBLIC_SUPABASE_URL ??= 'https://ejemplo.supabase.co';
 process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ??= 'clave-de-prueba';
-const { clearRange, rangeOf, saveAttempt, saveRange, updateAttempt } = await import('../src/lib/voiceStore.ts');
+const { clearRange, keepAttempt, rangeOf, saveAttempt, saveRange, updateAttempt } = await import('../src/lib/voiceStore.ts');
 const { noteName } = await import('../src/lib/voice/notes.ts');
 
 const plain = (text) => text.replace(/--.*$/gm, '').replace(/\s+/g, ' ').trim().toLowerCase();
@@ -127,6 +127,16 @@ test('un intento devuelve su número, o null si no se pudo: nunca corta la prueb
   assert.equal(await saveAttempt(attempt, base({ error: {} })), null);
   // Sin red, o con la base sin la migración, tampoco falla.
   assert.equal(await saveAttempt(attempt, { from: () => { throw new Error('sin red'); } }), null);
+});
+
+test('si un corte no dejó anotar el intento, prueba una vez más', async () => {
+  const attempt = { profile_id: 'caro', song_id: 'luz', status: 'listened', take: TAKE, hints: null, options: null };
+  const [bad, good] = [base({ error: {} }), base()];
+  let times = 0;
+  const flaky = { from: (name) => (times++ ? good : bad).from(name) };
+  assert.equal(await keepAttempt(attempt, flaky, 0), 'intento');
+  assert.equal(times, 2);
+  assert.equal(await keepAttempt(attempt, bad, 0), null);
 });
 
 test('de lo grabado solo salen las notas, aunque alguien le pase de más', async () => {

@@ -20,7 +20,8 @@ export const TIMES: Record<StepId, string> = {
 /** «¿Cómo se hace?», con los nombres exactos de los botones. */
 export const GUIDES: Record<StepId, string[]> = {
   avisos: [
-    'Tocá «Activar avisos». Si el celular te pregunta, elegí «Permitir».',
+    'En iPhone, si aparece «Cómo instalarla», empezá por ahí.',
+    'Tocá «Activar avisos» o «Mandarme un aviso». Si el celular te pregunta, elegí «Permitir».',
     'Te mandamos un aviso de prueba. Fijate si aparece arriba de la pantalla.',
     'Si lo viste, volvé acá y tocá «Sí, me llegó».',
     'Si no apareció, tocá «No me llegó» y te decimos qué revisar.',
@@ -33,14 +34,14 @@ export const GUIDES: Record<StepId, string[]> = {
   voz: [
     'Buscá un lugar sin ruido. Tocá «Medir mi voz» y después «Empezar».',
     'Cantá la nota más grave que te salga cómoda y sostenela 2 segundos.',
-    'Tocá «Seguir con la aguda» y cantá la más aguda, sin forzar.',
+    'Tocá «Seguir con la aguda» y otra vez «Empezar». Cantá la más aguda, sin forzar.',
     'Si quedó bien, tocá «Guardar». Si no, tocá «Repetir».',
   ],
   canciones: [
     'Buscá un lugar sin ruido y elegí una canción de la lista.',
     'Tocá «Empezar a cantar» y cantá una estrofa y el coro, sin música.',
     'Tocá «Listo» y esperá a que la app te diga el tono.',
-    'Tocá «Guardar la melodía». Si no aparece, no hace falta.',
+    'Antes de salir, tocá «Guardar la melodía». Si la app no está segura del tono, el botón no aparece y no hace falta.',
     'Volvé con la flecha y seguí con la próxima.',
   ],
 };

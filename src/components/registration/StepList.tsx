@@ -167,7 +167,7 @@ function Songs({ songs }: { songs: SongTask[] }) {
               className='flex min-h-12 items-center gap-3 rounded-xl border border-border px-3 py-2 hover:bg-surface-2'>
               <span className='min-w-0 flex-1'>
                 <span className='block truncate text-[15px] font-semibold text-text'>{title}</span>
-                {state === 'melody' && <span className='block text-[13px] text-warning'>Ya la cantaste. Falta «Guardar la melodía».</span>}
+                {state === 'melody' && <span className='block text-[13px] text-warning'>Falta la melodía: cantala de nuevo y tocá «Guardar la melodía».</span>}
               </span>
               {state === 'done' ? (
                 <>

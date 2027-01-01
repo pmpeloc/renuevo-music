@@ -28,6 +28,16 @@ export function usePushSubscription(profileId: string | undefined) {
   const [active, setActive] = useState(false);
   // Los avisos de este dispositivo le llegan a otro perfil.
   const [elsewhere, setElsewhere] = useState(false);
+  const [checks, setChecks] = useState(0);
+
+  // Quien los desbloqueó en los ajustes del celular vuelve con la app todavía abierta.
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') setChecks((n) => n + 1);
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, []);
 
   useEffect(() => {
     if (!profileId || typeof window === 'undefined') return;
@@ -61,7 +71,7 @@ export function usePushSubscription(profileId: string | undefined) {
     return () => {
       cancelled = true;
     };
-  }, [profileId]);
+  }, [profileId, checks]);
 
   /** Pide el permiso (si hace falta) y suscribe. Devuelve true si quedó activo. */
   const subscribe = useCallback(async (): Promise<boolean> => {
@@ -102,22 +112,28 @@ export function usePushSubscription(profileId: string | undefined) {
 
   /** Manda un aviso de verdad, por el servidor, a los dispositivos de esta persona. Dice si salió. */
   const sendTest = useCallback(async (icon: string): Promise<boolean> => {
-    const res = await fetch('/api/push', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        title: 'Aviso de prueba',
-        body: 'Así te van a llegar los avisos del equipo.',
-        url: '/perfil?aviso=prueba',
-        icon,
-        tag: 'renuevo-prueba',
-        toProfileIds: [profileId],
-      }),
-    });
-    if (!res.ok) return false;
-    const { sent } = await res.json();
-    return sent > 0;
-  }, [profileId]);
+    const post = async () => {
+      const res = await fetch('/api/push', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: 'Aviso de prueba',
+          body: 'Así te van a llegar los avisos del equipo.',
+          url: '/perfil?aviso=prueba',
+          icon,
+          tag: 'renuevo-prueba',
+          toProfileIds: [profileId],
+        }),
+      });
+      if (!res.ok) throw new Error('No se pudo mandar el aviso');
+      return (await res.json()).sent > 0;
+    };
+    if (await post()) return true;
+    // La suscripción estaba vencida y el servidor la borró: se hace una nueva y se prueba una vez más.
+    const reg = await navigator.serviceWorker.ready;
+    await (await reg.pushManager.getSubscription())?.unsubscribe();
+    return (await subscribe()) && post();
+  }, [profileId, subscribe]);
 
   return { permission, active, elsewhere, subscribe, unsubscribe, sendTest };
 }

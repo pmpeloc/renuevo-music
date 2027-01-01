@@ -29,24 +29,25 @@ export async function loadFacts(profile: Profile, today: string, client: Client 
     client.from('push_subscriptions').select('id').eq('profile_id', profile.id).limit(1),
     client.from('service_members').select('role, service:services!inner(date)').eq('profile_id', profile.id).gte('service.date', since),
     client.from('service_songs').select('song_id, song:songs(title)').eq('profile_id', profile.id),
-    client.from('key_attempts').select('song_id, clear, real_key').eq('profile_id', profile.id).in('status', ['listened', 'sung']),
+    client.from('key_attempts').select('song_id, clear').eq('profile_id', profile.id).in('status', ['listened', 'sung']),
   ]);
 
   const songs = new Map<string, { title: string; times: number }>();
   for (const { song_id, song } of rows<{ song_id: string; song: { title: string } | null }>(listed)) {
     songs.set(song_id, { title: song?.title ?? 'Sin título', times: (songs.get(song_id)?.times ?? 0) + 1 });
   }
-  // Con un solo intento claro ya se le ofreció guardar la melodía.
-  const sung = new Map<string, boolean>();
-  for (const { song_id, clear, real_key } of rows<Pick<KeyAttempt, 'song_id' | 'clear' | 'real_key'>>(attempts)) {
-    sung.set(song_id, Boolean(sung.get(song_id) || clear || real_key));
+  // Con un solo intento dudoso ya cumplió: cantarla de nuevo no se lo saca.
+  const doubted = new Map<string, boolean>();
+  for (const { song_id, clear } of rows<Pick<KeyAttempt, 'song_id' | 'clear'>>(attempts)) {
+    doubted.set(song_id, Boolean(doubted.get(song_id) || !clear));
   }
 
   const ids = [...songs.keys()];
   const [charts, melodies] = ids.length
-    ? await Promise.all([loadCharts(ids, new Map(), client), client.from('song_melodies').select('song_id').in('song_id', ids)])
+    ? await Promise.all([loadCharts(ids, new Map(), client), client.from('song_melodies').select('song_id, updated_by').in('song_id', ids)])
     : [new Map<string, SongChart>(), { data: [], error: null }];
-  const saved = new Set(rows<{ song_id: string }>(melodies).map(({ song_id }) => song_id));
+  // De quién es la melodía de cada canción.
+  const saved = new Map(rows<{ song_id: string; updated_by: string | null }>(melodies).map(({ song_id, updated_by }) => [song_id, updated_by]));
 
   return {
     profile,
@@ -58,8 +59,9 @@ export async function loadFacts(profile: Profile, today: string, client: Client 
         id,
         ...songs.get(id)!,
         singable: Boolean(chart && isSingable(chart)),
-        sung: sung.has(id),
-        unsure: sung.get(id) === false,
+        // Si guardó la melodía, la cantó, aunque un corte no haya dejado anotar el intento.
+        sung: doubted.has(id) || saved.get(id) === profile.id,
+        unsure: doubted.get(id) ?? false,
         melody: saved.has(id),
       };
     }),
@@ -69,5 +71,11 @@ export async function loadFacts(profile: Profile, today: string, client: Client 
 /** Dijo que le llegó el aviso de prueba. */
 export async function confirmPush(profileId: string, client: Client = supabase): Promise<boolean> {
   const { error } = await client.from('profiles').update({ push_confirmed_at: new Date().toISOString() }).eq('id', profileId);
+  return !error;
+}
+
+/** Cuando los avisos se activan de nuevo, lo que confirmó antes ya no vale. */
+export async function unconfirmPush(profileId: string, client: Client = supabase): Promise<boolean> {
+  const { error } = await client.from('profiles').update({ push_confirmed_at: null }).eq('id', profileId);
   return !error;
 }

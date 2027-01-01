@@ -59,6 +59,14 @@ export async function saveAttempt({ profile_id, song_id, status, take, hints, op
   }
 }
 
+/** De esto depende que le cuente como cantada: si no se pudo anotar, prueba una vez más. */
+export async function keepAttempt(attempt: NewAttempt, client: Client = supabase, pause = 3000): Promise<string | null> {
+  const id = await saveAttempt(attempt, client);
+  if (id !== null) return id;
+  await new Promise((resolve) => setTimeout(resolve, pause));
+  return saveAttempt(attempt, client);
+}
+
 /** Con qué tono terminó cantando, o cuál era el de verdad. */
 export async function updateAttempt(
   id: string,

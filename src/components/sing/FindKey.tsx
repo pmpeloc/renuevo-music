@@ -7,7 +7,7 @@ import { hasWords, type Chart } from '@/lib/chart';
 import { lineText } from '@/lib/sing/arrange';
 import { FIND, TROUBLE, hearKey, type Found } from '@/lib/sing/find';
 import type { Hints } from '@/lib/voice/key';
-import { saveAttempt } from '@/lib/voiceStore';
+import { keepAttempt } from '@/lib/voiceStore';
 import SingFrame from './SingFrame';
 import VoiceMeter from './VoiceMeter';
 
@@ -37,7 +37,7 @@ export default function FindKey({ songId, title, profileId, hints, chart, backHr
     analyze: (samples, sampleRate) => hearKey(samples, sampleRate, hints),
     onResult({ take, reading }) {
       // No se espera: si no se puede guardar, la prueba sigue igual.
-      const attempt = saveAttempt({
+      const attempt = keepAttempt({
         profile_id: profileId,
         song_id: songId,
         status: reading.ok ? 'listened' : reading.reason,

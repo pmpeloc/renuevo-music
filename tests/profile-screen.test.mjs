@@ -87,7 +87,7 @@ test('guardar en Perfil avisa al menú para que refresque el perfil', () => {
   assert.match(hook, /renuevo:profile-updated/);
   assert.match(hook, /addEventListener\(PROFILE_UPDATED_EVENT/);
   assert.match(hook, /removeEventListener\(PROFILE_UPDATED_EVENT/);
-  assert.equal((page.match(/dispatchEvent\(new Event\(PROFILE_UPDATED_EVENT\)\)/g) ?? []).length, 2);
+  assert.equal((page.match(/dispatchEvent\(new Event\(PROFILE_UPDATED_EVENT\)\)/g) ?? []).length, 3); // la tercera: prender o apagar los avisos
 });
 
 test('muestra el instrumento bajo el nombre', () => {
@@ -99,7 +99,8 @@ test('el aviso de prueba viaja por el servidor, solo a esa persona, y dice si sa
   assert.match(sendTest, /method: 'POST'/);
   assert.match(sendTest, /toProfileIds: \[profileId\]/);
   assert.match(sendTest, /url: '\/perfil\?aviso=prueba'/);
-  assert.match(sendTest, /return sent > 0;/);
+  // Si el servidor no tenía a dónde mandarlo, renueva la suscripción y prueba una vez más.
+  assert.match(sendTest, /if \(await post\(\)\) return true;[\s\S]*unsubscribe\(\)[\s\S]*return \(await subscribe\(\)\) && post\(\);/);
   assert.doesNotMatch(sendTest, /showNotification/);
 });
 

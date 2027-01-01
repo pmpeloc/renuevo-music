@@ -4,6 +4,7 @@ import { stepsOf, type Step } from '@/lib/registration';
 import { loadFacts } from '@/lib/registrationStore';
 import { toLocalDateKey } from '@/lib/utils';
 import type { Profile } from '@/types';
+import { PROFILE_UPDATED_EVENT } from './useActiveProfile';
 
 /** Lo que le falta completar a esa persona. Se actualiza cuando cambia su perfil y al volver a la app. */
 export function useRegistration(profile: Profile | null) {
@@ -29,12 +30,13 @@ export function useRegistration(profile: Profile | null) {
   }, [profile, attempt]);
 
   useEffect(() => {
+    // Pudo cambiar algo en otra ventana: se vuelve a leer el perfil, y con él, lo que falta.
     const onVisible = () => {
-      if (document.visibilityState === 'visible') reload();
+      if (document.visibilityState === 'visible') window.dispatchEvent(new Event(PROFILE_UPDATED_EVENT));
     };
     document.addEventListener('visibilitychange', onVisible);
     return () => document.removeEventListener('visibilitychange', onVisible);
-  }, [reload]);
+  }, []);
 
   const mine = loaded?.profileId === profile?.id ? loaded : null;
   return { steps: mine?.steps ?? null, failed: mine !== null && mine.steps === null, reload };

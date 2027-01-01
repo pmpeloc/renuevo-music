@@ -3,7 +3,7 @@ import test from 'node:test';
 
 process.env.NEXT_PUBLIC_SUPABASE_URL ??= 'https://ejemplo.supabase.co';
 process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ??= 'clave-de-prueba';
-const { confirmPush, loadFacts } = await import('../src/lib/registrationStore.ts');
+const { confirmPush, loadFacts, unconfirmPush } = await import('../src/lib/registrationStore.ts');
 
 const BODY = '[Verso]\n[C]Canto una [G]letra [Am]inventada [F]hoy\n[C]Canto una [G]letra [Am]inventada [F]hoy\n';
 const TABLES = {
@@ -48,11 +48,19 @@ test('junta las veces, si se puede cantar, si la cantó y si hay melodía', asyn
   assert.deepEqual(by.c, { title: 'Tres', times: 1, singable: true, sung: true, unsure: true, melody: false });
 });
 
-test('con que un intento haya salido claro, la melodía se puede guardar', async () => {
+test('si un intento salió dudoso ya cumplió, y ningún intento posterior se lo saca', async () => {
   const of = async (key_attempts) => (await loadFacts(ana, '2027-01-02', base({ ...TABLES, key_attempts }))).songs.find((s) => s.id === 'c').unsure;
-  assert.equal(await of([{ song_id: 'c', clear: false, real_key: null }, { song_id: 'c', clear: true, real_key: null }]), false);
-  assert.equal(await of([{ song_id: 'c', clear: false, real_key: 'D' }]), false);
-  assert.equal(await of([{ song_id: 'c', clear: false, real_key: null }]), true);
+  const [clear, doubt] = [{ song_id: 'c', clear: true }, { song_id: 'c', clear: false }];
+  assert.equal(await of([clear]), false);
+  assert.equal(await of([clear, doubt]), true);
+  assert.equal(await of([doubt, clear]), true);
+});
+
+test('guardar la melodía cuenta como cantada, aunque el intento no se haya podido anotar', async () => {
+  const of = async (updated_by) =>
+    (await loadFacts(ana, '2027-01-02', base({ ...TABLES, key_attempts: [], song_melodies: [{ song_id: 'a', updated_by }] }))).songs.find((s) => s.id === 'a').sung;
+  assert.equal(await of('ana'), true);
+  assert.equal(await of('beto'), false);
 });
 
 test('pide lo propio: sus intentos cantados y sus roles de los últimos 90 días', async () => {
@@ -77,4 +85,10 @@ test('confirmar guarda cuándo le llegó', async () => {
   assert.equal(name, 'profiles');
   assert.ok(Date.parse(row.push_confirmed_at) > 0);
   assert.equal(await confirmPush('ana', base(TABLES, 'profiles')), false);
+});
+
+test('al activarlos de nuevo, hay que volver a confirmar', async () => {
+  const db = base();
+  assert.equal(await unconfirmPush('ana', db), true);
+  assert.deepEqual(db.asked[0], ['profiles', 'update', { push_confirmed_at: null }]);
 });

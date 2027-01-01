@@ -7,11 +7,12 @@ import { PROFILE_UPDATED_EVENT } from './useActiveProfile';
 
 /** Hasta dónde canta cómoda esa persona. Al cambiarlo se ve en el momento, y las demás pantallas se enteran. */
 export function useVoiceRange(profile: Profile) {
-  const [changed, setChanged] = useState<{ range: VoiceRange | null } | null>(null);
+  const [changed, setChanged] = useState<{ of: Profile; range: VoiceRange | null } | null>(null);
   return {
-    range: changed ? changed.range : rangeOf(profile),
+    // Lo que se cambió acá vale hasta que llega el perfil de nuevo.
+    range: changed?.of === profile ? changed.range : rangeOf(profile),
     changeRange(range: VoiceRange | null) {
-      setChanged({ range });
+      setChanged({ of: profile, range });
       window.dispatchEvent(new Event(PROFILE_UPDATED_EVENT));
     },
   };
