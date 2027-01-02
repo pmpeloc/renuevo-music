@@ -35,7 +35,7 @@ export type Rhythm = 'slow' | 'medium' | 'fast';
 /** Cuánto toca la banda: 0, sin percusión y un acorde muy suave por compás; 1, dos acordes suaves por compás; 2, lo de siempre; 3, el acorde lleno en cada pulso. */
 export type Force = 0 | 1 | 2 | 3;
 /** `force`: desde qué pulso de la canción cambia la fuerza, medido en la grabación. Es de ese orden: con otro no se usa. */
-/** `riffs`: melodías de la grabación, y en qué acordes empieza cada una. Siguen por los acordes que haga falta, hasta su última nota o los pulsos que digan: ahí entran los silencios. Con `over` suenan encima del acompañamiento: son golpes de la banda, y no una melodía sola. */
+/** `riffs`: melodías de la grabación, y en qué acordes empieza cada una. Siguen por los acordes que haga falta, hasta su última nota o los pulsos que digan: ahí entran los silencios. Con `over` suenan encima del acompañamiento: son golpes de la banda, y no una melodía sola. Con `swell` siguen la fuerza de la banda (`force`): es el acompañamiento, escrito con las entradas de la grabación. */
 export type Timing = {
   signature: string;
   beats: Record<string, number>;
@@ -45,7 +45,7 @@ export type Timing = {
   /** Rápida y ya revisada: la percusión va a tempo con el piano. Sin esto, a más de 112 cuenta a la mitad. */
   quick?: true;
   voice?: Record<string, number>;
-  riffs?: { notes: RiffNote[]; at: number[]; beats?: number; over?: true }[];
+  riffs?: { notes: RiffNote[]; at: number[]; beats?: number; over?: true; swell?: true }[];
   force?: { route: string; from: [pulse: number, force: Force][] };
   /** Con qué suena lo que toca el piano, si en la grabación es otro teclado. */
   sound?: 'organ';
@@ -193,6 +193,7 @@ export function arrange(chart: Chart, original: MusicalKey, route: string[], tim
   let riff: RiffNote[] = [];
   let left = 0;
   let over = false;
+  let swell = false;
   let down = false;
   /** Los pulsos que van desde el primer acorde, para saber con qué fuerza se toca. */
   let gone = 0;
@@ -236,12 +237,14 @@ export function arrange(chart: Chart, original: MusicalKey, route: string[], tim
         if (starts) {
           riff = starts.notes;
           over = Boolean(starts.over);
+          swell = Boolean(starts.swell);
           left = starts.beats ?? Math.ceil(Math.max(...riff.map(([beat, length]) => beat + length)));
         }
         if (left > 0) slots.at(-1)!.riff = riff.filter(([beat]) => beat < beats);
         if (left > 0 && over) slots.at(-1)!.over = true;
         const force = forces.findLast(([from]) => from <= gone)?.[1];
         if (force !== undefined && force !== 2) slots.at(-1)!.force = force;
+        if (swell && left > 0 && force !== undefined && force !== 2) slots.at(-1)!.riff = slots.at(-1)!.riff!.map(([beat, length, step, strength = 0.5]) => [beat, length, step, Math.round(strength * SWELL[force] * 1000) / 1000]);
         const rise = timing?.signature === signature ? timing.rise?.find(([a, z]) => index >= a && index <= z) : undefined;
         if (rise) {
           const sum = (from: number, to: number) => Array.from({ length: to - from }, (_, i) => beatsOf(timing, signature, from + i)).reduce((a, b) => a + b, 0);
@@ -302,6 +305,9 @@ export function arrange(chart: Chart, original: MusicalKey, route: string[], tim
   if (written.length === slots.length - 1) written.forEach((chord, i) => place(bars, { ...chord, beat: starts[i + 1], length: Math.min(pace, slots[i + 1].beats) }, 'shown'));
   return { bars, lines, signature, ...(usual === 6 && { meter: 6 }), ...(timing?.feel && { feel: timing.feel }), ...(timing?.sound && { sound: timing.sound }), ...(timing?.rhythm && { rhythm: timing.rhythm }), ...(timing?.quick && { quick: true as const }) };
 }
+
+/** Cuánto se agranda o se achica lo escrito con `swell`, según la fuerza de la banda. Las mismas medidas que el acompañamiento en `band.ts`. */
+const SWELL: Record<Force, number> = { 0: 0.55, 1: 0.7, 2: 1, 3: 1.2 };
 
 /** Las notas que quedan pasados esos pulsos. */
 const later = (riff: RiffNote[], beats: number) =>

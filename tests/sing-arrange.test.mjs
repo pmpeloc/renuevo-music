@@ -308,3 +308,13 @@ test('las sílabas medidas caen donde se cantan, también desde una línea, y co
   const other = arrange(chart, 'C', chart.route, { ...timing, words: { ...words, route: 'otro' } });
   assert.deepEqual([at(other.bars), other.lines[1].cuts], [[], undefined]);
 });
+
+test('con `swell`, el teclado escrito sigue la fuerza de la banda; sin eso suena siempre igual', () => {
+  const { chart } = parseChart('{orden: V1 V1 V1}\n{Verso}\n[C]Hola [F]mundo [G]lindo [C]hoy\n');
+  const signature = signatureOf(chart);
+  const force = { route: chart.route.join(' '), from: [[0, 1], [16, 2], [32, 3]] };
+  const strengths = (swell) => arrange(chart, 'C', chart.route, { signature, beats: {}, feel: 'steady', force, riffs: [{ notes: [[0, 1, 0, 0.5], [1, 1, 4]], at: [0], beats: 4, ...swell }] })
+    .bars.filter(({ riff }) => riff).map(({ riff }) => riff.map(([, , , strength]) => strength));
+  assert.deepEqual(strengths({}), [[0.5, undefined], [0.5, undefined], [0.5, undefined]]);
+  assert.deepEqual(strengths({ swell: true }), [[0.35, 0.35], [0.5, undefined], [0.6, 0.6]]);
+});
