@@ -54,7 +54,7 @@ const toggle = (stems: Choice['stems'], name: StemName) => ({
 export function StemBar({ stems, onStems }: MixProps) {
   return (
     <div role='group' aria-label='Instrumentos del video' className='shrink-0 border-t border-border bg-surface-2 px-2 py-1.5 lg:hidden'>
-      <div className='mx-auto grid max-w-[640px] grid-cols-6 gap-1'>
+      <div className='mx-auto grid max-w-[640px] grid-cols-6 gap-1 short:grid-cols-3'>
         {STEM_NAMES.map((name) => {
           const [label, Icon] = STEMS[name];
           return (
@@ -63,7 +63,7 @@ export function StemBar({ stems, onStems }: MixProps) {
               type='button'
               aria-pressed={stems[name].on}
               onClick={() => onStems(toggle(stems, name))}
-              className={`flex h-14 min-w-0 flex-col items-center justify-center gap-[3px] rounded-xl font-semibold ${stems[name].on ? ON : OFF}`}>
+              className={`flex h-14 min-w-0 flex-col items-center justify-center gap-[3px] rounded-xl short:h-11 short:gap-0 font-semibold ${stems[name].on ? ON : OFF}`}>
               <Icon aria-hidden size={22} />
               {/* Los botones tienen un tamaño de letra general: el chico va adentro. */}
               <span className='text-[12px] leading-4'>{label}</span>

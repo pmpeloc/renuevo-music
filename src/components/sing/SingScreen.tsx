@@ -434,7 +434,7 @@ export default function SingScreen({ song, chart, original, opening, asInService
   const stems = { stems: choice.stems, onStems: (stems: Choice['stems']) => choose({ ...choice, stems }) };
   const outlets = { sides: choice.sides, onSides: (sides: Choice['sides']) => choose({ ...choice, sides }), mix, onMix: changeMix };
   const drumming = !onVideo && sounding && Boolean(written) && !noPercussion && (mix.cajon || mix.shaker) && percussionLoad !== 'failed';
-  // Cuando solo dice en qué tono la canta, le deja su lugar a la percusión.
+  // Cuando solo dice en qué tono la canta, le deja su lugar a la percusión, y en Multitrack a los instrumentos.
   const keySettled = key === confirmed && keySave === null;
 
   const leaving = (
@@ -560,7 +560,7 @@ export default function SingScreen({ song, chart, original, opening, asInService
           {onVideo && <StemBar {...stems} />}
           {drumming && <PercussionBar cajon={mix.cajon} shaker={mix.shaker} now={percussion} loading={percussionLoad === 'loading'} muted={muted} onMute={mute} />}
           {multitrack && <OnAirBar {...multitrack} onStart={() => control?.start(firstName(profile.name), () => feed.current!())} onFollow={stop} />}
-          {mine && !(drumming && keySettled) && (
+          {mine && !((drumming || (multitrack && sounding)) && keySettled) && (
             <SingKeyBar
               day={shortDay(mine.date)}
               trying={key}

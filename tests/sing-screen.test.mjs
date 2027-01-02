@@ -261,7 +261,7 @@ test('probar tonos es privado: solo confirmar lo guarda en el servicio y avisa a
   assert.match(confirm, /changeServiceKey\([\s\S]*if \(result\) return false;[\s\S]*notifyTeam\(/);
   const move = screen.slice(screen.indexOf('function changeKey('), screen.indexOf('async function confirmKey'));
   assert.doesNotMatch(move, /changeServiceKey|notifyTeam|confirmKey/);
-  assert.match(screen, /\{mine && !\(drumming && keySettled\) && \(\s*<SingKeyBar/);
+  assert.match(screen, /\{mine && !\(\(drumming \|\| \(multitrack && sounding\)\) && keySettled\) && \(\s*<SingKeyBar/);
 });
 
 test('lo cantado no se guarda ni se manda: las pantallas llegan al micrófono solo por `useListener`', () => {

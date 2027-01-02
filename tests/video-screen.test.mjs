@@ -51,6 +51,17 @@ test('mientras baja la banda del video se puede parar; con el teclado el botón 
   assert.match(read('SingDock.tsx'), /disabled=\{locked\}/);
 });
 
+test('con el celular acostado los controles van al costado, y la letra usa todo el alto', () => {
+  assert.match(frame, /short:flex-row/);
+  assert.match(frame, /short:w-\[272px\]/);
+  assert.match(frame, /short:max-w-none/);
+  assert.match(frame, /short:flex-col-reverse/);
+  assert.match(mix, /grid-cols-6 gap-1 short:grid-cols-3/);
+  assert.match(read('SingDock.tsx'), /short:grid-cols-\[1fr_auto\]/);
+  // El que sigue tiene una sola línea: abajo molesta menos que una columna.
+  assert.match(read('FollowScreen.tsx'), /<SingFrame[^]*?\n\s+slim/);
+});
+
 test('al cambiar de banda, «Callar» vuelve a empezar', () => {
   assert.match(screen.match(/function changeSource[\s\S]*?\n {2}\}/)[0], /setMuted\(false\)/);
 });

@@ -14,6 +14,8 @@ type SingFrameProps = {
   strip?: ReactNode;
   /** La barra de abajo. */
   dock?: ReactNode;
+  /** La barra es de una sola línea: queda abajo también con el celular acostado. */
+  slim?: boolean;
   /** Al costado, solo en pantallas anchas. */
   aside?: ReactNode;
   children: ReactNode;
@@ -26,22 +28,33 @@ export const backText = (backHref: string) => {
 };
 
 /** La pantalla entera, sin el menú: la letra se queda con todo el lugar que se pueda. */
-export default function SingFrame({ title = '', backHref = '/cantar', details, onSettings, strip, dock, aside, children }: SingFrameProps) {
+export default function SingFrame({ title = '', backHref = '/cantar', details, onSettings, strip, dock, slim = false, aside, children }: SingFrameProps) {
   return (
     <div className='fixed inset-0 flex flex-col bg-bg'>
       <PlayHeader backHref={backHref} backLabel={backText(backHref)} title={title} details={details} onView={onSettings}>
         {strip}
       </PlayHeader>
-      <div className='flex min-h-0 flex-1'>
-        <main
-          className={`mx-auto flex min-h-0 w-full max-w-[640px] flex-1 flex-col gap-3 overflow-y-auto px-3 pt-2 ${
-            dock ? '' : 'pb-[max(16px,env(safe-area-inset-bottom))]'
-          }`}>
-          {children}
-        </main>
-        {aside && <aside className='hidden w-[312px] shrink-0 overflow-y-auto border-l border-border p-5 lg:block'>{aside}</aside>}
+      {/* Con el celular acostado los controles pasan al costado: la letra se queda con todo el alto. */}
+      <div className={`flex min-h-0 flex-1 flex-col ${slim ? '' : 'short:flex-row'}`}>
+        <div className='flex min-h-0 min-w-0 flex-1'>
+          <main
+            className={`mx-auto flex min-h-0 w-full max-w-[640px] flex-1 flex-col gap-3 overflow-y-auto px-3 pt-2 short:max-w-none ${
+              dock ? '' : 'pb-[max(16px,env(safe-area-inset-bottom))]'
+            }`}>
+            {children}
+          </main>
+          {aside && <aside className='hidden w-[312px] shrink-0 overflow-y-auto border-l border-border p-5 lg:block'>{aside}</aside>}
+        </div>
+        {dock &&
+          (slim ? (
+            dock
+          ) : (
+            // Al revés: si no entra todo, lo que se ve primero es el botón de empezar.
+            <div className='shrink-0 short:flex short:w-[272px] short:flex-col-reverse short:overflow-y-auto short:border-l short:border-border short:bg-surface-2'>
+              <div>{dock}</div>
+            </div>
+          ))}
       </div>
-      {dock}
     </div>
   );
 }

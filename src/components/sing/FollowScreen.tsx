@@ -58,7 +58,7 @@ export default function FollowScreen(props: FollowScreenProps) {
 
   if (loaded && 'song' in loaded && loaded.status === 'ready' && loaded.track) return <Following {...props} loaded={loaded} />;
   return (
-    <SingFrame title={live.title} backHref={backHref} dock={<FollowBar {...props} />}>
+    <SingFrame slim title={live.title} backHref={backHref} dock={<FollowBar {...props} />}>
       {loaded ? (
         <EmptyState
           title='No se pudo abrir la canción'
@@ -162,6 +162,7 @@ function Following({ loaded, ...props }: FollowScreenProps & { loaded: Song }) {
 
   return (
     <SingFrame
+      slim
       title={song.title}
       backHref={backHref}
       onSettings={() => setSettings(true)}
