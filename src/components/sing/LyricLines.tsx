@@ -18,7 +18,8 @@ type LyricLinesProps = {
   size: number;
   /** Si es de solo música, los compases que le quedan. */
   rest: number | null;
-  onSing: (line: number) => void;
+  /** Sin esto solo se mira. */
+  onSing?: (line: number) => void;
   painter: Ref<Painter>;
 };
 
@@ -85,14 +86,15 @@ export default function LyricLines({ lines, current, chords, size, rest, onSing,
   }, [current]);
 
   return (
-    <div ref={box} role='group' aria-label='Letra: tocá una línea para cantar desde ahí' className='no-scrollbar relative min-h-[140px] flex-1 overflow-y-auto pb-[30%]'>
+    <div ref={box} role='group' aria-label={onSing ? 'Letra: tocá una línea para cantar desde ahí' : 'Letra'} className='no-scrollbar relative min-h-[140px] flex-1 overflow-y-auto pb-[30%]'>
       {lines.map(({ text, part, music, cuts }, i) => (
         <button
           key={i}
           type='button'
           aria-label={chords && !music ? [part, text].filter(Boolean).join(': ') : undefined}
           aria-current={i === current ? 'true' : undefined}
-          onClick={() => onSing(i)}
+          disabled={!onSing}
+          onClick={() => onSing?.(i)}
           className={`my-[3px] block w-full rounded-[14px] border-2 px-3 py-[7px] text-left transition-colors focus-visible:-outline-offset-2 motion-reduce:transition-none ${
             i === current ? 'border-brand bg-tint text-text' : 'border-transparent text-muted hover:bg-surface'
           }`}>

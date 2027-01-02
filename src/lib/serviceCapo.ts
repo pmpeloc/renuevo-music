@@ -1,4 +1,5 @@
 import { MAX_CAPO } from './capo.ts';
+import { settingChanged } from './settingsSync.ts';
 
 const KEY = 'renuevo:capo-servicio';
 type Storage = Pick<globalThis.Storage, 'getItem' | 'setItem'>;
@@ -24,6 +25,7 @@ export function setServiceCapo(profileId: string, itemId: string, capo: number, 
   const capos = { ...loadServiceCapos(profileId, storage), [itemId]: capo };
   try {
     storage.setItem(KEY, JSON.stringify({ ...Object(JSON.parse(storage.getItem(KEY) ?? '{}')), [profileId]: capos }));
+    settingChanged();
   } catch {
     // Sin lugar o en modo privado: vale hasta cerrar.
   }

@@ -1,3 +1,4 @@
+import { settingChanged } from '../settingsSync.ts';
 import type { Mix } from './sound.ts';
 
 export const MIX_KEY = 'renuevo:cantar';
@@ -43,6 +44,7 @@ export function loadMix(profileId: string, storage: Storage = localStorage): Mix
 export function saveMix(profileId: string, mix: Mix, storage: Storage = localStorage): void {
   try {
     storage.setItem(keyOf(profileId), JSON.stringify(mix));
+    settingChanged();
   } catch {
     // Sin lugar o en modo privado: vale hasta cerrar.
   }

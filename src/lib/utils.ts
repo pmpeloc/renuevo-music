@@ -1,5 +1,6 @@
 import type { ServiceType } from '../types/index.ts';
 import { SERVICE_LABELS } from '../types/index.ts';
+import { settingChanged } from './settingsSync.ts';
 
 // ============================================================
 // CONSTANTES DE FECHA EN ESPAÑOL
@@ -241,7 +242,7 @@ export function getInitials(name: string): string {
 // LOCAL STORAGE — sesión de perfil activo
 // ============================================================
 
-const PROFILE_KEY = 'renuevo_active_profile_id';
+export const PROFILE_KEY = 'renuevo_active_profile_id';
 
 export function getActiveProfileId(): string | null {
   if (typeof window === 'undefined') return null;
@@ -250,6 +251,7 @@ export function getActiveProfileId(): string | null {
 
 export function setActiveProfileId(id: string): void {
   localStorage.setItem(PROFILE_KEY, id);
+  settingChanged();
 }
 
 export function clearActiveProfileId(): void {

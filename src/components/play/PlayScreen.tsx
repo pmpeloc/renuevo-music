@@ -10,6 +10,7 @@ import Skeleton from '@/components/ui/Skeleton';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useCapos } from '@/hooks/useCapos';
 import { usePlayList, type PlayItem } from '@/hooks/usePlayList';
+import { useSettingsArrived } from '@/hooks/useSettingsArrived';
 import { useWakeLock } from '@/hooks/useWakeLock';
 import { parseChart } from '@/lib/chart';
 import { editHref, playHref } from '@/lib/chartLinks';
@@ -57,6 +58,7 @@ export default function PlayScreen({ profileId, serviceId, itemId, songId }: Pla
   const { list, failed, retry, saveRoute, approve, live } = usePlayList(serviceId, songId, profileId);
   const { capoFor, changeCapo } = useCapos(profileId);
   const [prefs, setPrefs] = useState(() => loadPrefs());
+  useSettingsArrived(() => setPrefs(loadPrefs()));
   // El aviso que no se pudo deshacer porque hubo otro cambio después.
   const [late, setLate] = useState<{ id: string; n: number } | null>(null);
   useWakeLock();

@@ -68,6 +68,22 @@ test('espera a tener unos segundos, y arranca un compás antes de la voz', async
   band.stop();
 });
 
+test('dice por dónde va lo que se escucha; parada, nada', async (t) => {
+  const { band, pass, contexts } = stage(t);
+  assert.equal(band.position(), null);
+  await band.play(arrangement, 0, { ...state, bpm: 30 }, 60);
+  await pass(1);
+  const before = band.position();
+  assert.equal(before.speed, 0.5);
+  await pass(3);
+  assert.ok(Math.abs(band.position().at - before.at - 1.5) < 0.03);
+  const now = band.position().at;
+  contexts.at(-1).outputLatency = 0.2;
+  assert.ok(Math.abs(now - band.position().at - 0.1) < 1e-6, 'lo que tarda en salir por el parlante se descuenta');
+  band.stop();
+  assert.equal(band.position(), null);
+});
+
 test('tocar una línea empieza ahí y no repite lo de antes', async (t) => {
   const { band, places, seen, pass } = stage(t);
   await band.play(arrangement, 1, state, 60);

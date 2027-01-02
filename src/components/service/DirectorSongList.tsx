@@ -13,6 +13,9 @@ type DirectorSongListProps = {
   songs: ServiceSong[];
   /** Canciones con acordes; `null` si no se sabe. */
   chartedSongs: Set<string> | null;
+  /** Las que tienen los instrumentos del video por separado. */
+  tracked: Set<string>;
+  onPlay: (song: ServiceSong) => void;
   emptyText: string;
   /** Sin onAdd la lista es de solo edición (canciones sin director asignado). */
   onAdd?: () => void;
@@ -26,6 +29,8 @@ export default function DirectorSongList({
   profile,
   songs,
   chartedSongs,
+  tracked,
+  onPlay,
   emptyText,
   onAdd,
   onEdit,
@@ -61,6 +66,7 @@ export default function DirectorSongList({
                 layout='row'
                 hasChart={chartedSongs && chartedSongs.has(song.song_id)}
                 onEdit={() => onEdit(song)}
+                onPlay={tracked.has(song.song_id) ? () => onPlay(song) : undefined}
               />
             ))}
           </ol>
@@ -96,6 +102,7 @@ export default function DirectorSongList({
                   layout='table'
                   hasChart={chartedSongs && chartedSongs.has(song.song_id)}
                   onEdit={() => onEdit(song)}
+                onPlay={tracked.has(song.song_id) ? () => onPlay(song) : undefined}
                 />
               ))}
             </tbody>

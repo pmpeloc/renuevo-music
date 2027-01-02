@@ -1,3 +1,4 @@
+import { settingChanged } from '../../settingsSync.ts';
 import { clickLevels, DEFAULT_MIX } from '../mix.ts';
 import type { Mix } from '../sound.ts';
 import type { Levels, Side } from './engine.ts';
@@ -45,6 +46,7 @@ export function loadChoice(profileId: string, storage: Storage = localStorage): 
 export function saveChoice(profileId: string, choice: Choice, storage: Storage = localStorage): void {
   try {
     storage.setItem(`${KEY}:${profileId}`, JSON.stringify(choice));
+    settingChanged();
   } catch {
     // Sin lugar o en modo privado: vale hasta cerrar.
   }

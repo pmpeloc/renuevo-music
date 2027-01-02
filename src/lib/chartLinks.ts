@@ -15,6 +15,9 @@ export function singHref({ songId, serviceId, itemId }: ChartPlace): string {
   })}`;
 }
 
+/** Con la banda del video, en un servicio: suena acá o sigue al que transmite. */
+export const multitrackHref = (place: ChartPlace) => `${singHref(place)}&modo=multitrack`;
+
 export function editHref({ songId, serviceId, itemId }: ChartPlace): string {
   return `/acordes?${new URLSearchParams({
     cancion: songId,

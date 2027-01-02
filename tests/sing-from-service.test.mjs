@@ -43,7 +43,7 @@ test('vuelve a la lista del servicio, también mientras carga', () => {
 test('el tono y lo que se confirma son los de ese servicio, no los del próximo', () => {
   assert.match(loader, /itemId \? loadTimeInService\(itemId, songId, profileId\) : loadNextTime\(songId, profileId, today\)/);
   assert.match(loader, /const next = time && time\.date >= today \? time : null/);
-  assert.match(screen, /mine \|\| asInService \? opening : /);
+  assert.match(screen, /mine \|\| asInService \|\| multitrack \? opening : /);
 });
 
 test('al editar los acordes se vuelve al servicio', () => {

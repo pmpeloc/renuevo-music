@@ -8,7 +8,11 @@ import type { Beat, Levels, VideoEvent } from './engine.ts';
 import type { Track } from './store.ts';
 import { beatsIn, cuesOf, startOf, type Cue } from './timeline.ts';
 
-export type VideoBand = Pick<Band, 'play' | 'update' | 'stop' | 'close'> & { levels(next: Levels): void };
+export type VideoBand = Pick<Band, 'play' | 'update' | 'stop' | 'close'> & {
+  levels(next: Levels): void;
+  /** Por qué segundo del video va lo que se está escuchando, y a qué velocidad. `null`: no suena. */
+  position(): { at: number; speed: number } | null;
+};
 /** `onWait`: se quedó sin canción bajada y espera. Cuando sigue, vuelve `onStart`. */
 type Options = Omit<BandOptions, 'onPercussion' | 'onPercussionLoad'> & { onWait?(): void };
 
@@ -286,6 +290,12 @@ export function createVideoBand(o: Options, track: Track, levels: Levels, given:
     levels(next) {
       volumes = next;
       remote?.send({ type: 'video', event: { type: 'levels', levels: next } });
+    },
+    position() {
+      if (!song?.playing || !stage) return null;
+      const heard = stage.context.currentTime - (stage.context.outputLatency || 0);
+      const { speed } = song.anchors.findLast((anchor) => anchor.time <= heard) ?? song.anchors[0];
+      return { at: positionAt(song, heard), speed };
     },
     stop: () => shut(QUICK),
     close() {

@@ -20,6 +20,13 @@ export function loadTrack(songId: string, client: Client = supabase, patience = 
   return Promise.race([read(songId, client), new Promise<null>((done) => setTimeout(done, patience, null))]);
 }
 
+/** Cuáles de estas canciones tienen pistas. Si no se puede saber, ninguna: se tocan como siempre. */
+export async function loadTracked(songIds: string[], client: Pick<SupabaseClient, 'from'> = supabase): Promise<Set<string>> {
+  if (!songIds.length) return new Set();
+  const { data } = await client.from('song_stems').select('song_id').in('song_id', songIds);
+  return new Set((data ?? []).map(({ song_id }) => song_id as string));
+}
+
 async function read(songId: string, client: Client): Promise<Track | null> {
   const { data, error } = await client.from('song_stems').select('*').eq('song_id', songId).maybeSingle();
   if (error || !data || !Array.isArray(data.grid) || data.grid.length < 2) return null;

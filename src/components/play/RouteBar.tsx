@@ -12,7 +12,8 @@ type RouteBarProps = {
   names: ViewPrefs['sections'];
   /** Qué lugar del recorrido se está tocando. */
   active: number;
-  onGo: (index: number) => void;
+  /** Sin esto solo muestra por dónde va. */
+  onGo?: (index: number) => void;
   /** Cambiar el orden solo para este servicio. Desde el catálogo no hay servicio y no aparece. */
   onEdit?: () => void;
 };
@@ -40,7 +41,8 @@ export default function RouteBar({ sections, route, names, active, onGo, onEdit 
                   aria-label={title}
                   aria-current={i === active ? 'true' : undefined}
                   title={title}
-                  onClick={() => onGo(i)}
+                  disabled={!onGo}
+                  onClick={() => onGo?.(i)}
                   className={`relative h-7 w-full rounded-[7px] border ${names === 'short' ? 'px-1' : 'px-2.5'} text-xs font-semibold whitespace-nowrap after:absolute after:-inset-x-0.5 after:-inset-y-2 after:content-[''] ${
                     i === active ? 'border-button bg-button text-white' : 'border-border bg-surface text-muted hover:text-text'
                   }`}>

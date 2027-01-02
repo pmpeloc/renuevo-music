@@ -1,4 +1,6 @@
 import type { Notation } from './chords.ts';
+import { settingChanged } from './settingsSync.ts';
+import { PROFILE_KEY } from './utils.ts';
 
 export type ViewPrefs = {
   /** `null`: según el ancho de la pantalla. */
@@ -58,11 +60,17 @@ const inRange = (value: unknown, { min, max }: Range): value is number =>
   Number.isInteger(value) && (value as number) >= min && (value as number) <= max;
 const oneOf = <T extends string>(value: unknown, options: readonly T[]): value is T => options.includes(value as T);
 
-/** Las preferencias de este dispositivo. Lo dañado o de otra época vuelve a su valor inicial, campo por campo. */
+/** Las de quien está usando el dispositivo. */
+const keyOf = (storage: Storage) => {
+  const profileId = storage.getItem(PROFILE_KEY);
+  return profileId ? `${VIEW_KEY}:${profileId}` : VIEW_KEY;
+};
+
+/** Cómo lee esta persona; si todavía no eligió, lo que tenía el dispositivo. Lo dañado o de otra época vuelve a su valor inicial, campo por campo. */
 export function loadPrefs(storage: Storage = localStorage): ViewPrefs {
   let saved: Partial<Record<keyof ViewPrefs, unknown>>;
   try {
-    saved = Object(JSON.parse(storage.getItem(VIEW_KEY) ?? '{}'));
+    saved = Object(JSON.parse(storage.getItem(keyOf(storage)) ?? storage.getItem(VIEW_KEY) ?? '{}'));
   } catch {
     return DEFAULT_PREFS;
   }
@@ -83,7 +91,8 @@ export function loadPrefs(storage: Storage = localStorage): ViewPrefs {
 
 export function savePrefs(prefs: ViewPrefs, storage: Storage = localStorage): void {
   try {
-    storage.setItem(VIEW_KEY, JSON.stringify(prefs));
+    storage.setItem(keyOf(storage), JSON.stringify(prefs));
+    settingChanged();
   } catch {
     // Sin lugar o en modo privado: vale hasta cerrar.
   }

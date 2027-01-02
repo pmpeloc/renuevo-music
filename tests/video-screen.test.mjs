@@ -11,7 +11,7 @@ test('sin pistas, o si cambiaron los acordes con que se midieron, no aparece nad
   assert.match(screen, /const video = track && written && track\.signature === print \? track : null;/);
   // Lo nuevo cuelga siempre de `video`.
   assert.match(screen, /const onVideo = video !== null && /);
-  assert.match(screen, /const picker = video && <SourcePicker /);
+  assert.match(screen, /const picker = video && !multitrack && <SourcePicker /);
   assert.match(screen, /aside=\{\s*video && \(/);
   assert.match(screen, /\{onVideo && <StemBar /);
   assert.equal(screen.match(/<StemRows /g).length, 2);

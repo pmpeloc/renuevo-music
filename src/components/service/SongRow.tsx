@@ -15,10 +15,12 @@ type SongRowProps = {
   onEdit: () => void;
   /** `null`: no se sabe si tiene acordes. */
   hasChart: boolean | null;
+  /** La canción tiene pistas: Play pregunta cómo tocarla. */
+  onPlay?: () => void;
   layout: 'row' | 'table';
 };
 
-export default function SongRow({ song, index, onEdit, hasChart, layout }: SongRowProps) {
+export default function SongRow({ song, index, onEdit, hasChart, onPlay, layout }: SongRowProps) {
   const title = song.song?.title ?? 'Canción';
   const artist = song.song?.artist;
   const place = { songId: song.song_id, serviceId: song.service_id, itemId: song.id };
@@ -48,7 +50,7 @@ export default function SongRow({ song, index, onEdit, hasChart, layout }: SongR
         </td>
         <td className='w-46 py-1.5 pr-2 align-middle'>
           <div className='flex items-center justify-end'>
-            <ChartAction title={title} place={place} hasChart={hasChart} />
+            <ChartAction title={title} place={place} hasChart={hasChart} onPlay={onPlay} />
             <SingAction title={title} place={place} hasChart={hasChart} />
             {youtubeUrl && <VideoButton url={youtubeUrl} title={title} />}
             <IconButton label={`Editar «${title}»`} icon={Pencil} onClick={onEdit} />
@@ -80,7 +82,7 @@ export default function SongRow({ song, index, onEdit, hasChart, layout }: SongR
       </button>
       {youtubeUrl && <VideoButton url={youtubeUrl} title={title} />}
       <SingAction title={title} place={place} hasChart={hasChart} />
-      <ChartAction title={title} place={place} hasChart={hasChart} labelClass='hidden pr-2 sm:inline' />
+      <ChartAction title={title} place={place} hasChart={hasChart} onPlay={onPlay} labelClass='hidden pr-2 sm:inline' />
     </li>
   );
 }

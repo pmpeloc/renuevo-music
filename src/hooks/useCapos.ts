@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { capoOf, loadCapos, mergeCapos, setCapo, syncCapos } from '@/lib/capo';
 import { loadServiceCapos, setServiceCapo } from '@/lib/serviceCapo';
 import { supabase } from '@/lib/supabase';
+import { useSettingsArrived } from './useSettingsArrived';
 
 /**
  * El capo de cada canción para este perfil: primero el del teléfono, después el del servidor.
@@ -11,6 +12,7 @@ import { supabase } from '@/lib/supabase';
 export function useCapos(profileId: string) {
   const [capos, setCapos] = useState(() => loadCapos(profileId));
   const [guest, setGuest] = useState(() => loadServiceCapos(profileId));
+  useSettingsArrived(() => setGuest(loadServiceCapos(profileId)));
   // Los envíos van de a uno: si dos se cruzan, podría quedar guardado el más viejo.
   const queue = useRef(Promise.resolve());
 

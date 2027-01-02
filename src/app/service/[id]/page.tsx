@@ -4,6 +4,8 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { useActiveProfile } from '@/hooks/useActiveProfile';
+import { useAir } from '@/hooks/useAir';
+import { loadTracked } from '@/lib/sing/video/store';
 import {
   Service,
   ServiceMember,
@@ -32,6 +34,8 @@ import TeamPanel from '@/components/service/TeamPanel';
 import EditTeamSheet from '@/components/service/EditTeamSheet';
 import { saveTeamChanges, type TeamEdit, type TeamSave, type TeamStore } from '@/lib/teamChanges';
 import DirectorSongList from '@/components/service/DirectorSongList';
+import AirNotice from '@/components/service/AirNotice';
+import PlayChoice from '@/components/service/PlayChoice';
 import HowTheySang from '@/components/service/HowTheySang';
 import CopyListDialog from '@/components/service/CopyListDialog';
 import ServiceNotice from '@/components/service/ServiceNotice';
@@ -159,6 +163,10 @@ function ServiceDetail({ id }: { id: string }) {
   const [{ notice, loaded, failed }, setStatus] = useState<ServiceStatus>({ notice: null, loaded: false, failed: false });
   const loading = !loaded && !failed;
   const watchRef = useRef<ServiceWatch | null>(null);
+  const { air, control } = useAir(id);
+  // Las que tienen pistas, y la que están por tocar.
+  const [tracked, setTracked] = useState<Set<string>>(new Set());
+  const [playing, setPlaying] = useState<ServiceSong | null>(null);
 
   const [songEditor, setSongEditor] = useState<SongEditor | null>(null);
   const [showEditTeam, setShowEditTeam] = useState(false);
@@ -173,6 +181,18 @@ function ServiceDetail({ id }: { id: string }) {
   const [copyError, setCopyError] = useState<string | undefined>();
 
   useEffect(keepPlayPage, []);
+
+  const songIds = [...new Set(songs.map(({ song_id }) => song_id))].sort().join();
+  useEffect(() => {
+    let cancelled = false;
+    loadTracked(songIds ? songIds.split(',') : []).then(
+      (found) => !cancelled && setTracked(found),
+      () => {},
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [songIds]);
 
   // ── Cargar datos y mantenerlos al día ── (cuándo se relee y cuándo se avisa está en `serviceWatch.ts`)
   useEffect(() => {
@@ -508,6 +528,7 @@ function ServiceDetail({ id }: { id: string }) {
 
             <div className='flex min-w-0 flex-col gap-5'>
               <ServiceNotice notice={notice} onRetry={() => watchRef.current?.retry()} />
+              <AirNotice air={air} onStop={control.stop} />
               {directors.length === 0 ? (
                 <section className='rounded-[20px] border border-border bg-surface'>
                   <EmptyState
@@ -531,6 +552,8 @@ function ServiceDetail({ id }: { id: string }) {
                       profile={member.profile}
                       songs={songs.filter((s) => s.profile_id === member.profile_id)}
                       chartedSongs={chartedSongs}
+                      tracked={tracked}
+                      onPlay={setPlaying}
                       emptyText={isMe ? 'Todavía no cargaste canciones. Tocá «Agregar».' : 'Sin canciones todavía.'}
                       onAdd={() => setSongEditor({ profileId: member.profile_id, song: null })}
                       onEdit={(song) => setSongEditor({ profileId: member.profile_id, song })}
@@ -546,6 +569,8 @@ function ServiceDetail({ id }: { id: string }) {
                   warning
                   songs={orphanSongs}
                   chartedSongs={chartedSongs}
+                  tracked={tracked}
+                  onPlay={setPlaying}
                   emptyText=''
                   onEdit={(song) => setSongEditor({ profileId: song.profile_id, song })}
                 />
@@ -558,6 +583,15 @@ function ServiceDetail({ id }: { id: string }) {
           </div>
         </div>
       </div>
+
+      {playing && (
+        <PlayChoice
+          title={playing.song?.title ?? 'Canción'}
+          place={{ songId: playing.song_id, serviceId: id, itemId: playing.id }}
+          sender={air.live && !air.mine ? firstName(air.live.name) || 'Otro dispositivo' : null}
+          onClose={() => setPlaying(null)}
+        />
+      )}
 
       {showEditTeam && (
         <EditTeamSheet

@@ -1,6 +1,7 @@
 'use client';
 import { Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
+import Multitrack from '@/components/sing/Multitrack';
 import SingFrame, { SingLoading } from '@/components/sing/SingFrame';
 import SingSong from '@/components/sing/SingSong';
 import SongPicker from '@/components/sing/SongPicker';
@@ -32,6 +33,7 @@ function Cantar() {
   const backHref = from ? `/service/${encodeURIComponent(from.serviceId)}` : undefined;
   if (!profile) return loading(backHref);
 
+  if (songId && backHref && from && params.get('modo') === 'multitrack') return <Multitrack songId={songId} from={from} profile={profile} backHref={backHref} />;
   return songId ? (
     <SingSong key={songId} songId={songId} asked={params.get('tono')} profile={profile} from={from} backHref={backHref} />
   ) : (

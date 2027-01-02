@@ -11,12 +11,15 @@ import Button from '@/components/ui/Button';
 import Sheet from '@/components/ui/Sheet';
 import { useCapos } from '@/hooks/useCapos';
 import { useKeyFacts } from '@/hooks/useKeyFacts';
+import { useSettingsArrived } from '@/hooks/useSettingsArrived';
 import { useLeaveGuard } from '@/hooks/useLeaveGuard';
 import { useWakeLock } from '@/hooks/useWakeLock';
 import { saveAudioHealth, type AudioHealth } from '@/lib/audioHealth';
 import type { Chart } from '@/lib/chart';
 import { editHref, type ChartPlace } from '@/lib/chartLinks';
 import { isMinor, shiftKey } from '@/lib/chords';
+import type { Air, Given, ServiceAir } from '@/lib/live/air';
+import { slideAt, slidesOf } from '@/lib/live/state';
 import { notifyTeam } from '@/lib/notifyTeam';
 import { bothNames, keyName } from '@/lib/playView';
 import { resolveRoute } from '@/lib/route';
@@ -38,6 +41,7 @@ import { firstName, formatDate } from '@/lib/utils';
 import { SIZE_RANGE, loadPrefs, savePrefs, type ViewPrefs } from '@/lib/viewPrefs';
 import { updateAttempt } from '@/lib/voiceStore';
 import type { MusicalKey, Profile, SongTempo } from '@/types';
+import AirBar from './AirBar';
 import FindKey from './FindKey';
 import FixTiming from './FixTiming';
 import FoundKey from './FoundKey';
@@ -52,6 +56,9 @@ import { SourcePicker, StemBar, StemRows } from './VideoMix';
 
 /** Lo guardado para todos: `null` si nadie guardó nada; `failed` si no se pudo leer. */
 export type SavedTempo = (Pick<SongTempo, 'bpm' | 'timing'> & Partial<Pick<SongTempo, 'ready_at'>>) | null | 'failed';
+
+/** La transmisión del servicio. `onSolo`: está sonando acá sin transmitir. */
+export type OnAir = { air: Air; control: ServiceAir; onSolo: (solo: boolean) => void };
 
 type SingScreenProps = {
   song: SongInfo;
@@ -77,7 +84,12 @@ type SingScreenProps = {
   /** Empieza cantando, para sacar el tono. */
   finding?: boolean;
   backHref?: string;
+  /** En un servicio, con la banda del video y nada más. */
+  multitrack?: OnAir;
 };
+
+/** Cuándo se nota un cambio de velocidad: lo que ya está calculado sale igual. */
+const SPEED_HEARD = 900;
 
 const CONTENT = [
   ['both', 'Letra y acordes'],
@@ -104,14 +116,14 @@ const NO_PERCUSSION = {
   tempo: 'Para sumar percusión, marcá el tempo en «Corregir tiempos».',
 };
 
-export default function SingScreen({ song, chart, original, opening, asInService, place, last, keyFailed, next, tempo, track = null, profile, finding = false, backHref = '/cantar' }: SingScreenProps) {
+export default function SingScreen({ song, chart, original, opening, asInService, place, last, keyFailed, next, tempo, track = null, profile, finding = false, backHref = '/cantar', multitrack }: SingScreenProps) {
   const profileId = profile.id;
   // La dirige esta persona: su capo es el mismo acá y en el servicio, y el tono lo confirma acá.
   const mine = next?.mine ? next : null;
   const guestItem = next && !next.mine ? next.id : null;
 
   const [saved, setSaved] = useState(tempo);
-  const [key, setKey] = useState(() => (mine || asInService ? opening : rememberedKey(profileId, song.id, opening)));
+  const [key, setKey] = useState(() => (mine || asInService || multitrack ? opening : rememberedKey(profileId, song.id, opening)));
   // El que ya ve el equipo. Mientras prueba otros, no cambia.
   const [confirmed, setConfirmed] = useState(mine?.key ?? null);
   const [keySave, setKeySave] = useState<'saving' | 'gone' | 'failed' | null>(null);
@@ -156,7 +168,7 @@ export default function SingScreen({ song, chart, original, opening, asInService
   const print = useMemo(() => printOf(chart, route, known?.timing ?? null), [chart, route, known]);
   // La letra va por los tiempos medidos en el video: si cambiaron los acordes, su duración o el orden, ya no coinciden.
   const video = track && written && track.signature === print ? track : null;
-  const onVideo = video !== null && choice.source === 'video';
+  const onVideo = video !== null && (Boolean(multitrack) || choice.source === 'video');
   const minor = isMinor(key);
   const arrangement = useMemo(() => written ?? practice(minor), [written, minor]);
   const hints = useMemo(() => hintsOf(chart, original), [chart, original]);
@@ -210,6 +222,43 @@ export default function SingScreen({ song, chart, original, opening, asInService
     };
   }, [profileId, song.id, track]);
 
+  // ── Transmisión ── Lo que ven los demás: dónde va lo que se escucha acá, la línea y la diapositiva.
+  const control = multitrack?.control;
+  const onSolo = multitrack?.onSolo;
+  const sending = Boolean(multitrack?.air.mine);
+  const itemId = place.itemId ?? '';
+  const slides = useMemo(() => slidesOf(arrangement), [arrangement]);
+  const feed = useRef<() => Given>(null);
+  useEffect(() => {
+    feed.current = () => {
+      const heard = videoRef.current?.position() ?? null;
+      return {
+        itemId, songId: song.id, title: song.title, key, bpm, line,
+        playing: heard !== null, at: heard?.at ?? 0, speed: heard?.speed ?? 1,
+        slide: heard && slideAt(slides, line),
+      };
+    };
+    if (sending) control?.tell();
+  }, [control, sending, itemId, song.id, song.title, key, bpm, line, phase, slides]);
+  // También al pasar a otra canción: sigue transmitiendo la que se abre.
+  useEffect(() => {
+    if (!sending || !control) return;
+    control.start(firstName(profile.name), () => feed.current!());
+    return () => control.pause();
+  }, [control, sending, profile.name]);
+  useEffect(() => onSolo?.(sounding && !sending), [onSolo, sounding, sending]);
+
+  useSettingsArrived(() => {
+    setPrefs(loadPrefs());
+    const [nextMix, nextChoice] = [loadMix(profileId), loadChoice(profileId)];
+    setMix(nextMix);
+    // Mientras suena no se cambia de banda.
+    setChoice((now) => (sounding ? { ...nextChoice, source: now.source } : nextChoice));
+    tell({ mix: nextMix });
+    videoRef.current?.levels(levelsOf(nextChoice, nextMix));
+    if (!started && !mine && !asInService && !multitrack) setKey(rememberedKey(profileId, song.id, opening));
+  });
+
   /** `measured`: el tempo de la canción. Sin él no hay percusión. */
   function play(from: number, what = arrangement, tempo = bpm, measured: number | null = known?.bpm ?? null, source: Choice['source'] = onVideo ? 'video' : 'piano') {
     setPhase('loading');
@@ -244,7 +293,7 @@ export default function SingScreen({ song, chart, original, opening, asInService
   function changeKey(next: MusicalKey) {
     setKey(next);
     if (keySave === 'failed') setKeySave(null);
-    if (!mine) rememberKey(profileId, song.id, { key: next, from: opening });
+    if (!mine && !multitrack) rememberKey(profileId, song.id, { key: next, from: opening });
     tell({ key: next });
     if (sounding) void note?.({ used: next });
   }
@@ -290,11 +339,13 @@ export default function SingScreen({ song, chart, original, opening, asInService
     const next = nextBpm(bpm, songBpm, by);
     setChosenBpm(next === songBpm ? null : next);
     tell({ bpm: next });
+    setTimeout(() => control?.tell(), SPEED_HEARD);
   }
 
   function originalSpeed() {
     setChosenBpm(null);
     tell({ bpm: songBpm });
+    setTimeout(() => control?.tell(), SPEED_HEARD);
   }
 
   function changeMix(next: Mix) {
@@ -379,7 +430,7 @@ export default function SingScreen({ song, chart, original, opening, asInService
   const parts = useMemo(() => lines.flatMap(({ part }, i) => (part ? [{ id: String(i), title: part, line: i, lines: [] }] : [])), [lines]);
   const active = line === null ? -1 : parts.findLastIndex((part) => part.line <= line);
 
-  const picker = video && <SourcePicker value={choice.source} onPick={changeSource} />;
+  const picker = video && !multitrack && <SourcePicker value={choice.source} onPick={changeSource} />;
   const stems = { stems: choice.stems, onStems: (stems: Choice['stems']) => choose({ ...choice, stems }) };
   const outlets = { sides: choice.sides, onSides: (sides: Choice['sides']) => choose({ ...choice, sides }), mix, onMix: changeMix };
   const drumming = !onVideo && sounding && Boolean(written) && !noPercussion && (mix.cajon || mix.shaker) && percussionLoad !== 'failed';
@@ -508,6 +559,7 @@ export default function SingScreen({ song, chart, original, opening, asInService
         <>
           {onVideo && <StemBar {...stems} />}
           {drumming && <PercussionBar cajon={mix.cajon} shaker={mix.shaker} now={percussion} loading={percussionLoad === 'loading'} muted={muted} onMute={mute} />}
+          {multitrack && <OnAirBar {...multitrack} onStart={() => control?.start(firstName(profile.name), () => feed.current!())} onFollow={stop} />}
           {mine && !(drumming && keySettled) && (
             <SingKeyBar
               day={shortDay(mine.date)}
@@ -548,7 +600,7 @@ export default function SingScreen({ song, chart, original, opening, asInService
       <Problem problem={problem} />
       {picker && !sounding && <div className='shrink-0 lg:hidden'>{picker}</div>}
       {/* Con el piano parado: mientras suena, el lugar es de la letra. */}
-      {!sounding && <SongSource song={song} />}
+      {!sounding && !multitrack && <SongSource song={song} />}
       {found && sungIn && (
         <FoundKey
           hidden={sounding}
@@ -567,15 +619,15 @@ export default function SingScreen({ song, chart, original, opening, asInService
           onReal={async (real) => (await note?.({ real_key: real })) ?? false}
         />
       )}
-      {!sounding && facts && (
+      {!sounding && !multitrack && facts && (
         <KeyAdvice songId={song.id} facts={facts} value={key} own last={confirmed ?? last} profileId={profileId} name={(key) => keyName(key, notation)} onUse={changeKey} onMelody={reloadFacts} />
       )}
-      {!sounding && (
+      {!sounding && !multitrack && (
         <Button variant='secondary' icon={Mic} onClick={find} className='shrink-0 self-start'>
           {found ? 'Cantar de nuevo' : 'No sé mi tono'}
         </Button>
       )}
-      {!started && written && (
+      {!started && written && !multitrack && (
         <div className='shrink-0 px-1 text-[15px] leading-normal'>
           <p className='text-muted'>Escuchá el tono, esperá la cuenta y cantá. Para ir a una parte, tocala arriba o en la letra.</p>
           {next && (
@@ -659,6 +711,34 @@ export default function SingScreen({ song, chart, original, opening, asInService
       )}
       {leaving}
     </SingFrame>
+  );
+}
+
+/** Transmitir desde acá, o dejar de hacerlo. */
+function OnAirBar({ air: { live, mine, quiet }, control, onStart, onFollow }: OnAir & { onStart: () => void; onFollow: () => void }) {
+  // Otro empezó mientras acá sonaba sin transmitir.
+  if (live && !mine)
+    return (
+      <AirBar
+        on
+        text={`${firstName(live.name) || 'Otro dispositivo'} está transmitiendo`}
+        action={
+          <Button variant='ghost' className='shrink-0' onClick={onFollow}>
+            Parar y seguir
+          </Button>
+        }
+      />
+    );
+  return (
+    <AirBar
+      on={mine}
+      text={mine ? (quiet ? 'Sin conexión: los demás siguen solos' : 'Transmitiendo a los demás') : 'Suena solo acá'}
+      action={
+        <Button variant={mine ? 'ghost' : 'secondary'} className='shrink-0' onClick={mine ? control.stop : onStart}>
+          {mine ? 'Terminar' : 'Transmitir'}
+        </Button>
+      }
+    />
   );
 }
 

@@ -286,7 +286,7 @@ test('al salir cierra el sonido', () => {
 
 test('cada línea es un botón con nombre y desde ahí se canta', () => {
   assert.match(lines, /<button\s+key=\{i\}\s+type='button'/);
-  assert.match(lines, /onClick=\{\(\) => onSing\(i\)\}/);
+  assert.match(lines, /onClick=\{\(\) => onSing\?\.\(i\)\}/);
   assert.match(lines, /\{text\}/);
   assert.match(lines, /aria-current=\{i === current \? 'true' : undefined\}/);
   assert.doesNotMatch(lines, /aria-hidden/);

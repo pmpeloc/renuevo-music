@@ -5,7 +5,7 @@ import { Mic, RotateCw } from 'lucide-react';
 import Button from '@/components/ui/Button';
 import EmptyState from '@/components/ui/EmptyState';
 import { parseChart, type Chart } from '@/lib/chart';
-import { editHref } from '@/lib/chartLinks';
+import { editHref, playHref } from '@/lib/chartLinks';
 import { loadChart } from '@/lib/chartStore';
 import { resolveRoute } from '@/lib/route';
 import { arrange } from '@/lib/sing/arrange';
@@ -13,12 +13,13 @@ import { openingKey } from '@/lib/sing/choose';
 import { loadMyKey, loadNextTime, loadTimeInService, type NextTime } from '@/lib/singStore';
 import { supabase } from '@/lib/supabase';
 import { loadTrack, type Track } from '@/lib/sing/video/store';
+import { printOf } from '@/lib/sing/video/timeline';
 import { loadTempo } from '@/lib/tempoStore';
 import { toLocalDateKey } from '@/lib/utils';
 import type { MusicalKey, Profile } from '@/types';
 import SingFrame, { SingLoading, backText } from './SingFrame';
 import type { SongInfo } from './SongSource';
-import SingScreen, { type SavedTempo } from './SingScreen';
+import SingScreen, { type OnAir, type SavedTempo } from './SingScreen';
 
 type SingSongProps = {
   songId: string;
@@ -31,9 +32,11 @@ type SingSongProps = {
   finding?: boolean;
   /** La lista de donde vino. */
   backHref?: string;
+  /** Con la banda del video, para tocar en el servicio y transmitir. */
+  multitrack?: OnAir;
 };
 
-type Loaded =
+export type Loaded =
   | {
       /** Sin acordes, o con pocos, el piano no la puede acompañar. */
       status: 'ready' | 'no-chart' | 'short-chart';
@@ -57,7 +60,7 @@ const orNull = <T,>(promise: Promise<T>) => promise.then((value) => ({ value }),
 
 type Asked = Pick<SingSongProps, 'songId' | 'asked'> & { profileId: string; itemId: string | null };
 
-async function load({ songId, asked, profileId, itemId }: Asked): Promise<Loaded> {
+export async function loadSong({ songId, asked, profileId, itemId }: Asked): Promise<Loaded> {
   const today = toLocalDateKey(new Date());
   const [song, row, tempo, service, last, track] = await Promise.all([
     supabase.from('songs').select('title, artist, youtube_url').eq('id', songId).maybeSingle(),
@@ -86,13 +89,15 @@ async function load({ songId, asked, profileId, itemId }: Asked): Promise<Loaded
   const { chart } = parseChart(row.body);
   const original = row.original_key;
   const status = arrange(chart, original, resolveRoute(chart, null), null) ? 'ready' : 'short-chart';
+  // Cambiaron los acordes, el orden o los tiempos: los segundos medidos ya no valen.
+  const measured = track?.signature === printOf(chart, resolveRoute(chart, null), tempo === 'failed' ? null : (tempo?.timing ?? null)) ? track : null;
   const opening = openingKey({ asked, next: time?.key ?? null, last: last?.value ?? null, original });
   const chosen = openingKey({ asked, next: null, last: null, original }) === asked;
-  return { status, song: info, chart, original, opening, asInService: asInService(opening), last: last?.value ?? null, keyFailed: !chosen && (!service || !last), next, tempo, track };
+  return { status, song: info, chart, original, opening, asInService: asInService(opening), last: last?.value ?? null, keyFailed: !chosen && (!service || !last), next, tempo, track: measured };
 }
 
 export default function SingSong(props: SingSongProps) {
-  const { songId, asked, profile, from = null, finding = false, backHref = '/cantar' } = props;
+  const { songId, asked, profile, from = null, finding = false, backHref = '/cantar', multitrack } = props;
   const itemId = from?.itemId ?? null;
   const place = { songId, ...from };
   const profileId = profile.id;
@@ -102,7 +107,7 @@ export default function SingSong(props: SingSongProps) {
 
   useEffect(() => {
     let cancelled = false;
-    load({ songId, asked, profileId, itemId })
+    loadSong({ songId, asked, profileId, itemId })
       .catch((): Loaded => ({ status: 'error' }))
       .then((result) => {
         if (!cancelled) setLoaded(result);
@@ -111,6 +116,21 @@ export default function SingSong(props: SingSongProps) {
       cancelled = true;
     };
   }, [songId, asked, profileId, itemId, attempt]);
+
+  if (multitrack && loaded && 'song' in loaded && !loaded.track)
+    return (
+      <SingFrame title={loaded.song.title} backHref={backHref}>
+        <EmptyState
+          title='Ahora no se puede usar Multitrack'
+          description='No se pudieron leer sus pistas, o alguien cambió los acordes después de medirlas. Tocala en Modo Manual.'
+          action={
+            <Link href={playHref(place)} className='inline-flex h-11 items-center justify-center rounded-xl bg-button px-4 text-[15px] font-semibold text-white hover:brightness-110'>
+              Modo Manual
+            </Link>
+          }
+        />
+      </SingFrame>
+    );
 
   if (loaded && 'song' in loaded && (loaded.status === 'ready' || singing)) {
     const { song, chart, original, opening, asInService, last, keyFailed, next, tempo, track } = loaded;
@@ -130,6 +150,7 @@ export default function SingSong(props: SingSongProps) {
         profile={profile}
         finding={singing}
         backHref={backHref}
+        multitrack={multitrack}
       />
     );
   }

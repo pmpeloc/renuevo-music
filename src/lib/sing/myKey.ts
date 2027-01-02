@@ -1,4 +1,5 @@
 import type { MusicalKey } from '../../types/index.ts';
+import { settingChanged } from '../settingsSync.ts';
 
 const KEY = 'renuevo:cantar-tono';
 type Storage = Pick<globalThis.Storage, 'getItem' | 'setItem'>;
@@ -27,6 +28,7 @@ export function rememberKey(profileId: string, songId: string, chosen: Chosen, s
   try {
     const all = readAll(storage);
     storage.setItem(KEY, JSON.stringify({ ...all, [profileId]: { ...Object(all[profileId]), [songId]: chosen } }));
+    settingChanged();
   } catch {
     // Sin lugar o en modo privado: vale hasta cerrar.
   }
