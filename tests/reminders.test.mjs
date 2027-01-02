@@ -9,7 +9,7 @@ const { isCron, remindPending } = await import('../src/lib/reminders.ts');
 const person = (id, more = {}) => ({ id, name: id, paused_at: null, ...more });
 const todo = (id) => [{ id: 'avisos', done: true }, { id, done: false }];
 
-function world({ people, subs, steps, taken = [] }) {
+function world({ people, subs, steps, taken = [], week = [] }) {
   const sent = [];
   const marks = new Set(taken);
   return {
@@ -19,7 +19,8 @@ function world({ people, subs, steps, taken = [] }) {
       people: async () => people,
       devices: async () => subs,
       stepsFor: async ({ id }) => { if (steps[id] === 'roto') throw new Error('sin red'); return steps[id]; },
-      claim: async (ids) => ids.filter((id) => !marks.has(id) && marks.add(id)),
+      week: async () => { if (week === 'roto') throw new Error('sin red'); return week; },
+      claim: async (ids, kind) => ids.filter((id) => !marks.has(`${id}:${kind}`) && marks.add(`${id}:${kind}`)),
       send: async (to, notice) => { sent.push([to.map(({ profile_id }) => profile_id), notice]); return to.length; },
     }),
   };
@@ -51,7 +52,28 @@ test('uno por día como máximo, aunque el programador lo repita', async () => {
 test('si no se pudo leer a una persona, a las demás les llega igual', async () => {
   const w = world({ people: [person('ana'), person('beto')], subs: [sub('ana'), sub('beto')], steps: { ana: 'roto', beto: todo('canciones') } });
   assert.deepEqual(await w.run(), { people: 1, sent: 1, failed: 1 });
-  assert.deepEqual([...w.marks], ['beto']);
+  assert.deepEqual([...w.marks], ['beto:pendientes']);
+});
+
+const list = (id) => ({ id, kind: 'lista', notice: { title: 'Falta tu lista', body: 'Dirigís', url: '/service/j' } });
+
+test('a quien hoy le toca un aviso de la semana no le llega además el diario, ni si el programador se repite', async () => {
+  const w = world({ people: [person('ana'), person('beto')], subs: [sub('ana'), sub('beto')], steps: { ana: todo('voz'), beto: todo('voz') }, week: [list('ana')] });
+  assert.deepEqual(await w.run(), { people: 2, sent: 2, failed: 0 });
+  assert.deepEqual(w.sent.map(([to, { title }]) => [to[0], title]).sort(), [['ana', 'Falta tu lista'], ['beto', 'Lo que te falta']]);
+  assert.deepEqual(await w.run(), { people: 0, sent: 0, failed: 0 });
+  assert.equal(w.sent.length, 2);
+});
+
+test('a quien no tiene los avisos activados no se le anota como mandado', async () => {
+  const w = world({ people: [person('ana')], subs: [], steps: {}, week: [list('ana')] });
+  assert.deepEqual(await w.run(), { people: 0, sent: 0, failed: 0 });
+  assert.equal(w.marks.size, 0);
+});
+
+test('si no se pudo leer la semana, el aviso diario sale igual', async () => {
+  const w = world({ people: [person('ana')], subs: [sub('ana')], steps: { ana: todo('voz') }, week: 'roto' });
+  assert.deepEqual(await w.run(), { people: 1, sent: 1, failed: 1 });
 });
 
 test('solo lo dispara el envío programado; sin clave cargada, nadie', () => {

@@ -101,6 +101,9 @@ En Perfil, arriba de todo. En Inicio, una tarjeta corta con lo mismo hasta compl
 
 ## Etapa 3: la semana (en producción antes del domingo 10/1)
 
+**Cambio aprobado por Misael el 2/1/2027, y es lo que se publicó:** un aviso a Alex el lunes y uno a cada quien dirige dos días antes de su servicio, solo si falta algo y en los
+horarios del aviso diario. Reemplaza la tabla de abajo; el aviso al asignar, el resumen del martes y la semana en Equipo quedan sin hacer.
+
 La semana va de lunes a domingo. Cuentan jueves, sábado y domingo general. Domingo de niños no, porque nunca tuvo directores cargados. **[propuesta]**
 
 | Cuándo | A quién | Solo si |
