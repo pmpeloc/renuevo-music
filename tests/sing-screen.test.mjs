@@ -294,7 +294,7 @@ test('cada línea es un botón con nombre y desde ahí se canta', () => {
 
 test('vuelve a la línea actual al cambiar, sin movimiento si así lo prefieren', () => {
   assert.match(lines, /scrollTo\(/);
-  assert.match(lines, /\}, \[current\]\);/);
+  assert.match(lines, /\}, \[current, follower\]\);/);
   assert.match(read('src/lib/scroll.ts'), /prefers-reduced-motion: reduce/);
 });
 

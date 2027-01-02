@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useImperativeHandle, useRef, type Ref } from 'react';
 import ChartLine, { Syllables, type ChartView } from '@/components/chart/ChartLine';
+import { useFollower } from '@/hooks/useFollower';
 import { hasWords, type Segment } from '@/lib/chart';
 import { scrollBehavior } from '@/lib/scroll';
 import type { SingLine } from '@/lib/sing/arrange';
@@ -28,6 +29,7 @@ const free = (part: string | null) => /^ministraci[oó]n/i.test(part ?? '');
 
 export default function LyricLines({ lines, current, chords, size, rest, onSing, painter }: LyricLinesProps) {
   const box = useRef<HTMLDivElement>(null);
+  const follower = useFollower(box);
 
   // Se pinta sin pasar por React: son varias sílabas por segundo.
   useImperativeHandle(painter, () => {
@@ -67,14 +69,14 @@ export default function LyricLines({ lines, current, chords, size, rest, onSing,
     };
   }, []);
 
-  // Se puede desplazar con el dedo; al cambiar de línea vuelve a la que toca, un poco más abajo del borde.
+  // Se puede desplazar con el dedo; un rato después de soltarla vuelve a la línea que toca, un poco más abajo del borde.
   // También cuando la lista cambia de alto, por ejemplo al girar el celular.
   useEffect(() => {
     const list = box.current;
     const line = current === null ? null : (list?.children[current] as HTMLElement | undefined);
     if (!list || !line) return;
     const show = () => list.scrollTo({ top: Math.max(0, line.offsetTop - list.clientHeight * 0.3), behavior: scrollBehavior() });
-    show();
+    follower.current?.follow(show);
     let height = list.clientHeight;
     const observer = new ResizeObserver(() => {
       if (list.clientHeight === height) return;
@@ -83,7 +85,7 @@ export default function LyricLines({ lines, current, chords, size, rest, onSing,
     });
     observer.observe(list);
     return () => observer.disconnect();
-  }, [current]);
+  }, [current, follower]);
 
   return (
     <div ref={box} role='group' aria-label={onSing ? 'Letra: tocá una línea para cantar desde ahí' : 'Letra'} className='no-scrollbar relative min-h-[140px] flex-1 overflow-y-auto pb-[30%]'>

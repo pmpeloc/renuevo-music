@@ -3,6 +3,7 @@
 import { useEffect, useRef } from 'react';
 import { ListOrdered } from 'lucide-react';
 import IconButton from '@/components/ui/IconButton';
+import { useFollower } from '@/hooks/useFollower';
 import { shortTitle, type Section } from '@/lib/chart';
 import type { ViewPrefs } from '@/lib/viewPrefs';
 
@@ -20,16 +21,18 @@ type RouteBarProps = {
 
 /** El recorrido completo, con las repeticiones. Los botones miden 28 px; el área táctil llega a 44. */
 export default function RouteBar({ sections, route, names, active, onGo, onEdit }: RouteBarProps) {
+  const box = useRef<HTMLElement>(null);
   const activeRef = useRef<HTMLButtonElement>(null);
+  const follower = useFollower(box);
 
   useEffect(() => {
     // Al medio, para ver también la parte que sigue.
-    activeRef.current?.scrollIntoView({ block: 'nearest', inline: 'center' });
-  }, [active, names]);
+    follower.current?.follow(() => activeRef.current?.scrollIntoView({ block: 'nearest', inline: 'center' }));
+  }, [active, names, follower]);
 
   return (
     <>
-      <nav aria-label='Recorrido' className='no-scrollbar min-w-0 flex-1 overflow-x-auto py-2'>
+      <nav ref={box} aria-label='Recorrido' className='no-scrollbar min-w-0 flex-1 overflow-x-auto py-2'>
         <ol className='flex gap-1'>
           {route.map((id, i) => {
             const title = sections.find((section) => section.id === id)?.title ?? id;
