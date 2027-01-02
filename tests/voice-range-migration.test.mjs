@@ -121,7 +121,7 @@ test('un intento devuelve su número, o null si no se pudo: nunca corta la prueb
   assert.equal(await saveAttempt(attempt, db), 'intento');
   const [name, row] = db.sent[0];
   assert.equal(name, 'key_attempts');
-  assert.equal(row.version, '1');
+  assert.equal(row.version, '2');
   assert.equal(row.clear, true);
   assert.deepEqual(row.take.notes, [{ midi: 57.12, start: 0.12, duration: 0.5 }]);
   assert.equal(await saveAttempt(attempt, base({ error: {} })), null);

@@ -1,12 +1,14 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Mic, Square } from 'lucide-react';
 import Button from '@/components/ui/Button';
 import { useListener } from '@/hooks/useListener';
 import { hasWords, type Chart } from '@/lib/chart';
+import { loadLine } from '@/lib/lineStore';
 import { lineText } from '@/lib/sing/arrange';
 import { FIND, TROUBLE, hearKey, type Found } from '@/lib/sing/find';
 import type { Hints } from '@/lib/voice/key';
+import type { Line } from '@/lib/voice/line';
 import { keepAttempt } from '@/lib/voiceStore';
 import SingFrame from './SingFrame';
 import VoiceMeter from './VoiceMeter';
@@ -32,9 +34,15 @@ const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.fl
 export default function FindKey({ songId, title, profileId, hints, chart, backHref, onFound, onSkip }: FindKeyProps) {
   const [trouble, setTrouble] = useState<keyof typeof TROUBLE | null>(null);
 
+  // Se pide al entrar: mientras canta, llega.
+  const line = useRef<Promise<Line | null>>(Promise.resolve(null));
+  useEffect(() => {
+    line.current = loadLine(songId);
+  }, [songId]);
+
   const { state, begin, finish } = useListener({
     maxSeconds: FIND.longest,
-    analyze: (samples, sampleRate) => hearKey(samples, sampleRate, hints),
+    analyze: (samples, sampleRate) => hearKey(samples, sampleRate, hints, line.current),
     onResult({ take, reading }) {
       // No se espera: si no se puede guardar, la prueba sigue igual.
       const attempt = keepAttempt({

@@ -221,6 +221,14 @@ create table if not exists public.song_stems (
   created_at  timestamptz not null default now()
 );
 
+-- La melodía cantada de cada grabación, para sacar el tono de alguien comparándola en orden. Sin audio.
+create table if not exists public.song_voice_lines (
+  song_id     uuid primary key references public.songs(id) on delete cascade,
+  -- De a dos números por nota: décimas de semitono desde la tónica (0 a 119) y cuánto dura, en décimas de segundo.
+  line        jsonb not null check (jsonb_typeof(line) = 'array'),
+  updated_at  timestamptz not null default now()
+);
+
 -- ============================================================
 -- RLS (Row Level Security) — todo público para esta app
 -- ya que el control de acceso es por selección de perfil
@@ -245,6 +253,8 @@ create policy "allow_all" on public.service_songs     for all using (true) with 
 create policy "allow_all" on public.push_subscriptions for all using (true) with check (true);
 alter table public.song_stems        enable row level security;
 create policy "song_stems_read" on public.song_stems for select using (true);
+alter table public.song_voice_lines  enable row level security;
+create policy "allow_all" on public.song_voice_lines  for all using (true) with check (true);
 
 -- ============================================================
 -- Habilitar Realtime en las tablas que necesitan sync en vivo

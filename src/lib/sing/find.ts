@@ -29,9 +29,9 @@ export function hintsOf(chart: Chart | null, original: MusicalKey): Hints {
   return chords.length ? { original, chords } : null;
 }
 
-export async function hearKey(samples: Float32Array, sampleRate: number, hints: Hints): Promise<Heard> {
+export async function hearKey(samples: Float32Array, sampleRate: number, hints: Hints, line: Promise<unknown> | null = null): Promise<Heard> {
   const take = await listenInParts(samples, sampleRate);
-  return { take, reading: readKey(take, hints) };
+  return { take, reading: readKey(take, hints, await line) };
 }
 
 type Change = Partial<Pick<KeyAttempt, 'status' | 'used' | 'real_key'>>;

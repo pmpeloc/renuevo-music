@@ -275,7 +275,7 @@ test('lo cantado no se guarda ni se manda: las pantallas llegan al micrófono so
   for (const file of [...heard, 'src/lib/sing/find.ts', 'src/hooks/useListener.ts', `${SING}/FindKey.tsx`, `${SING}/MeasureVoice.tsx`])
     assert.doesNotMatch(read(file), /\bfetch\(|XMLHttpRequest|sendBeacon|new Blob|FormData|localStorage|indexedDB|supabase/, file);
   // Las muestras entran a `analyze` y no salen: el resultado son notas y tonos.
-  assert.match(read(`${SING}/FindKey.tsx`), /analyze: \(samples, sampleRate\) => hearKey\(samples, sampleRate, hints\),/);
+  assert.match(read(`${SING}/FindKey.tsx`), /analyze: \(samples, sampleRate\) => hearKey\(samples, sampleRate, hints, line\.current\),/);
   assert.match(read(`${SING}/MeasureVoice.tsx`), /analyze: heldNote,/);
 });
 

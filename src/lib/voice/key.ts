@@ -1,10 +1,11 @@
 import type { MusicalKey } from '../../types/index.ts';
 import { MUSICAL_KEYS } from '../../types/index.ts';
 import { chordMode, interval, isMinor, parseChord } from '../chords.ts';
+import { farFrom } from './line.ts';
 import type { SungNote, Take } from './notes.ts';
 
 /** Cambia con cada ajuste del cálculo: los intentos guardados dicen con cuál se hicieron. */
-export const ANALYSIS_VERSION: string = '1';
+export const ANALYSIS_VERSION: string = '2';
 
 /** De los acordes cargados: en qué tono están escritos y cuáles son. */
 export type Hints = { original: MusicalKey; chords: string[] } | null;
@@ -37,6 +38,14 @@ const MOST_NOTES = 45;
 const FROM_CHORDS = 0.5;
 /** Una canción mayor es más común que una menor. */
 const MAJOR_ODDS = Math.log(1.3);
+
+/**
+ * Cuánto pesa parecerse, en orden, a la melodía de la grabación: por cada semitono de diferencia. Medido con tramos cantados de 66
+ * canciones, cambiados de tono: sin esto acertaba 100 de 132, y con esto 122. Entre 40 y 60 da lo mismo.
+ */
+const FROM_LINE = 50;
+/** Con la melodía, para decirlo seguro, cuánto más lejos tiene que quedar el segundo. Con esa ventaja acertó las 77 veces. */
+const LINE_LEAD = 0.1;
 
 /** «El más probable» se muestra solo si pasa todo esto. Ver `isClear`. */
 const SURE = { score: 0.97, lead: 1, notes: 5, steady: 0.25, tuning: 0.42 };
@@ -140,8 +149,13 @@ function sungOver({ original, chords }: NonNullable<Hints>): number[] {
  * Si se puede decir cuál es el más probable. Un puntaje alto no alcanza: también tiene que sostenerse con otras cuentas,
  * porque un tono equivocado dado por seguro es peor que ninguno.
  */
-function isClear(take: Take, heard: Heard[], keys: MusicalKey[], best: KeyOption, sungIn: (key: MusicalKey) => number[]): boolean {
+function isClear(take: Take, heard: Heard[], keys: MusicalKey[], best: KeyOption, sungIn: (key: MusicalKey) => number[], far: number[] | null): boolean {
   if (best.score < SURE.score) return false;
+  // La melodía de la grabación tiene que decir lo mismo, y con ventaja.
+  if (far) {
+    const tonic = MUSICAL_KEYS.indexOf(best.key) % 12;
+    if (Math.min(...far.filter((_, i) => i !== tonic)) - far[tonic] < LINE_LEAD) return false;
+  }
   // Justo entre dos tonos: cualquiera de los dos nombres vale.
   if (Math.abs(take.tuning) > SURE.tuning) return false;
   // Habló en vez de cantar, o las notas caen en cualquier lado.
@@ -162,7 +176,8 @@ function isClear(take: Take, heard: Heard[], keys: MusicalKey[], best: KeyOption
   return lead(heard) > SURE.lead && lead(heard.slice(0, middle)) > 0 && lead(heard.slice(middle)) > 0;
 }
 
-export function readKey(take: Take, hints: Hints = null): Reading {
+/** `line`: la melodía de la grabación, si está cargada. Solo por las notas sueltas, una canción que se apoya en la quinta se confunde. */
+export function readKey(take: Take, hints: Hints = null, line: unknown = null): Reading {
   if (take.voiced < ENOUGH.quiet || !take.notes.length) return { ok: false, reason: 'quiet' };
   if (take.voiced < ENOUGH.short) return { ok: false, reason: 'short' };
   if (Math.abs(take.drift) > MOST_DRIFT) return { ok: false, reason: 'drift' };
@@ -173,14 +188,15 @@ export function readKey(take: Take, hints: Hints = null): Reading {
   const keys = MUSICAL_KEYS.filter((key) => !hints || isMinor(key) === isMinor(hints.original));
   const known = hints && sungOver(hints);
   const sungIn = (key: MusicalKey) => known ?? SUNG[modeOf(key)];
-  const values = keys.map((key) => weigh(heard, key, sungIn(key), true));
+  const far = farFrom(notes, line);
+  const values = keys.map((key) => weigh(heard, key, sungIn(key), true) - (far ? FROM_LINE * far[MUSICAL_KEYS.indexOf(key) % 12] : 0));
   const top = Math.max(...values);
   const all = values.reduce((sum, value) => sum + Math.exp(value - top), 0);
   const options = keys
     .map((key, i) => ({ key, score: Math.exp(values[i] - top) / all }))
     .sort((a, b) => b.score - a.score)
     .slice(0, 3);
-  return { ok: true, options, clear: isClear(take, heard, keys, options[0], sungIn), ...reach(notes) };
+  return { ok: true, options, clear: isClear(take, heard, keys, options[0], sungIn, far), ...reach(notes) };
 }
 
 /** La más grave y la más aguda que sumó 0,3 s o más: un grito o un error suelto no cuentan. */
