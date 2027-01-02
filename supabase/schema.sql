@@ -221,6 +221,10 @@ create table if not exists public.song_stems (
   created_at  timestamptz not null default now()
 );
 
+-- El volumen de cada segundo del video, de 0 a 100: la onda de la barra de avance.
+alter table public.song_stems
+  add column if not exists wave jsonb check (jsonb_typeof(wave) = 'array');
+
 -- La melodía cantada de cada grabación, para sacar el tono de alguien comparándola en orden. Sin audio.
 create table if not exists public.song_voice_lines (
   song_id     uuid primary key references public.songs(id) on delete cascade,

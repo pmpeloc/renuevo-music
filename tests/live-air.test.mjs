@@ -245,3 +245,13 @@ test('las diapositivas van en el orden en que se canta, con las repeticiones', (
   assert.deepEqual(slideAt(slides, 0), { n: 0, total: 7, part: 'Intro', text: '', next: 'uno\ndos' });
   assert.equal(slideAt(slides, null), null);
 });
+
+test('quien sigue sabe por qué segundo va, para la barra de avance', (t) => {
+  const { follower, send, pass } = following(t);
+  assert.equal(follower.position(), null);
+  send(9);
+  pass(1000);
+  assert.ok(Math.abs(follower.position() - 10) < 0.1, String(follower.position()));
+  send(10, { playing: false });
+  assert.equal(follower.position(), null);
+});

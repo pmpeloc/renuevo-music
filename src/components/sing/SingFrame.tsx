@@ -14,6 +14,8 @@ type SingFrameProps = {
   onSettings?: () => void;
   /** Debajo del título: el recorrido o la cuenta. */
   strip?: ReactNode;
+  /** Cuánto va de la canción: una línea a todo el ancho. */
+  progress?: ReactNode;
   /** La barra de abajo. */
   dock?: ReactNode;
   /** La barra es de una sola línea: queda abajo también con el celular acostado. */
@@ -30,12 +32,13 @@ export const backText = (backHref: string) => {
 };
 
 /** La pantalla entera, sin el menú: la letra se queda con todo el lugar que se pueda. */
-export default function SingFrame({ title = '', backHref = '/cantar', details, step, onSettings, strip, dock, slim = false, aside, children }: SingFrameProps) {
+export default function SingFrame({ title = '', backHref = '/cantar', details, step, onSettings, strip, progress, dock, slim = false, aside, children }: SingFrameProps) {
   return (
     <div className='fixed inset-0 flex flex-col bg-bg'>
       <PlayHeader backHref={backHref} backLabel={backText(backHref)} title={title} details={details} step={step} onView={onSettings}>
         {strip}
       </PlayHeader>
+      {progress}
       {/* Con el celular acostado los controles pasan al costado: la letra se queda con todo el alto. */}
       <div className={`flex min-h-0 flex-1 flex-col ${slim ? '' : 'short:flex-row'}`}>
         <div className='flex min-h-0 min-w-0 flex-1'>

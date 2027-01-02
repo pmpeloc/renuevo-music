@@ -4,9 +4,10 @@ import { supabase } from '../../supabase.ts';
 
 /**
  * Las pistas de una canción. `name`: con qué nombre queda guardada en el celular; la dirección cambia cada vez. `key`: el tono en que está
- * grabada. `grid`: en qué segundo del video cae cada compás del arreglo. `signature`: con qué acordes, orden y tiempos se midió (`printOf`).
+ * grabada. `grid`: en qué segundo del video cae cada compás del arreglo. `signature`: con qué acordes, orden y tiempos se midió (`printOf`). `wave`: el volumen
+ * de cada segundo del video, de 0 a 100, si se midió.
  */
-export type Track = { name: string; url: string; size: number; seconds: number; key: MusicalKey; signature: string; grid: number[] };
+export type Track = { name: string; url: string; size: number; seconds: number; key: MusicalKey; signature: string; grid: number[]; wave: number[] | null };
 
 // En los tests se pasa un cliente simulado.
 type Client = Pick<SupabaseClient, 'from' | 'storage'>;
@@ -30,8 +31,8 @@ export async function loadTracked(songIds: string[], client: Pick<SupabaseClient
 async function read(songId: string, client: Client): Promise<Track | null> {
   const { data, error } = await client.from('song_stems').select('*').eq('song_id', songId).maybeSingle();
   if (error || !data || !Array.isArray(data.grid) || data.grid.length < 2) return null;
-  const { path, size, seconds, key, signature, grid } = data;
+  const { path, size, seconds, key, signature, grid, wave } = data;
   const signed = await client.storage.from('pistas').createSignedUrl(path, VALID);
   if (!signed.data) return null;
-  return { name: path, url: signed.data.signedUrl, size, seconds: Number(seconds), key, signature, grid };
+  return { name: path, url: signed.data.signedUrl, size, seconds: Number(seconds), key, signature, grid, wave: Array.isArray(wave) && wave.length > 0 && wave.every(Number.isFinite) ? wave : null };
 }

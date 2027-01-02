@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Mic } from 'lucide-react';
 import { DetailChip, type HeaderStep } from '@/components/play/PlayHeader';
@@ -31,6 +31,7 @@ import { hintsOf, notebook, type Found } from '@/lib/sing/find';
 import { changeServiceKey } from '@/lib/serviceKey';
 import { loadMix, saveMix } from '@/lib/sing/mix';
 import { rememberKey, rememberedKey } from '@/lib/sing/myKey';
+import { courseOf, guessAt, partAt } from '@/lib/sing/progress';
 import { rhythmOf } from '@/lib/sing/percussion';
 import { createVideoBand, type VideoBand } from '@/lib/sing/video/band';
 import { levelsOf, loadChoice, saveChoice, type Choice } from '@/lib/sing/video/choice';
@@ -51,6 +52,7 @@ import PercussionBar from './PercussionBar';
 import SingDock from './SingDock';
 import SingFrame from './SingFrame';
 import SingKeyBar from './SingKeyBar';
+import SongProgress from './SongProgress';
 import SongSource, { type SongInfo } from './SongSource';
 import SoundPanel from './SoundPanel';
 import { SourcePicker, StemBar, StemRows } from './VideoMix';
@@ -164,6 +166,8 @@ export default function SingScreen({ song, chart, original, opening, asInService
   const bandRef = useRef<Band | null>(null);
   const videoRef = useRef<VideoBand | null>(null);
   const painter = useRef<Painter>(null);
+  // Cuándo entró la línea que suena. `null`: todavía está contando.
+  const entered = useRef<number | null>(null);
 
   const known = saved === 'failed' ? null : saved;
   const route = useMemo(() => resolveRoute(chart, null), [chart]);
@@ -194,6 +198,7 @@ export default function SingScreen({ song, chart, original, opening, asInService
         setPhase('playing');
       },
       onLine(next: number) {
+        if (entered.current !== null) entered.current = performance.now();
         setLine(next);
         setRest(null);
       },
@@ -203,7 +208,10 @@ export default function SingScreen({ song, chart, original, opening, asInService
         painter.current?.sing(at, index, seconds);
       },
       onChord: (at: number, index: number, seconds: number) => painter.current?.chord(at, index, seconds),
-      onCount: setCount,
+      onCount(next: Count) {
+        setCount(next);
+        if (next === null) entered.current ??= performance.now();
+      },
       onRest: setRest,
       onEnd() {
         setPhase('stopped');
@@ -272,6 +280,7 @@ export default function SingScreen({ song, chart, original, opening, asInService
     setRest(null);
     setPercussion(null);
     setLine(from);
+    entered.current = null;
     painter.current?.clear();
     void note?.({ status: 'sung', used: key });
     const [band, other] = source === 'video' ? [videoRef.current, bandRef.current] : [bandRef.current, videoRef.current];
@@ -434,6 +443,14 @@ export default function SingScreen({ song, chart, original, opening, asInService
   const parts = useMemo(() => lines.flatMap(({ part }, i) => (part ? [{ id: String(i), title: part, line: i, lines: [] }] : [])), [lines]);
   const active = line === null ? -1 : parts.findLastIndex((part) => part.line <= line);
 
+  const course = useMemo(() => courseOf(arrangement, onVideo ? video : null, songBpm), [arrangement, onVideo, video, songBpm]);
+  const position = useCallback(() => {
+    const heard = videoRef.current?.position();
+    if (heard) return heard.at;
+    const since = sounding && !onVideo && entered.current !== null ? (performance.now() - entered.current) / 1000 : 0;
+    return guessAt(course, line, since * (bpm / songBpm));
+  }, [course, line, sounding, onVideo, bpm, songBpm]);
+
   const picker = video && !multitrack && <SourcePicker value={choice.source} onPick={changeSource} />;
   const stems = { stems: choice.stems, onStems: (stems: Choice['stems']) => choose({ ...choice, stems }) };
   const outlets = { sides: choice.sides, onSides: (sides: Choice['sides']) => choose({ ...choice, sides }), mix, onMix: changeMix };
@@ -552,6 +569,9 @@ export default function SingScreen({ song, chart, original, opening, asInService
             <RouteBar sections={parts} route={parts.map(({ id }) => id)} names={prefs.sections} active={active} onGo={(i) => play(parts[i].line)} />
           )}
         </>
+      }
+      progress={
+        written && <SongProgress course={course} wave={onVideo ? video.wave : null} position={position} onGo={phase === 'loading' ? undefined : (fraction) => play(parts[partAt(course, parts.map((part) => part.line), fraction)].line)} />
       }
       aside={
         video && (

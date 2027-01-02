@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { RotateCw } from 'lucide-react';
 import { DetailChip } from '@/components/play/PlayHeader';
 import RouteBar from '@/components/play/RouteBar';
@@ -17,12 +17,14 @@ import { keyName } from '@/lib/playView';
 import { resolveRoute } from '@/lib/route';
 import { arrange, chordRows } from '@/lib/sing/arrange';
 import type { Count } from '@/lib/sing/band';
+import { courseOf, guessAt } from '@/lib/sing/progress';
 import { firstName } from '@/lib/utils';
 import { SIZE_RANGE, loadPrefs, savePrefs, type ViewPrefs } from '@/lib/viewPrefs';
 import type { Profile } from '@/types';
 import AirBar from './AirBar';
 import LyricLines, { type Painter } from './LyricLines';
 import SingFrame, { SingLoading } from './SingFrame';
+import SongProgress from './SongProgress';
 import { loadSong, type Loaded } from './SingSong';
 
 type FollowScreenProps = {
@@ -123,6 +125,9 @@ function Following({ loaded, ...props }: FollowScreenProps & { loaded: Song }) {
   const arrangement = useMemo(() => arrange(chart, original, route, tempo === 'failed' ? null : (tempo?.timing ?? null))!, [chart, original, route, tempo]);
   const { lines } = arrangement;
   const parts = useMemo(() => lines.flatMap(({ part }, i) => (part ? [{ id: String(i), title: part, line: i, lines: [] }] : [])), [lines]);
+  const course = useMemo(() => courseOf(arrangement, track!, 60), [arrangement, track]);
+  // Parado, queda donde está la letra.
+  const position = useCallback(() => follower.current?.position() ?? guessAt(course, line, 0), [course, line]);
   const active = line === null ? -1 : parts.findLastIndex((part) => part.line <= line);
 
   useEffect(() => {
@@ -187,6 +192,7 @@ function Following({ loaded, ...props }: FollowScreenProps & { loaded: Song }) {
           {count === null && <RouteBar sections={parts} route={parts.map(({ id }) => id)} names={prefs.sections} active={active} />}
         </>
       }
+      progress={<SongProgress course={course} wave={track!.wave} position={position} />}
       dock={<FollowBar {...props} />}>
       <LyricLines
         painter={painter}

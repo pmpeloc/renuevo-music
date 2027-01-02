@@ -28,7 +28,9 @@ const client = (data, { error = null, url = 'https://x/s?token=1' } = {}) => ({
 });
 
 test('trae las pistas de la canción con una dirección que vence', async () => {
-  assert.deepEqual(await loadTrack('s', client(row)), { name: 's/1.pistas', url: 'https://x/s?token=1', size: 10, seconds: 300.5, key: 'Bb', signature: 'firma', grid: [1, 2, 3] });
+  assert.deepEqual(await loadTrack('s', client(row)), { name: 's/1.pistas', url: 'https://x/s?token=1', size: 10, seconds: 300.5, key: 'Bb', signature: 'firma', grid: [1, 2, 3], wave: null });
+  assert.deepEqual((await loadTrack('s', client({ ...row, wave: [5, 90] }))).wave, [5, 90]);
+  assert.equal((await loadTrack('s', client({ ...row, wave: [5, 'x'] }))).wave, null);
   assert.equal(client.last.bucket, 'pistas');
   assert.ok(client.last.seconds >= 3600);
 });

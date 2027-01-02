@@ -58,6 +58,8 @@ export function createFollower(o: Options, { grid, seconds }: { grid: number[]; 
   }
 
   return {
+    /** Por qué segundo del video va. `null`: no suena. */
+    position: () => last,
     follow(arrangement: Arrangement, given: LiveState) {
       clock.hear(given, now(), me);
       if (arrangement !== source) {
