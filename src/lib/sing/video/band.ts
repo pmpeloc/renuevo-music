@@ -83,11 +83,6 @@ export function createVideoBand(o: Options, track: Track, levels: Levels, given:
   let timer: ReturnType<typeof setInterval> | undefined;
   let volumes = levels;
 
-  const page = typeof document === 'undefined' ? null : document;
-  const onHide = () => {
-    if (page?.hidden) finish();
-  };
-
   function connect(): Remote {
     if (remote?.alive) return remote;
     const opened = deps.openRemote();
@@ -120,10 +115,10 @@ export function createVideoBand(o: Options, track: Track, levels: Levels, given:
   function open(): Stage {
     audioSession('playback');
     const context = deps.makeContext();
+    // Tapar la ventana o pasar a otra app no la corta: los demás la están siguiendo. Una llamada sí.
     context.onstatechange = () => {
       if (song?.playing && context.state !== 'running') finish();
     };
-    page?.addEventListener('visibilitychange', onHide);
     return { context, output: null };
   }
 
@@ -150,7 +145,6 @@ export function createVideoBand(o: Options, track: Track, levels: Levels, given:
     const { context } = stage;
     stage = null;
     context.onstatechange = null;
-    page?.removeEventListener('visibilitychange', onHide);
     audioSession('auto');
     setTimeout(() => void context.close().catch(() => {}), faded ? (seconds * 1.5 + (context.outputLatency || 0)) * 1000 : 0);
   }

@@ -84,6 +84,22 @@ test('dice por dónde va lo que se escucha; parada, nada', async (t) => {
   assert.equal(band.position(), null);
 });
 
+test('con la ventana tapada, minimizada o en otra pestaña sigue sonando: los demás la están siguiendo', async (t) => {
+  const page = Object.assign(new EventTarget(), { hidden: false });
+  globalThis.document = page;
+  t.after(() => delete globalThis.document);
+  const { band, seen, log, pass } = stage(t);
+  await band.play(arrangement, 0, state, 60);
+  await pass(1);
+  page.hidden = true;
+  page.dispatchEvent(new Event('visibilitychange'));
+  await pass(3.5);
+  assert.ok(band.position());
+  assert.deepEqual(seen.filter(([what]) => what === 'sung' || what === 'end'), [['sung', 0, 1]]);
+  assert.ok(!log.some(({ type }) => type === 'fade'));
+  band.stop();
+});
+
 test('tocar una línea empieza ahí y no repite lo de antes', async (t) => {
   const { band, places, seen, pass } = stage(t);
   await band.play(arrangement, 1, state, 60);
