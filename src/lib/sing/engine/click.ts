@@ -1,6 +1,5 @@
-/** El tono y la fuerza de cada golpe del metrónomo. `half`: el cuarto pulso de un 6/8. */
-export const CLICKS = { strong: [1760, 1], half: [1480, 0.85], weak: [1175, 0.72] } as const;
-export type Accent = keyof typeof CLICKS;
+/** El tono y la fuerza de cada golpe del metrónomo. Todos iguales: el primero del compás no se marca, así es más cómodo trabajar (Misael). */
+export const CLICK = [1175, 0.72] as const;
 /** Lo que dura, en segundos. */
 export const CLICK_LENGTH = 0.08;
 
