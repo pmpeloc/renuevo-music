@@ -3,6 +3,16 @@ import Link from 'next/link';
 import { ArrowLeft, ChevronDown, SkipBack, SkipForward, SlidersHorizontal } from 'lucide-react';
 import IconButton from '@/components/ui/IconButton';
 
+export type HeaderStep = {
+  previous: string | null;
+  next: string | null;
+  onStep: (by: 1 | -1) => void;
+  /** A dónde va cada una. Con esto son enlaces, y `useLeaveGuard` puede preguntar antes de salir. */
+  hrefs?: { previous: string | null; next: string | null };
+  /** Está sonando: un toque sin querer la cortaría. */
+  locked?: boolean;
+};
+
 type PlayHeaderProps = {
   backHref: string;
   backLabel?: string;
@@ -10,7 +20,7 @@ type PlayHeaderProps = {
   /** Tono, capo y comienzo. */
   details?: ReactNode;
   /** Sin esto no aparecen: hay una sola canción. */
-  step?: { previous: string | null; next: string | null; onStep: (by: 1 | -1) => void };
+  step?: HeaderStep;
   onView?: () => void;
   /** El recorrido: va debajo, o en el mismo renglón con el celular acostado. */
   children?: ReactNode;
@@ -47,6 +57,31 @@ export function DetailChip({ children, tone = 'key', onClick }: DetailChipProps)
   );
 }
 
+function StepButton({ step, by }: { step: HeaderStep; by: 1 | -1 }) {
+  const side = by < 0 ? 'previous' : 'next';
+  const Icon = by < 0 ? SkipBack : SkipForward;
+  const title = step[side];
+  const href = step.hrefs?.[side];
+  const label = !title
+    ? by < 0 ? 'Es la primera canción' : 'Es la última canción'
+    : step.locked ? 'Para cambiar de canción, parala' : `${by < 0 ? 'Anterior' : 'Siguiente'}: ${title}`;
+  if (!href || step.locked) return <IconButton label={label} icon={Icon} disabled={!title || step.locked} onClick={() => step.onStep(by)} />;
+  return (
+    <a
+      href={href}
+      aria-label={label}
+      title={label}
+      onClick={(event) => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        step.onStep(by);
+      }}
+      className='inline-flex size-11 shrink-0 items-center justify-center rounded-xl text-muted transition-colors hover:bg-surface-2 hover:text-text'>
+      <Icon size={22} aria-hidden='true' />
+    </a>
+  );
+}
+
 export default function PlayHeader({ backHref, backLabel = 'Volver', title, details, step, onView, children }: PlayHeaderProps) {
   return (
     <header className='flex shrink-0 flex-wrap items-center border-b border-border px-1 pt-[max(4px,env(safe-area-inset-top))]'>
@@ -69,18 +104,8 @@ export default function PlayHeader({ backHref, backLabel = 'Volver', title, deta
       <div className='flex shrink-0 short:ml-auto'>
         {step && (
           <>
-            <IconButton
-              label={step.previous ? `Anterior: ${step.previous}` : 'Es la primera canción'}
-              icon={SkipBack}
-              disabled={!step.previous}
-              onClick={() => step.onStep(-1)}
-            />
-            <IconButton
-              label={step.next ? `Siguiente: ${step.next}` : 'Es la última canción'}
-              icon={SkipForward}
-              disabled={!step.next}
-              onClick={() => step.onStep(1)}
-            />
+            <StepButton step={step} by={-1} />
+            <StepButton step={step} by={1} />
           </>
         )}
         {onView && <IconButton label='Ajustes' icon={SlidersHorizontal} onClick={onView} />}

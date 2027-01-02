@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Mic } from 'lucide-react';
-import { DetailChip } from '@/components/play/PlayHeader';
+import { DetailChip, type HeaderStep } from '@/components/play/PlayHeader';
 import RouteBar from '@/components/play/RouteBar';
 import ReadingOptions from '@/components/settings/ReadingOptions';
 import SettingsSheet from '@/components/settings/SettingsSheet';
@@ -87,6 +87,8 @@ type SingScreenProps = {
   backHref?: string;
   /** En un servicio, con la banda del video y nada más. */
   multitrack?: OnAir;
+  /** La canción anterior y la siguiente del servicio. */
+  step?: HeaderStep;
 };
 
 /** Cuándo se nota un cambio de velocidad: lo que ya está calculado sale igual. */
@@ -117,7 +119,7 @@ const NO_PERCUSSION = {
   tempo: 'Para sumar percusión, marcá el tempo en «Corregir tiempos».',
 };
 
-export default function SingScreen({ song, chart, original, opening, asInService, place, last, keyFailed, next, tempo, track = null, profile, finding = false, backHref = '/cantar', multitrack }: SingScreenProps) {
+export default function SingScreen({ song, chart, original, opening, asInService, place, last, keyFailed, next, tempo, track = null, profile, finding = false, backHref = '/cantar', multitrack, step }: SingScreenProps) {
   const profileId = profile.id;
   const sings = useSings(profile);
   // La dirige esta persona: su capo es el mismo acá y en el servicio, y el tono lo confirma acá.
@@ -516,6 +518,7 @@ export default function SingScreen({ song, chart, original, opening, asInService
       title={song.title}
       backHref={backHref}
       onSettings={() => setPanel('settings')}
+      step={step && { ...step, locked: sounding }}
       details={
         <>
           {/* Sin acordes no se sabe cuál es. */}

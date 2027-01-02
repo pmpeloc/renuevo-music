@@ -17,6 +17,7 @@ import { printOf } from '@/lib/sing/video/timeline';
 import { loadTempo } from '@/lib/tempoStore';
 import { toLocalDateKey } from '@/lib/utils';
 import type { MusicalKey, Profile } from '@/types';
+import type { HeaderStep } from '@/components/play/PlayHeader';
 import SingFrame, { SingLoading, backText } from './SingFrame';
 import type { SongInfo } from './SongSource';
 import SingScreen, { type OnAir, type SavedTempo } from './SingScreen';
@@ -34,6 +35,8 @@ type SingSongProps = {
   backHref?: string;
   /** Con la banda del video, para tocar en el servicio y transmitir. */
   multitrack?: OnAir;
+  /** La canción anterior y la siguiente del servicio. */
+  step?: HeaderStep;
 };
 
 export type Loaded =
@@ -97,7 +100,7 @@ export async function loadSong({ songId, asked, profileId, itemId }: Asked): Pro
 }
 
 export default function SingSong(props: SingSongProps) {
-  const { songId, asked, profile, from = null, finding = false, backHref = '/cantar', multitrack } = props;
+  const { songId, asked, profile, from = null, finding = false, backHref = '/cantar', multitrack, step } = props;
   const itemId = from?.itemId ?? null;
   const place = { songId, ...from };
   const profileId = profile.id;
@@ -119,7 +122,7 @@ export default function SingSong(props: SingSongProps) {
 
   if (multitrack && loaded && 'song' in loaded && !loaded.track)
     return (
-      <SingFrame title={loaded.song.title} backHref={backHref}>
+      <SingFrame title={loaded.song.title} backHref={backHref} step={step}>
         <EmptyState
           title='Ahora no se puede usar Multitrack'
           description='No se pudieron leer sus pistas, o alguien cambió los acordes después de medirlas. Tocala en Modo Manual.'
@@ -151,12 +154,13 @@ export default function SingSong(props: SingSongProps) {
         finding={singing}
         backHref={backHref}
         multitrack={multitrack}
+        step={step}
       />
     );
   }
 
   return (
-    <SingFrame title={loaded && 'song' in loaded ? loaded.song.title : ''} backHref={backHref}>
+    <SingFrame title={loaded && 'song' in loaded ? loaded.song.title : ''} backHref={backHref} step={step}>
       {!loaded ? (
         <SingLoading />
       ) : loaded.status === 'error' ? (

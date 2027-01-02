@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import PlayHeader from '@/components/play/PlayHeader';
+import PlayHeader, { type HeaderStep } from '@/components/play/PlayHeader';
 import Skeleton from '@/components/ui/Skeleton';
 
 type SingFrameProps = {
@@ -8,6 +8,8 @@ type SingFrameProps = {
   backHref?: string;
   /** Tono y capo. */
   details?: ReactNode;
+  /** La canción anterior y la siguiente, en un servicio. */
+  step?: HeaderStep;
   /** Abre los ajustes. Sin esto no aparecen. */
   onSettings?: () => void;
   /** Debajo del título: el recorrido o la cuenta. */
@@ -28,10 +30,10 @@ export const backText = (backHref: string) => {
 };
 
 /** La pantalla entera, sin el menú: la letra se queda con todo el lugar que se pueda. */
-export default function SingFrame({ title = '', backHref = '/cantar', details, onSettings, strip, dock, slim = false, aside, children }: SingFrameProps) {
+export default function SingFrame({ title = '', backHref = '/cantar', details, step, onSettings, strip, dock, slim = false, aside, children }: SingFrameProps) {
   return (
     <div className='fixed inset-0 flex flex-col bg-bg'>
-      <PlayHeader backHref={backHref} backLabel={backText(backHref)} title={title} details={details} onView={onSettings}>
+      <PlayHeader backHref={backHref} backLabel={backText(backHref)} title={title} details={details} step={step} onView={onSettings}>
         {strip}
       </PlayHeader>
       {/* Con el celular acostado los controles pasan al costado: la letra se queda con todo el alto. */}

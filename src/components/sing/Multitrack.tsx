@@ -1,8 +1,9 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import { useAir } from '@/hooks/useAir';
 import { multitrackHref } from '@/lib/chartLinks';
+import { loadSetlist, stepsAt, type Stop } from '@/lib/setlist';
 import { firstName } from '@/lib/utils';
 import type { Profile } from '@/types';
 import FollowScreen from './FollowScreen';
@@ -20,9 +21,39 @@ export default function Multitrack({ songId, from, profile, backHref }: Multitra
   const [solo, setSolo] = useState(false);
   const [taking, setTaking] = useState(false);
   const { live, mine } = air;
+  const [list, setList] = useState<Stop[]>([]);
+  const { serviceId, itemId } = from;
+
+  // Se relee en cada canción: pudieron cambiar la lista.
+  useEffect(() => {
+    let cancelled = false;
+    loadSetlist(serviceId, profile.id)
+      .then((next) => {
+        if (!cancelled && next.length) setList(next);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [serviceId, itemId, profile.id]);
+
+  const around = stepsAt(list, itemId);
+  const hrefTo = (stop: Stop | null) => stop && multitrackHref({ songId: stop.songId, serviceId, itemId: stop.itemId });
+  const step = around
+    ? {
+        previous: around.previous?.title ?? null,
+        next: around.next?.title ?? null,
+        hrefs: { previous: hrefTo(around.previous), next: hrefTo(around.next) },
+        // Next sigue los cambios de la dirección. Sin recargar: si no, se corta la transmisión.
+        onStep(by: 1 | -1) {
+          const stop = by < 0 ? around.previous : around.next;
+          if (stop) window.history.replaceState(null, '', multitrackHref({ songId: stop.songId, serviceId, itemId: stop.itemId }));
+        },
+      }
+    : undefined;
 
   if (!live || mine || solo)
-    return <SingSong key={`${songId}-${from.itemId}`} songId={songId} asked={null} profile={profile} from={from} backHref={backHref} multitrack={{ air, control, onSolo: setSolo }} />;
+    return <SingSong key={`${songId}-${from.itemId}`} songId={songId} asked={null} profile={profile} from={from} backHref={backHref} step={step} multitrack={{ air, control, onSolo: setSolo }} />;
 
   const other = firstName(live.name) || 'otro dispositivo';
   function take() {
