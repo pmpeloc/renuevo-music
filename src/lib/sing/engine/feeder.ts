@@ -17,6 +17,9 @@ export type Report = { turn: number; played: number; gaps: number; gapFrames: nu
 /** Cómo viene el celular. `load`: segundos calculando por segundo de sonido; `peakLoad`: el peor segundo; `lowest`: lo menos que quedó guardado. */
 export type Health = { seconds: number; gaps: number; gapSeconds: number; load: number; peakLoad: number; lowest: number };
 
+/** Lo que hace falta de un motor: el del piano, o el de la banda del video. */
+type Player = Pick<Engine, 'load' | 'push' | 'reset' | 'render'>;
+
 export type FeedPort = { postMessage(message: Block, transfer?: Transferable[]): void; onmessage: ((event: { data: Report }) => void) | null };
 export type Order =
   | { type: 'port'; port: FeedPort; rate: number }
@@ -32,9 +35,9 @@ export type Order =
  * Lo que corre en el Worker: recibe las notas, y calcula por delante a medida que la salida avisa por dónde va.
  * `later`: hace algo después de atender lo que ya llegó.
  */
-export function createServer({ makeEngine, now, later }: { makeEngine(rate: number): Engine; now(): number; later(run: () => void): void }) {
+export function createServer({ makeEngine, now, later }: { makeEngine(rate: number): Player; now(): number; later(run: () => void): void }) {
   const banks = new Map<Bank, Map<number, Sample>>();
-  let engine: Engine | null = null;
+  let engine: Player | null = null;
   let port: FeedPort | null = null;
   let rate = 0;
   let turn = -1;
@@ -59,7 +62,7 @@ export function createServer({ makeEngine, now, later }: { makeEngine(rate: numb
   const stems = Object.fromEntries(STEMS.map((stem, i) => [stem, [side(i * 2), side(i * 2 + 1)]])) as Stems;
 
   /** Las primeras cuentas de un programa son varias veces más lentas. Se hacen acá, mientras carga, y no con la canción empezada. */
-  function warmUp(engine: Engine) {
+  function warmUp(engine: Player) {
     for (let id = 0; id < 12; id++) engine.push({ type: 'note', id, midi: 48 + id * 3, time: id * 0.05, length: 0.5, strength: 0.4 });
     engine.push({ type: 'pad', notes: [[60, 0.8], [67, 0.8]], time: 0, length: 0.5 });
     engine.push({ type: 'hold', tonic: 0, time: 0 });

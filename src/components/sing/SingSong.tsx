@@ -12,6 +12,7 @@ import { arrange } from '@/lib/sing/arrange';
 import { openingKey } from '@/lib/sing/choose';
 import { loadMyKey, loadNextTime, loadTimeInService, type NextTime } from '@/lib/singStore';
 import { supabase } from '@/lib/supabase';
+import { loadTrack, type Track } from '@/lib/sing/video/store';
 import { loadTempo } from '@/lib/tempoStore';
 import { toLocalDateKey } from '@/lib/utils';
 import type { MusicalKey, Profile } from '@/types';
@@ -46,6 +47,7 @@ type Loaded =
       keyFailed: boolean;
       next: NextTime | null;
       tempo: SavedTempo;
+      track: Track | null;
     }
   | { status: 'no-song' }
   | { status: 'error' };
@@ -57,13 +59,15 @@ type Asked = Pick<SingSongProps, 'songId' | 'asked'> & { profileId: string; item
 
 async function load({ songId, asked, profileId, itemId }: Asked): Promise<Loaded> {
   const today = toLocalDateKey(new Date());
-  const [song, row, tempo, service, last] = await Promise.all([
+  const [song, row, tempo, service, last, track] = await Promise.all([
     supabase.from('songs').select('title, artist, youtube_url').eq('id', songId).maybeSingle(),
     loadChart(songId),
     // Sin los tiempos guardados la canción se canta igual.
     loadTempo(songId).catch((): SavedTempo => 'failed'),
     orNull(itemId ? loadTimeInService(itemId, songId, profileId) : loadNextTime(songId, profileId, today)),
     orNull(loadMyKey(profileId, songId)),
+    // Sin las pistas del video queda el teclado.
+    loadTrack(songId).catch(() => null),
   ]);
   if (song.error) return { status: 'error' };
   if (!song.data) return { status: 'no-song' };
@@ -76,7 +80,7 @@ async function load({ songId, asked, profileId, itemId }: Asked): Promise<Loaded
   if (!row) {
     // Sin acordes no se sabe el original: hasta que cante, el tono no se ve.
     const opening = time?.key ?? last?.value ?? 'C';
-    return { status: 'no-chart', song: info, chart: { sections: [], route: [] }, original: opening, opening, asInService: asInService(opening), last: last?.value ?? null, keyFailed: false, next, tempo };
+    return { status: 'no-chart', song: info, chart: { sections: [], route: [] }, original: opening, opening, asInService: asInService(opening), last: last?.value ?? null, keyFailed: false, next, tempo, track: null };
   }
 
   const { chart } = parseChart(row.body);
@@ -84,7 +88,7 @@ async function load({ songId, asked, profileId, itemId }: Asked): Promise<Loaded
   const status = arrange(chart, original, resolveRoute(chart, null), null) ? 'ready' : 'short-chart';
   const opening = openingKey({ asked, next: time?.key ?? null, last: last?.value ?? null, original });
   const chosen = openingKey({ asked, next: null, last: null, original }) === asked;
-  return { status, song: info, chart, original, opening, asInService: asInService(opening), last: last?.value ?? null, keyFailed: !chosen && (!service || !last), next, tempo };
+  return { status, song: info, chart, original, opening, asInService: asInService(opening), last: last?.value ?? null, keyFailed: !chosen && (!service || !last), next, tempo, track };
 }
 
 export default function SingSong(props: SingSongProps) {
@@ -109,7 +113,7 @@ export default function SingSong(props: SingSongProps) {
   }, [songId, asked, profileId, itemId, attempt]);
 
   if (loaded && 'song' in loaded && (loaded.status === 'ready' || singing)) {
-    const { song, chart, original, opening, asInService, last, keyFailed, next, tempo } = loaded;
+    const { song, chart, original, opening, asInService, last, keyFailed, next, tempo, track } = loaded;
     return (
       <SingScreen
         song={song}
@@ -122,6 +126,7 @@ export default function SingSong(props: SingSongProps) {
         keyFailed={keyFailed}
         next={next}
         tempo={tempo}
+        track={track}
         profile={profile}
         finding={singing}
         backHref={backHref}

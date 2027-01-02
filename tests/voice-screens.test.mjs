@@ -57,7 +57,7 @@ test('«Listo» recién con diez segundos de voz clara', () => {
 test('guardar un intento no frena: no se espera antes de mostrar el tono', () => {
   assert.doesNotMatch(find, /await/);
   assert.match(find, /onFound\(\{ \.\.\.reading, take, attempt \}\)/);
-  assert.match(screen, /void note\?\.\(\{ status: 'sung', used: key \}\);\s*void bandRef\.current\?\.play/);
+  assert.match(screen, /void note\?\.\(\{ status: 'sung', used: key \}\);\s*const \[band, other\] = [^;]*;\s*other\?\.stop\(\);\s*void band\?\.play/);
 });
 
 test('el tono real va plegado y dice si se pudo anotar', () => {

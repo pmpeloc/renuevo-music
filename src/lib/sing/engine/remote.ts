@@ -1,4 +1,5 @@
 import type { Health, Order } from './feeder.ts';
+import type { VideoOrder } from '../video/band.ts';
 import type { Bank, EngineEvent, Sample, Stem } from './types.ts';
 
 /** Si cambia lo que se le dice a la salida, subirle el número: así nunca se mezcla con una copia vieja guardada en el celular. */
@@ -8,7 +9,7 @@ export type Remote = ReturnType<typeof openRemote>;
 export type Output = Awaited<ReturnType<Remote['attach']>>;
 
 /** El hilo aparte que hace las cuentas. Vive mientras esté abierta la pantalla: guarda las grabaciones, y así volver a tocar es inmediato. */
-export function openRemote() {
+export function openRemote(makeWorker = () => new Worker(new URL('./engine.worker.ts', import.meta.url), { type: 'module' })) {
   let worker: Worker | null = null;
   /** Contesta en orden. */
   const waiting: { done(answer: unknown): void; fail(error: Error): void }[] = [];
@@ -19,6 +20,9 @@ export function openRemote() {
     get alive() { return worker !== null; },
     /** Se rompió y hay que abrir otro. */
     onBroken: () => {},
+    /** Lo que avisa sin que se lo pregunten: solo la banda del video. */
+    onNotice: (() => {}) as (notice: unknown) => void,
+    send: (order: VideoOrder) => void worker?.postMessage(order),
     load(bank: Bank, samples: Map<number, Sample>) {
       const buffers = [...samples.values()].flatMap(({ left, right }) => (right ? [left.buffer, right.buffer] : [left.buffer])) as ArrayBuffer[];
       tell({ type: 'load', bank, samples }, buffers);
@@ -33,8 +37,8 @@ export function openRemote() {
     for (const { fail } of waiting.splice(0)) fail(new Error('Se cerró el sonido'));
   }
   try {
-    worker = new Worker(new URL('./engine.worker.ts', import.meta.url), { type: 'module' });
-    worker.onmessage = ({ data }) => waiting.shift()?.done(data);
+    worker = makeWorker();
+    worker.onmessage = ({ data }) => (data && typeof data === 'object' && 'notice' in data ? remote.onNotice(data) : waiting.shift()?.done(data));
     worker.onerror = () => {
       close();
       remote.onBroken();

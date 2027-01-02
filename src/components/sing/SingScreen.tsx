@@ -13,7 +13,7 @@ import { useCapos } from '@/hooks/useCapos';
 import { useKeyFacts } from '@/hooks/useKeyFacts';
 import { useLeaveGuard } from '@/hooks/useLeaveGuard';
 import { useWakeLock } from '@/hooks/useWakeLock';
-import { saveAudioHealth } from '@/lib/audioHealth';
+import { saveAudioHealth, type AudioHealth } from '@/lib/audioHealth';
 import type { Chart } from '@/lib/chart';
 import { editHref, type ChartPlace } from '@/lib/chartLinks';
 import { isMinor, shiftKey } from '@/lib/chords';
@@ -28,6 +28,9 @@ import { changeServiceKey } from '@/lib/serviceKey';
 import { loadMix, saveMix } from '@/lib/sing/mix';
 import { rememberKey, rememberedKey } from '@/lib/sing/myKey';
 import { rhythmOf } from '@/lib/sing/percussion';
+import { createVideoBand, type VideoBand } from '@/lib/sing/video/band';
+import { levelsOf, loadChoice, saveChoice, type Choice } from '@/lib/sing/video/choice';
+import type { Track } from '@/lib/sing/video/store';
 import type { NextTime } from '@/lib/singStore';
 import { loadTempo, saveReady, saveRhythm } from '@/lib/tempoStore';
 import { firstName, formatDate } from '@/lib/utils';
@@ -44,6 +47,7 @@ import SingFrame from './SingFrame';
 import SingKeyBar from './SingKeyBar';
 import SongSource, { type SongInfo } from './SongSource';
 import SoundPanel from './SoundPanel';
+import { SourcePicker, StemBar, StemRows } from './VideoMix';
 
 /** Lo guardado para todos: `null` si nadie guardó nada; `failed` si no se pudo leer. */
 export type SavedTempo = (Pick<SongTempo, 'bpm' | 'timing'> & Partial<Pick<SongTempo, 'ready_at'>>) | null | 'failed';
@@ -66,6 +70,8 @@ type SingScreenProps = {
   /** El servicio de donde vino o, si no, el próximo en que está. */
   next: NextTime | null;
   tempo: SavedTempo;
+  /** Los instrumentos del video por separado, si la canción los tiene. */
+  track?: Track | null;
   profile: Profile;
   /** Empieza cantando, para sacar el tono. */
   finding?: boolean;
@@ -86,6 +92,8 @@ const shortDay = (date: string) =>
 const PROBLEMS = {
   load: 'No se pudo cargar el piano. Revisá la conexión y empezá de nuevo.',
   blocked: 'El navegador no dejó sonar el piano. Empezá de nuevo.',
+  tracks: 'No se pudo bajar la banda del video. Revisá la conexión y empezá de nuevo, o elegí «Teclado y cajón».',
+  noTracks: 'El navegador no dejó sonar la banda del video. Empezá de nuevo, o elegí «Teclado y cajón».',
 };
 
 /** Por qué no puede haber percusión. */
@@ -95,7 +103,7 @@ const NO_PERCUSSION = {
   tempo: 'Para sumar percusión, marcá el tempo en «Corregir tiempos».',
 };
 
-export default function SingScreen({ song, chart, original, opening, asInService, place, last, keyFailed, next, tempo, profile, finding = false, backHref = '/cantar' }: SingScreenProps) {
+export default function SingScreen({ song, chart, original, opening, asInService, place, last, keyFailed, next, tempo, track = null, profile, finding = false, backHref = '/cantar' }: SingScreenProps) {
   const profileId = profile.id;
   // La dirige esta persona: su capo es el mismo acá y en el servicio, y el tono lo confirma acá.
   const mine = next?.mine ? next : null;
@@ -109,6 +117,7 @@ export default function SingScreen({ song, chart, original, opening, asInService
   // `null`: el de la canción.
   const [chosenBpm, setChosenBpm] = useState<number | null>(null);
   const [mix, setMix] = useState(() => loadMix(profileId));
+  const [choice, setChoice] = useState(() => loadChoice(profileId));
   const [prefs, setPrefs] = useState(() => loadPrefs());
   const { notation, singChords, singSize } = prefs;
 
@@ -136,12 +145,16 @@ export default function SingScreen({ song, chart, original, opening, asInService
   // Para recomendar un tono en que cante toda la iglesia.
   const { facts, reload: reloadFacts } = useKeyFacts(song.id, profileId);
   const bandRef = useRef<Band | null>(null);
+  const videoRef = useRef<VideoBand | null>(null);
   const painter = useRef<Painter>(null);
 
   const known = saved === 'failed' ? null : saved;
   const route = useMemo(() => resolveRoute(chart, null), [chart]);
   const signature = useMemo(() => signatureOf(chart), [chart]);
   const written = useMemo(() => arrange(chart, original, route, known?.timing ?? null), [chart, original, route, known]);
+  // La letra va por los tiempos medidos en el video: si cambiaron los acordes, ya no coinciden.
+  const video = track && written && known?.timing?.signature === signature && track.signature === signature ? track : null;
+  const onVideo = video !== null && choice.source === 'video';
   const minor = isMinor(key);
   const arrangement = useMemo(() => written ?? practice(minor), [written, minor]);
   const hints = useMemo(() => hintsOf(chart, original), [chart, original]);
@@ -158,20 +171,20 @@ export default function SingScreen({ song, chart, original, opening, asInService
   useWakeLock(sounding);
 
   useEffect(() => {
-    const band = createBand({
+    const shared = {
       onStart() {
         setPhase('playing');
       },
-      onLine(next) {
+      onLine(next: number) {
         setLine(next);
         setRest(null);
       },
-      onSung(at, index, seconds) {
+      onSung(at: number, index: number, seconds: number) {
         // Si la voz se adelanta a la marca, la marca la sigue.
         setLine((line) => (line === null || line < at ? at : line));
         painter.current?.sing(at, index, seconds);
       },
-      onChord: (at, index, seconds) => painter.current?.chord(at, index, seconds),
+      onChord: (at: number, index: number, seconds: number) => painter.current?.chord(at, index, seconds),
       onCount: setCount,
       onRest: setRest,
       onEnd() {
@@ -179,22 +192,24 @@ export default function SingScreen({ song, chart, original, opening, asInService
         setCount(null);
         setMuted(false);
       },
-      onProblem(what) {
-        setPhase('stopped');
-        setCount(null);
-        setMuted(false);
-        setProblem(what);
-      },
-      onPercussion: setPercussion,
-      onPercussionLoad: setPercussionLoad,
-      onHealth: (health) => void saveAudioHealth(health, { profileId, songId: song.id }),
-    });
+      onHealth: (health: AudioHealth) => void saveAudioHealth(health, { profileId, songId: song.id }),
+    };
+    const fail = (what: keyof typeof PROBLEMS) => {
+      shared.onEnd();
+      setProblem(what);
+    };
+    const band = createBand({ ...shared, onProblem: fail, onPercussion: setPercussion, onPercussionLoad: setPercussionLoad });
+    const video = track && createVideoBand({ ...shared, onProblem: (what) => fail(what === 'load' ? 'tracks' : 'noTracks'), onWait: () => setPhase('loading') }, track, levelsOf(loadChoice(profileId)));
     bandRef.current = band;
-    return () => band.close();
-  }, [profileId, song.id]);
+    videoRef.current = video;
+    return () => {
+      band.close();
+      video?.close();
+    };
+  }, [profileId, song.id, track]);
 
   /** `measured`: el tempo de la canción. Sin él no hay percusión. */
-  function play(from: number, what = arrangement, tempo = bpm, measured: number | null = known?.bpm ?? null) {
+  function play(from: number, what = arrangement, tempo = bpm, measured: number | null = known?.bpm ?? null, source: Choice['source'] = onVideo ? 'video' : 'piano') {
     setPhase('loading');
     setStarted(true);
     setCount(null);
@@ -204,12 +219,15 @@ export default function SingScreen({ song, chart, original, opening, asInService
     setLine(from);
     painter.current?.clear();
     void note?.({ status: 'sung', used: key });
-    void bandRef.current?.play(what, from, { key, bpm: tempo, mix }, measured ?? undefined);
+    const [band, other] = source === 'video' ? [videoRef.current, bandRef.current] : [bandRef.current, videoRef.current];
+    other?.stop();
+    void band?.play(what, from, { key, bpm: tempo, mix }, source === 'video' ? songBpm : (measured ?? undefined));
   }
 
   function stop() {
     painter.current?.clear();
     bandRef.current?.stop();
+    videoRef.current?.stop();
     setPhase('stopped');
     setCount(null);
     setMuted(false);
@@ -218,6 +236,7 @@ export default function SingScreen({ song, chart, original, opening, asInService
   /** Con la banda parada no cambia nada: lo recibe todo al empezar. */
   function tell(change: Partial<BandState & { rhythm: Rhythm }>) {
     bandRef.current?.update(change);
+    videoRef.current?.update(change);
   }
 
   function changeKey(next: MusicalKey) {
@@ -285,6 +304,19 @@ export default function SingScreen({ song, chart, original, opening, asInService
     if ((next.cajon && !mix.cajon) || (next.shaker && !mix.shaker)) bandRef.current?.loadPercussion();
   }
 
+  function choose(next: Choice) {
+    setChoice(next);
+    saveChoice(profileId, next);
+    videoRef.current?.levels(levelsOf(next));
+  }
+
+  /** Si estaba sonando, sigue con la otra banda desde la misma línea. */
+  function changeSource(source: Choice['source']) {
+    if (source === choice.source) return;
+    choose({ ...choice, source });
+    if (sounding) play(line ?? 0, arrangement, bpm, known?.bpm ?? null, source);
+  }
+
   function mute(next: boolean) {
     setMuted(next);
     bandRef.current?.mute(next);
@@ -334,7 +366,7 @@ export default function SingScreen({ song, chart, original, opening, asInService
   function listen(from: number, timing: Timing, tempo: number) {
     const draft = arrange(chart, original, route, timing);
     // Acá se corrigen los acordes: solo el piano y el metrónomo.
-    if (draft) play(from, draft, tempo, null);
+    if (draft) play(from, draft, tempo, null, 'piano');
   }
 
   const status = `Tono: ${keyName(key, notation)} · Tempo: ${tempoText(bpm, songBpm, known?.bpm != null)}`;
@@ -343,7 +375,9 @@ export default function SingScreen({ song, chart, original, opening, asInService
   const parts = useMemo(() => lines.flatMap(({ part }, i) => (part ? [{ id: String(i), title: part, line: i, lines: [] }] : [])), [lines]);
   const active = line === null ? -1 : parts.findLastIndex((part) => part.line <= line);
 
-  const drumming = sounding && Boolean(written) && !noPercussion && (mix.cajon || mix.shaker) && percussionLoad !== 'failed';
+  const picker = video && <SourcePicker value={choice.source} onPick={changeSource} />;
+  const stems = { stems: choice.stems, onStems: (stems: Choice['stems']) => choose({ ...choice, stems }) };
+  const drumming = !onVideo && sounding && Boolean(written) && !noPercussion && (mix.cajon || mix.shaker) && percussionLoad !== 'failed';
   // Cuando solo dice en qué tono la canta, le deja su lugar a la percusión.
   const keySettled = key === confirmed && keySave === null;
 
@@ -455,8 +489,17 @@ export default function SingScreen({ song, chart, original, opening, asInService
           )}
         </>
       }
+      aside={
+        video && (
+          <div className='flex flex-col gap-5'>
+            {picker}
+            {onVideo && <StemRows {...stems} />}
+          </div>
+        )
+      }
       dock={
         <>
+          {onVideo && <StemBar {...stems} />}
           {drumming && <PercussionBar cajon={mix.cajon} shaker={mix.shaker} now={percussion} loading={percussionLoad === 'loading'} muted={muted} onMute={mute} />}
           {mine && !(drumming && keySettled) && (
             <SingKeyBar
@@ -495,6 +538,7 @@ export default function SingScreen({ song, chart, original, opening, asInService
         {status}
       </p>
       <Problem problem={problem} />
+      {picker && !sounding && <div className='shrink-0 lg:hidden'>{picker}</div>}
       {/* Con el piano parado: mientras suena, el lugar es de la letra. */}
       {!sounding && <SongSource song={song} />}
       {found && sungIn && (
@@ -569,18 +613,25 @@ export default function SingScreen({ song, chart, original, opening, asInService
             own={{
               label: 'Sonido',
               content: (
-                <SoundPanel
-                  mix={mix}
-                  onMix={changeMix}
-                  percussion={{
-                    reason: noPercussion,
-                    load: percussionLoad,
-                    onRetry: () => bandRef.current?.loadPercussion(),
-                    rhythm: { value: rhythm, saving: rhythmSave === 'saving', failed: rhythmSave === 'failed' },
-                    onRhythm: changeRhythm,
-                  }}
-                  pista={{ onFix: openFix, ready, onReady: changeReady }}
-                />
+                <div className='flex flex-col gap-4'>
+                  {picker}
+                  {onVideo ? (
+                    <StemRows {...stems} />
+                  ) : (
+                    <SoundPanel
+                      mix={mix}
+                      onMix={changeMix}
+                      percussion={{
+                        reason: noPercussion,
+                        load: percussionLoad,
+                        onRetry: () => bandRef.current?.loadPercussion(),
+                        rhythm: { value: rhythm, saving: rhythmSave === 'saving', failed: rhythmSave === 'failed' },
+                        onRhythm: changeRhythm,
+                      }}
+                      pista={{ onFix: openFix, ready, onReady: changeReady }}
+                    />
+                  )}
+                </div>
               ),
             }}
           />

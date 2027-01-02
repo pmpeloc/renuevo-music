@@ -281,7 +281,7 @@ test('lo cantado no se guarda ni se manda: las pantallas llegan al micrófono so
 
 test('al salir cierra el sonido', () => {
   assert.match(screen, /const band = createBand\(\{/);
-  assert.match(screen, /return \(\) => band\.close\(\);\s*\}, \[profileId, song\.id\]\);/);
+  assert.match(screen, /return \(\) => \{\s*band\.close\(\);\s*video\?\.close\(\);\s*\};\s*\}, \[profileId, song\.id, track\]\);/);
 });
 
 test('cada línea es un botón con nombre y desde ahí se canta', () => {
@@ -443,23 +443,25 @@ test('se calla y vuelve con un toque, y al parar se olvida', () => {
   const bar = read(`${SING}/PercussionBar.tsx`);
   for (const text of ['Callar', 'Que vuelva', 'Calla en el próximo compás', 'Vuelve en el próximo compás']) assert.ok(bar.includes(text), text);
   assert.match(bar, /aria-pressed=\{muted\}/);
-  assert.match(screen, /const drumming = sounding && /);
-  for (const [from, to] of [['function stop()', '\n  }'], ['onEnd() {', '\n      }'], ['onProblem(', '\n      }']]) {
+  assert.match(screen, /const drumming = !onVideo && sounding && /);
+  for (const [from, to] of [['function stop()', '\n  }'], ['onEnd() {', '\n      }']]) {
     const body = screen.slice(screen.indexOf(from));
     assert.match(body.slice(0, body.indexOf(to)), /setMuted\(false\)/, from);
   }
+  // Si algo falla, queda igual que al terminar.
+  assert.match(screen, /const fail = [^{]*\{\s*shared\.onEnd\(\);/);
 });
 
 test('el ritmo sale del tempo de la canción, y al corregir tiempos no hay percusión', () => {
   assert.match(screen, /rhythmOf\(songBpm, known\?\.timing\?\.feel, known\?\.timing\?\.quick\)/);
   assert.match(screen, /if \(done\) return;\s*put\(before\);\s*tell\(\{ rhythm \}\);/, 'si no se guardó, vuelve el ritmo que estaba');
-  assert.match(screen, /play\(from, draft, tempo, null\)/);
+  assert.match(screen, /play\(from, draft, tempo, null, 'piano'\)/);
 });
 
 test('el capo es el mismo de la vista para tocar, y cambia lo que se lee pero no lo que suena', () => {
   assert.match(screen, /useCapos\(profileId\)/);
   assert.match(screen, /view: \{ original, sounding: key, capo, notation/);
-  assert.doesNotMatch(screen.match(/void bandRef\.current\?\.play\([^;]*;/)[0], /capo/);
+  assert.doesNotMatch(screen.match(/void band\?\.play\([^;]*;/)[0], /capo/);
   assert.match(reading, /<CapoStepper /);
 });
 

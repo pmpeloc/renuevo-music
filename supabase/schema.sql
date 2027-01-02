@@ -209,6 +209,18 @@ begin
 end;
 $$;
 
+-- «Banda del video» del Modo Ensayo: los instrumentos separados de cada canción. El audio, en el espacio privado `pistas`.
+create table if not exists public.song_stems (
+  song_id     uuid primary key references public.songs(id) on delete cascade,
+  path        text not null, -- dónde está en el espacio `pistas`
+  size        integer not null check (size > 0), -- en bytes
+  seconds     numeric not null check (seconds > 0), -- lo que dura el video
+  key         text not null, -- el tono en que está grabada
+  signature   text not null, -- los acordes con que se midió: si cambian, no se ofrece
+  grid        jsonb not null check (jsonb_typeof(grid) = 'array'), -- en qué segundo del video cae cada compás
+  created_at  timestamptz not null default now()
+);
+
 -- ============================================================
 -- RLS (Row Level Security) — todo público para esta app
 -- ya que el control de acceso es por selección de perfil
@@ -231,6 +243,8 @@ create policy "allow_all" on public.song_key_history  for all using (true) with 
 create policy "allow_all" on public.song_tempo        for all using (true) with check (true);
 create policy "allow_all" on public.service_songs     for all using (true) with check (true);
 create policy "allow_all" on public.push_subscriptions for all using (true) with check (true);
+alter table public.song_stems        enable row level security;
+create policy "song_stems_read" on public.song_stems for select using (true);
 
 -- ============================================================
 -- Habilitar Realtime en las tablas que necesitan sync en vivo

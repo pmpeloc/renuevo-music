@@ -14,6 +14,8 @@ type SingFrameProps = {
   strip?: ReactNode;
   /** La barra de abajo. */
   dock?: ReactNode;
+  /** Al costado, solo en pantallas anchas. */
+  aside?: ReactNode;
   children: ReactNode;
 };
 
@@ -24,18 +26,21 @@ export const backText = (backHref: string) => {
 };
 
 /** La pantalla entera, sin el menú: la letra se queda con todo el lugar que se pueda. */
-export default function SingFrame({ title = '', backHref = '/cantar', details, onSettings, strip, dock, children }: SingFrameProps) {
+export default function SingFrame({ title = '', backHref = '/cantar', details, onSettings, strip, dock, aside, children }: SingFrameProps) {
   return (
     <div className='fixed inset-0 flex flex-col bg-bg'>
       <PlayHeader backHref={backHref} backLabel={backText(backHref)} title={title} details={details} onView={onSettings}>
         {strip}
       </PlayHeader>
-      <main
-        className={`mx-auto flex min-h-0 w-full max-w-[640px] flex-1 flex-col gap-3 overflow-y-auto px-3 pt-2 ${
-          dock ? '' : 'pb-[max(16px,env(safe-area-inset-bottom))]'
-        }`}>
-        {children}
-      </main>
+      <div className='flex min-h-0 flex-1'>
+        <main
+          className={`mx-auto flex min-h-0 w-full max-w-[640px] flex-1 flex-col gap-3 overflow-y-auto px-3 pt-2 ${
+            dock ? '' : 'pb-[max(16px,env(safe-area-inset-bottom))]'
+          }`}>
+          {children}
+        </main>
+        {aside && <aside className='hidden w-[312px] shrink-0 overflow-y-auto border-l border-border p-5 lg:block'>{aside}</aside>}
+      </div>
       {dock}
     </div>
   );

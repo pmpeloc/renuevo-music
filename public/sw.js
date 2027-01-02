@@ -6,6 +6,8 @@
 const CACHE_NAME = 'renuevo-v4';
 // Lo que llega por «Compartir», hasta que /recibir lo lee. Los mismos nombres están en src/lib/incoming.ts.
 const SHARE_CACHE = 'renuevo-compartido';
+// Las canciones con sus instrumentos separados. El nombre está también en src/lib/sing/video/video.worker.ts.
+const STEMS_CACHE = 'renuevo-pistas';
 const SHARE_KEY = '/recibir/compartido';
 // «Tocar» abre sin internet. La copia es una sola: la canción y el servicio van en la dirección y los lee la página.
 const PLAY_PAGE = '/tocar';
@@ -30,7 +32,7 @@ self.addEventListener('activate', (event) => {
       .keys()
       .then((keys) =>
         Promise.all(
-          keys.filter((k) => k !== CACHE_NAME && k !== SHARE_CACHE).map((k) => caches.delete(k)),
+          keys.filter((k) => k !== CACHE_NAME && k !== SHARE_CACHE && k !== STEMS_CACHE).map((k) => caches.delete(k)),
         ),
       )
       .then(() => self.clients.claim()) // tomar control inmediato
