@@ -7,7 +7,7 @@ import net from 'node:net';
 import test from 'node:test';
 import { WebPushError, generateVAPIDKeys, sendNotification, setVapidDetails } from 'web-push';
 
-const route = readFileSync('src/app/api/push/route.ts', 'utf8');
+const route = ['src/app/api/push/route.ts', 'src/lib/pushSend.ts'].map((file) => readFileSync(file, 'utf8')).join('\n');
 
 // ── Lectura de fuente ──────────────────────────────────────────────────────
 

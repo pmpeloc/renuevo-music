@@ -40,6 +40,10 @@ import HowTheySang from '@/components/service/HowTheySang';
 import CopyListDialog from '@/components/service/CopyListDialog';
 import ServiceNotice from '@/components/service/ServiceNotice';
 import { notifyTeam as sendNotice } from '@/lib/notifyTeam';
+import { useBlocked } from '@/hooks/useBlocked';
+import { isDirectorRole } from '@/lib/serviceStatus';
+import { blockedText } from '@/lib/teamStatus';
+import { resumePaused } from '@/lib/teamStore';
 import { Copy, RotateCw, Share2, UserCog } from 'lucide-react';
 
 
@@ -180,6 +184,8 @@ function ServiceDetail({ id }: { id: string }) {
   const [copying, setCopying] = useState(false);
   const [copyError, setCopyError] = useState<string | undefined>();
 
+  const blocked = useBlocked(members.flatMap((m) => (isDirectorRole(m.role) && m.profile ? [m.profile] : [])));
+
   useEffect(keepPlayPage, []);
 
   const songIds = [...new Set(songs.map(({ song_id }) => song_id))].sort().join();
@@ -294,6 +300,7 @@ function ServiceDetail({ id }: { id: string }) {
     const result = await saveTeamChanges(edit, teamStore(id));
     if (result.state === 'unread') return result;
     watchRef.current?.saved();
+    void resumePaused(result.added.map(({ profile_id }) => profile_id));
     const notified = (async () => {
       for (const s of result.added) await notifyAssigned(s.profile_id, s.role);
       for (const m of result.removed) await notifyRemoved(m);
@@ -544,6 +551,7 @@ function ServiceDetail({ id }: { id: string }) {
               ) : (
                 directors.map((member) => {
                   const isMe = member.profile_id === profile.id;
+                  const missing = blocked.get(member.profile_id);
                   return (
                     <DirectorSongList
                       key={member.id}
@@ -554,7 +562,13 @@ function ServiceDetail({ id }: { id: string }) {
                       chartedSongs={chartedSongs}
                       tracked={tracked}
                       onPlay={setPlaying}
-                      emptyText={isMe ? 'Todavía no cargaste canciones. Tocá «Agregar».' : 'Sin canciones todavía.'}
+                      blocked={
+                        missing && {
+                          text: blockedText(missing, isMe ? null : firstName(member.profile?.name) || 'Esta persona'),
+                          link: isMe ? { href: '/perfil', label: 'Completar' } : profile.lead ? { href: '/equipo', label: 'Ver en Equipo' } : undefined,
+                        }
+                      }
+                      emptyText={isMe && !missing ? 'Todavía no cargaste canciones. Tocá «Agregar».' : 'Sin canciones todavía.'}
                       onAdd={() => setSongEditor({ profileId: member.profile_id, song: null })}
                       onEdit={(song) => setSongEditor({ profileId: member.profile_id, song })}
                     />

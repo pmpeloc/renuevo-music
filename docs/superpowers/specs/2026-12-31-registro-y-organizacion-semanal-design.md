@@ -92,7 +92,7 @@ En Perfil, arriba de todo. En Inicio, una tarjeta corta con lo mismo hasta compl
 - **Pantalla «Equipo».** Cada persona con lo que le falta. Por persona: «Habilitar esta semana» y «No puede recibir avisos» y «No participa por ahora».
   Esta última apaga recordatorios y bloqueo, y se saca sola si la ponen en un servicio.
   Arriba, «Copiar mensaje»: un texto para WhatsApp con el instructivo, para quienes no tienen avisos y por eso no se enteran por la app. **[propuesta]**
-- **Aviso diario a las 19,** a quien tenga algo pendiente: nombra el próximo paso y lo abre. Uno por día como máximo.
+- **Aviso diario a las 20 (lunes, martes, miércoles y viernes) y a las 12 (jueves, sábado y domingo, que hay servicio),** a quien tenga algo pendiente: nombra el próximo paso y lo abre. Uno por día como máximo.
 - **Bloqueo desde el lunes 11/1 a las 0, hora argentina,** con cualquiera de los cuatro pasos pendiente, como lo pidió Misael. En la lista de un director con pendientes, «Agregar canción» se reemplaza por «Para armar tu lista
   te falta: …», con el botón al paso. Manda quién dirige esa lista, no quién la está cargando. Lo ya cargado se ve, se edita y se ensaya como siempre.
   **[propuesta]**

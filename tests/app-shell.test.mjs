@@ -14,11 +14,11 @@ test('AppShell navega con next/link y marca la sección activa', () => {
 });
 
 test('las secciones, en orden', () => {
-  assert.deepEqual([...shell.matchAll(/\{ label: '([^']+)'/g)].map(([, label]) => label), ['Inicio', 'Canciones', 'Modo ensayo', 'Registro vocal', 'Modo Escucha', 'Métricas', 'Perfil']);
+  assert.deepEqual([...shell.matchAll(/\{ label: '([^']+)'/g)].map(([, label]) => label), ['Inicio', 'Canciones', 'Modo ensayo', 'Registro vocal', 'Modo Escucha', 'Métricas', 'Equipo', 'Perfil']);
 });
 
 test('en el celular, Modo Escucha, Métricas y Perfil van en «Ver más», que queda marcado al entrar en ellas', () => {
-  assert.match(shell, /const MORE = \['\/escuchar', '\/metricas', '\/perfil'\];/);
+  assert.match(shell, /const MORE = \['\/escuchar', '\/metricas', '\/equipo', '\/perfil'\];/);
   assert.match(shell, /BAR_ITEMS = NAV_ITEMS\.filter\(\(item\) => !MORE\.includes\(item\.href\)\)/);
   assert.match(shell, /MORE_ITEMS = NAV_ITEMS\.filter\(\(item\) => MORE\.includes\(item\.href\)\)/);
   const button = shell.slice(shell.indexOf("<button"), shell.indexOf('</button>'));
@@ -38,7 +38,7 @@ test('cada herramienta se marca en lo suyo, y no en Inicio ni en Canciones', () 
 
 test('ninguna sección repite el ícono de otra', () => {
   const icons = [...shell.matchAll(/ label: '[^']+', icon: (\w+)/g)].map(([, icon]) => icon);
-  assert.equal(icons.length, 7);
+  assert.equal(icons.length, 8);
   assert.equal(new Set(icons).size, icons.length);
 });
 

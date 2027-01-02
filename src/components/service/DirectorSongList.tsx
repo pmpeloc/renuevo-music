@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { Plus } from 'lucide-react';
 import type { Profile, ServiceSong } from '@/types';
 import Avatar from '@/components/ui/Avatar';
@@ -20,6 +21,8 @@ type DirectorSongListProps = {
   /** Sin onAdd la lista es de solo edición (canciones sin director asignado). */
   onAdd?: () => void;
   onEdit: (song: ServiceSong) => void;
+  /** No puede sumar canciones hasta completar lo suyo. `link`: a dónde ir a resolverlo. */
+  blocked?: { text: string; link?: { href: string; label: string } };
   warning?: boolean;
 };
 
@@ -34,6 +37,7 @@ export default function DirectorSongList({
   emptyText,
   onAdd,
   onEdit,
+  blocked,
   warning = false,
 }: DirectorSongListProps) {
   return (
@@ -46,12 +50,25 @@ export default function DirectorSongList({
             <p className={`truncate text-[13px] ${warning ? 'text-warning' : 'text-muted'}`}>{subtitle}</p>
           </div>
         </div>
-        {onAdd && (
+        {onAdd && !blocked && (
           <Button variant='ghost' icon={Plus} onClick={onAdd} className='shrink-0'>
             Agregar
           </Button>
         )}
       </div>
+
+      {blocked && (
+        <div className='flex flex-wrap items-center justify-between gap-3 border-t border-border bg-tint px-4 py-3'>
+          <p className='min-w-0 flex-1 basis-52 text-[15px] text-text'>{blocked.text}</p>
+          {blocked.link && (
+            <Link
+              href={blocked.link.href}
+              className='inline-flex h-11 shrink-0 items-center rounded-xl bg-button px-4 text-[15px] font-semibold text-white hover:brightness-110'>
+              {blocked.link.label}
+            </Link>
+          )}
+        </div>
+      )}
 
       {songs.length === 0 ? (
         <p className='border-t border-border px-4 py-6 text-center text-[15px] text-muted'>{emptyText}</p>

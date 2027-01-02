@@ -1,13 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { sendNotification, setVapidDetails } from 'web-push';
+import { sendPush } from '@/lib/pushSend';
 import { recipientsOf } from '@/lib/pushTargets';
 import { getSupabaseAdmin } from '@/lib/supabase';
-
-setVapidDetails(
-  process.env.VAPID_SUBJECT!,
-  process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY!,
-  process.env.VAPID_PRIVATE_KEY!
-);
 
 // POST /api/push — Enviar push a todo el equipo (excepto el emisor), o solo a `toProfileIds`
 export async function POST(req: NextRequest) {
@@ -26,35 +20,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ sent: 0 });
     }
 
-    const payload = JSON.stringify({ title, body, url, icon, tag });
-    let sent = 0;
-    const toDelete: string[] = [];
-
-    await Promise.allSettled(
-      subs.map(async (sub) => {
-        try {
-          await sendNotification(
-            { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
-            payload
-          );
-          sent++;
-        } catch (err: unknown) {
-          // Si el endpoint expiró, eliminarlo
-          if (err && typeof err === 'object' && 'statusCode' in err) {
-            const statusCode = (err as { statusCode: number }).statusCode;
-            if (statusCode === 410 || statusCode === 404) {
-              toDelete.push(sub.endpoint);
-            }
-          }
-        }
-      })
-    );
-
-    // Limpiar suscripciones expiradas
-    if (toDelete.length > 0) {
-      await supabase.from('push_subscriptions').delete().in('endpoint', toDelete);
-    }
-
+    const sent = await sendPush(subs, { title, body, url, icon, tag }, supabase);
     return NextResponse.json({ sent });
   } catch (err) {
     console.error('Push error:', err);

@@ -3,6 +3,10 @@
   "buildCommand": "next build",
   "outputDirectory": ".next",
   "installCommand": "npm install",
+  "crons": [
+    { "path": "/api/recordatorios", "schedule": "0 23 * * 1,2,3,5" },
+    { "path": "/api/recordatorios", "schedule": "0 15 * * 0,4,6" }
+  ],
   "headers": [
     {
       "source": "/sw.js",

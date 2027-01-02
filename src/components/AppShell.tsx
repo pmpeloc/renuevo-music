@@ -6,7 +6,7 @@ import { useActiveProfile } from '@/hooks/useActiveProfile';
 import Avatar from './ui/Avatar';
 import Sheet from './ui/Sheet';
 import BrandLockup from './brand/BrandLockup';
-import { Home, Music2, Piano, Mic, AudioLines, BarChart3, User, Ellipsis } from 'lucide-react';
+import { Home, Music2, Piano, Mic, AudioLines, BarChart3, User, Users, Ellipsis } from 'lucide-react';
 
 interface AppShellProps {
   children: React.ReactNode;
@@ -19,6 +19,7 @@ const NAV_ITEMS = [
   { label: 'Registro vocal', icon: Mic, href: '/registro-vocal', matchPrefixes: ['/registro-vocal'] },
   { label: 'Modo Escucha', icon: AudioLines, href: '/escuchar', matchPrefixes: ['/escuchar'] },
   { label: 'Métricas', icon: BarChart3, href: '/metricas', matchPrefixes: ['/metricas'] },
+  { label: 'Equipo', icon: Users, href: '/equipo', matchPrefixes: ['/equipo'] },
   { label: 'Perfil', icon: User, href: '/perfil', matchPrefixes: ['/perfil'] },
 ] as const;
 
@@ -26,7 +27,7 @@ const NAV_ITEMS = [
 const SIDEBAR_ITEMS = NAV_ITEMS.filter((item) => item.href !== '/perfil');
 
 // En el celular entran cinco: lo de todos los días queda a la vista y el resto, en «Ver más».
-const MORE = ['/escuchar', '/metricas', '/perfil'];
+const MORE = ['/escuchar', '/metricas', '/equipo', '/perfil'];
 const BAR_ITEMS = NAV_ITEMS.filter((item) => !MORE.includes(item.href));
 const MORE_ITEMS = NAV_ITEMS.filter((item) => MORE.includes(item.href));
 
@@ -41,6 +42,9 @@ export default function AppShell({ children }: AppShellProps) {
   const { profile } = useActiveProfile();
   const [more, setMore] = useState(false);
 
+  // «Equipo» es para los encargados.
+  const forMe = ({ href }: { href: string }) => href !== '/equipo' || profile?.lead;
+
   function isActive(prefixes: readonly string[]) {
     return prefixes.some((p) => pathname.startsWith(p));
   }
@@ -54,7 +58,7 @@ export default function AppShell({ children }: AppShellProps) {
         </div>
 
         <nav aria-label='Secciones' className='flex flex-1 flex-col gap-1'>
-          {SIDEBAR_ITEMS.map(({ label, icon: Icon, href, matchPrefixes }) => {
+          {SIDEBAR_ITEMS.filter(forMe).map(({ label, icon: Icon, href, matchPrefixes }) => {
             const active = isActive(matchPrefixes);
             return (
               <Link
@@ -125,7 +129,7 @@ export default function AppShell({ children }: AppShellProps) {
 
       <Sheet open={more} onClose={() => setMore(false)} title='Ver más'>
         <nav aria-label='Más secciones' className='flex flex-col gap-1'>
-          {MORE_ITEMS.map(({ label, icon: Icon, href, matchPrefixes }) => {
+          {MORE_ITEMS.filter(forMe).map(({ label, icon: Icon, href, matchPrefixes }) => {
             const active = isActive(matchPrefixes);
             return (
               <Link
