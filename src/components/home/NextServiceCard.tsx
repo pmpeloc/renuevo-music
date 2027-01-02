@@ -23,7 +23,7 @@ export default function NextServiceCard({ next, mySongCount, today }: NextServic
       <section className='rounded-[20px] border border-border bg-surface p-4 lg:p-5'>
         <h2 className='text-sm font-semibold text-accent-text'>Tu próximo servicio</h2>
         <p className='mt-1 text-[15px] text-muted'>
-          Todavía no tenés servicios asignados. Elegí un día de la semana y sumate al equipo.
+          Todavía no tenés servicios asignados. Elegí uno de la semana y sumate al equipo.
         </p>
       </section>
     );

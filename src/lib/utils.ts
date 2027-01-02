@@ -56,11 +56,6 @@ export function formatDate(date: Date): string {
   return `${DAY_NAMES_LONG[date.getDay()]} ${date.getDate()} de ${MONTH_NAMES[date.getMonth()]}`;
 }
 
-// Ej: "mayo 2026"
-export function formatMonth(date: Date): string {
-  return `${MONTH_NAMES[date.getMonth()]} ${date.getFullYear()}`;
-}
-
 export function formatDayNum(date: Date): string {
   return date.getDate().toString();
 }
@@ -96,22 +91,6 @@ export function getDateRange(today: Date): Date[] {
     current = addDays(current, 1);
   }
   return dates;
-}
-
-// ============================================================
-// SERVICE TYPE HELPERS
-// ============================================================
-
-export function getServiceTypesForDate(date: Date): ServiceType[] {
-  const day = date.getDay(); // 0=dom, 4=jue, 6=sáb
-  if (day === 4) return ['jueves'];
-  if (day === 6) return ['sabado_jovenes'];
-  if (day === 0) return ['domingo_ninos', 'domingo_general'];
-  return [];
-}
-
-export function hasServices(date: Date): boolean {
-  return getServiceTypesForDate(date).length > 0;
 }
 
 // ============================================================

@@ -15,7 +15,7 @@ tienen los avisos activados, 1 tiene el registro vocal y no hay ninguna melodía
 
 - La app la usan todos. Cada perfil muestra la lista de lo que esa persona tiene que completar, con su instructivo.
 - A quien no completó le llega un aviso todos los días hasta que lo haga.
-- Desde el **lunes 4/1/2027**, quien tiene algo pendiente no puede armar su lista cuando le toca dirigir.
+- Desde el **lunes 11/1/2027** (era el 4/1; Misael lo pasó el 2/1, porque nadie había completado los pasos), quien tiene algo pendiente no puede armar su lista cuando le toca dirigir.
 - Alex es la persona encargada de quienes cantan: define quién dirige y tiene a cargo el coro.
 - Domingo a la noche: directores definidos. Lunes, o martes a más tardar: canciones cargadas, con avisos más insistentes el martes.
 - Tres canciones por director, las que más dirige.
@@ -93,7 +93,7 @@ En Perfil, arriba de todo. En Inicio, una tarjeta corta con lo mismo hasta compl
   Esta última apaga recordatorios y bloqueo, y se saca sola si la ponen en un servicio.
   Arriba, «Copiar mensaje»: un texto para WhatsApp con el instructivo, para quienes no tienen avisos y por eso no se enteran por la app. **[propuesta]**
 - **Aviso diario a las 19,** a quien tenga algo pendiente: nombra el próximo paso y lo abre. Uno por día como máximo.
-- **Bloqueo desde el lunes 4/1 a las 0, hora argentina,** con cualquiera de los cuatro pasos pendiente, como lo pidió Misael. En la lista de un director con pendientes, «Agregar canción» se reemplaza por «Para armar tu lista
+- **Bloqueo desde el lunes 11/1 a las 0, hora argentina,** con cualquiera de los cuatro pasos pendiente, como lo pidió Misael. En la lista de un director con pendientes, «Agregar canción» se reemplaza por «Para armar tu lista
   te falta: …», con el botón al paso. Manda quién dirige esa lista, no quién la está cargando. Lo ya cargado se ve, se edita y se ensaya como siempre.
   **[propuesta]**
 - **«Habilitar esta semana»** levanta el bloqueo hasta el domingo a las 24. Queda registrado quién habilitó.

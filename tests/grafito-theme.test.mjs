@@ -29,7 +29,7 @@ test('layout loads Sora and Inter and allows zoom', () => {
 
 test('navigation and service cards stay visually consistent', () => {
   const shell = readFileSync('src/components/AppShell.tsx', 'utf8');
-  const home = readFileSync('src/app/home/page.tsx', 'utf8');
+  const home = readFileSync('src/components/home/WeekServices.tsx', 'utf8');
   const card = readFileSync('src/components/home/ServiceCard.tsx', 'utf8');
 
   for (const label of ['Inicio', 'Canciones', 'Métricas', 'Perfil']) {

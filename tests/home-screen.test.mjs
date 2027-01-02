@@ -7,11 +7,10 @@ const page = read('src/app/home/page.tsx');
 const HOME = 'src/components/home';
 const nextCard = read(`${HOME}/NextServiceCard.tsx`);
 const serviceCard = read(`${HOME}/ServiceCard.tsx`);
-const weekStrip = read(`${HOME}/WeekStrip.tsx`);
-const weekBoard = read(`${HOME}/WeekBoard.tsx`);
+const weekServices = read(`${HOME}/WeekServices.tsx`);
 
-test('Inicio arma la pantalla con próximo servicio, tira semanal y tablero', () => {
-  for (const name of ['NextServiceCard', 'WeekStrip', 'WeekBoard', 'BrandLockup']) {
+test('Inicio arma la pantalla con próximo servicio y los servicios de la semana', () => {
+  for (const name of ['NextServiceCard', 'WeekServices', 'BrandLockup']) {
     assert.match(page, new RegExp(`import ${name} from`), name);
   }
   assert.match(nextCard, /Tu próximo servicio/);
@@ -29,7 +28,7 @@ test('carga una semana por rango de fechas, con fecha local', () => {
   assert.match(page, /\.lte\('date', to\)/);
   assert.doesNotMatch(page, /\.eq\('date'/);
   assert.match(page, /toLocalDateKey/);
-  for (const src of [page, nextCard, serviceCard, weekStrip, weekBoard]) {
+  for (const src of [page, nextCard, serviceCard, weekServices]) {
     assert.doesNotMatch(src, /toISOString/);
   }
 });
@@ -44,10 +43,10 @@ test('no pide permiso de avisos en frío, pero reengancha la suscripción al per
   assert.match(mountEffect, /if \(Notification\.permission !== 'granted'\) return;/);
 });
 
-test('estados de carga, error y día vacío', () => {
+test('estados de carga, error y semana vacía', () => {
   assert.match(page, /Skeleton/);
   assert.match(page, /Reintentar/);
-  assert.match(page + weekBoard, /Sin servicios/);
+  assert.match(weekServices, /Sin servicios/);
 });
 
 test('ServiceCard trunca nombres largos y usa los estados de servicio', () => {
@@ -59,7 +58,7 @@ test('ServiceCard trunca nombres largos y usa los estados de servicio', () => {
 });
 
 test('los componentes de Inicio no usan hex sueltos', () => {
-  for (const src of [page, nextCard, serviceCard, weekStrip, weekBoard]) {
+  for (const src of [page, nextCard, serviceCard, weekServices]) {
     assert.doesNotMatch(src, /#[0-9A-Fa-f]{6}/);
   }
 });
@@ -85,9 +84,11 @@ test('el próximo servicio pertenece al perfil activo', () => {
   assert.match(page, /nextState\?\.profileId === profileId/);
 });
 
-test('el punto de la tira sale de los datos cargados', () => {
-  assert.match(page, /new Set\(weekServices\.map/);
-  assert.match(weekStrip, /serviceDays \? serviceDays\.has\(toLocalDateKey\(day\)\) : hasServices\(day\)/);
+test('no hay que elegir un día: se ven todos los servicios de la semana, y lo que ya pasó se abre con un toque', () => {
+  assert.doesNotMatch(page, /WeekStrip|WeekBoard|dayServices/);
+  assert.match(weekServices, /serviceDays\(services, today\)/);
+  assert.match(weekServices, /aria-expanded=\{open\}/);
+  assert.match(weekServices, /lg:auto-cols-fr/);
 });
 
 test('Inicio genera también la semana siguiente y la tarjeta muestra el coro', async () => {

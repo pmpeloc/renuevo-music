@@ -6,7 +6,8 @@ import { supabase } from '@/lib/supabase';
 import { useActiveProfile } from '@/hooks/useActiveProfile';
 import { usePushSubscription } from '@/hooks/usePushSubscription';
 import type { MemberRole, Service, ServiceMember } from '@/types';
-import { addDays, formatDate, formatMonth, getWeekDays, toLocalDateKey } from '@/lib/utils';
+import { addDays, getWeekDays, toLocalDateKey } from '@/lib/utils';
+import { weekRange, weekTitle } from '@/lib/week';
 import { isDirectorRole, pickNextService } from '@/lib/serviceStatus';
 import AppShell from '@/components/AppShell';
 import BrandLockup from '@/components/brand/BrandLockup';
@@ -19,9 +20,8 @@ import EmptyState from '@/components/ui/EmptyState';
 import NextServiceCard from '@/components/home/NextServiceCard';
 import PendingCard from '@/components/registration/PendingCard';
 import SingCard from '@/components/home/SingCard';
-import WeekStrip from '@/components/home/WeekStrip';
-import WeekBoard from '@/components/home/WeekBoard';
-import ServiceCard, { type ServiceCardData } from '@/components/home/ServiceCard';
+import WeekServices from '@/components/home/WeekServices';
+import { type ServiceCardData } from '@/components/home/ServiceCard';
 
 type WeekRow = Service & {
   service_members: ServiceMember[] | null;
@@ -146,9 +146,6 @@ export default function HomePage() {
   const weekLoading = week?.from !== from;
   const weekServices = (!weekLoading && week?.services) || [];
   const weekError = !weekLoading && week?.services === null;
-  const selectedKey = toLocalDateKey(selected);
-  const dayServices = weekServices.filter((s) => s.service.date === selectedKey);
-  const serviceDays = weekLoading ? null : new Set(weekServices.map((s) => s.service.date));
   const next = nextState?.profileId === profileId ? nextState : null;
 
   return (
@@ -186,10 +183,13 @@ export default function HomePage() {
 
           <section aria-labelledby='semana-titulo' className='flex flex-col gap-3'>
             <div className='flex items-center justify-between gap-2'>
-              <h2 id='semana-titulo' className='font-display text-lg font-semibold text-text capitalize'>
-                {formatMonth(selected)}
-              </h2>
-              <div className='flex items-center gap-1'>
+              <div className='min-w-0'>
+                <h2 id='semana-titulo' className='font-display text-lg leading-tight font-semibold text-text'>
+                  {weekTitle(selected, today)}
+                </h2>
+                <p className='text-sm text-muted'>{weekRange(selected)}</p>
+              </div>
+              <div className='flex shrink-0 items-center gap-1'>
                 <Button variant='secondary' onClick={() => setSelected(today)}>
                   Hoy
                 </Button>
@@ -217,40 +217,7 @@ export default function HomePage() {
                 }
               />
             ) : (
-              <>
-                <div className='flex flex-col gap-4 lg:hidden'>
-                  <WeekStrip
-                    days={days}
-                    selected={selected}
-                    today={today}
-                    onSelect={setSelected}
-                    serviceDays={serviceDays}
-                  />
-                  <h3 className='text-[15px] font-semibold text-muted first-letter:uppercase'>
-                    {formatDate(selected)}
-                  </h3>
-                  {weekLoading ? (
-                    <div role='status' aria-label='Cargando servicios' className='flex flex-col gap-3'>
-                      <Skeleton className='h-32 rounded-[18px]' />
-                      <Skeleton className='h-32 rounded-[18px]' />
-                    </div>
-                  ) : dayServices.length > 0 ? (
-                    <div className='flex flex-col gap-3'>
-                      {dayServices.map((s) => (
-                        <ServiceCard key={s.service.id} {...s} />
-                      ))}
-                    </div>
-                  ) : (
-                    <EmptyState
-                      title='Sin servicios este día'
-                      description='Hay servicios los jueves, sábados y domingos. Elegí un día con punto.'
-                    />
-                  )}
-                </div>
-                <div className='hidden lg:block'>
-                  <WeekBoard days={days} today={today} services={weekServices} loading={weekLoading} />
-                </div>
-              </>
+              <WeekServices key={from} services={weekServices} today={today} loading={weekLoading} />
             )}
           </section>
         </div>
