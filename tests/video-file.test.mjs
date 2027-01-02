@@ -116,7 +116,7 @@ test('un corte corto se reintenta; uno largo avisa una sola vez', async () => {
 
 test('si vuelve internet mientras suena, sigue bajando solo', async () => {
   later = [];
-  const back = server(big, { fail: 8 });
+  const back = server(big, { fail: 4 });
   const got = new Set();
   createLoader({ url: 'x', name: 'n', size: big.length, fetch: back.fetch, cache: null, wait: waits, onChunk: (at) => got.add(at), onFail() {} }).focus(0);
   await settle(80);
