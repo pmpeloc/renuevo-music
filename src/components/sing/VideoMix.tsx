@@ -34,8 +34,8 @@ export function SourcePicker({ value, onPick }: { value: Choice['source']; onPic
           type='button'
           aria-pressed={value === source}
           onClick={() => onPick(source)}
-          className={`min-h-11 rounded-[10px] px-1.5 text-[15px] font-semibold ${value === source ? 'bg-button text-white' : 'text-muted'}`}>
-          {label}
+          className={`min-h-11 rounded-[10px] px-1.5 font-semibold whitespace-nowrap ${value === source ? 'bg-button text-white' : 'text-muted'}`}>
+          <span className='text-[15px]'>{label}</span>
         </button>
       ))}
     </div>
@@ -60,9 +60,10 @@ export function StemBar({ stems, onStems }: MixProps) {
               type='button'
               aria-pressed={stems[name].on}
               onClick={() => onStems(toggle(stems, name))}
-              className={`flex h-14 min-w-0 flex-col items-center justify-center gap-[3px] rounded-xl text-[12px] font-semibold ${stems[name].on ? ON : OFF}`}>
+              className={`flex h-14 min-w-0 flex-col items-center justify-center gap-[3px] rounded-xl font-semibold ${stems[name].on ? ON : OFF}`}>
               <Icon aria-hidden size={22} />
-              {label}
+              {/* Los botones tienen un tamaño de letra general: el chico va adentro. */}
+              <span className='text-[12px] leading-4'>{label}</span>
             </button>
           );
         })}
@@ -85,9 +86,9 @@ export function StemRows({ stems, onStems }: MixProps) {
               type='button'
               aria-pressed={on}
               onClick={() => onStems(toggle(stems, name))}
-              className={`flex h-11 items-center gap-2.5 rounded-[10px] px-2.5 text-[15px] font-semibold ${on ? ON : OFF}`}>
+              className={`flex h-11 items-center gap-2.5 rounded-[10px] px-2.5 font-semibold ${on ? ON : OFF}`}>
               <Icon aria-hidden size={20} className='shrink-0' />
-              {label}
+              <span className='text-[15px]'>{label}</span>
             </button>
             <input
               type='range'
