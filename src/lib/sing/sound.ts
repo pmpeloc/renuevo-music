@@ -1,3 +1,4 @@
+import { clickLevels, level } from './mix.ts';
 import { pack } from './engine/pack.ts';
 import { openRemote, type Remote } from './engine/remote.ts';
 import type { EngineEvent, Sample } from './engine/types.ts';
@@ -22,10 +23,6 @@ const LOOP = [0.2, 6.2];
 
 /** Con los volúmenes de fábrica nada tapa al piano. */
 const PAD_LEVEL = 0.4;
-const CLICK_LEVEL = 0.42;
-const USUAL = 6;
-
-const level = (value: number) => (value / USUAL) ** 1.6;
 
 /** Baja un grupo de notas. Se decodifican de a una: todas juntas, en un celular con poca memoria, no entran. */
 async function read(names: Record<string, number>, loops: boolean): Promise<Map<number, Sample>> {
@@ -112,8 +109,9 @@ export async function createSound(context: AudioContext, { remote }: Samples) {
       mixed = mix;
       percussion?.mix(level(mix.percussion), mix.reverb);
       output.gain('pad', level(mix.pad) * PAD_LEVEL, 0.05);
-      output.gain('clickStart', mix.clickStart ? level(mix.click) * CLICK_LEVEL : 0, 0.02);
-      output.gain('clickAlways', mix.clickAlways ? level(mix.click) * CLICK_LEVEL : 0, 0.02);
+      const click = clickLevels(mix);
+      output.gain('clickStart', click.start, 0.02);
+      output.gain('clickAlways', click.always, 0.02);
     },
     /** Empieza de cero a esa hora. Va antes que las notas. */
     open: output.begin,

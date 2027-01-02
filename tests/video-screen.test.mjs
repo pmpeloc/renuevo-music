@@ -62,3 +62,20 @@ test('el hilo avisa si no se pudo preparar, y nada queda afuera del intento', ()
   assert.match(open, /notice: 'broken'/);
   assert.match(worker, /needs = \[data\]/);
 });
+
+test('en la banda del video se elige el metrónomo y por dónde sale cada cosa', () => {
+  assert.match(mix, /<ClickToggles /);
+  assert.match(mix, /aria-label=\{`Por dónde sale: \$\{label\}`\}/);
+  for (const label of ['Izq.', 'Ambos', 'Der.']) assert.ok(mix.includes(`'${label}'`), label);
+  // Un cambio del metrónomo llega también a la banda del video.
+  assert.match(screen.match(/function changeMix[\s\S]*?\n {2}\}/)[0], /videoRef\.current\?\.levels\(levelsOf\(choice, next\)\)/);
+});
+
+test('el encabezado dice primero el tono original y después el elegido', () => {
+  const original = screen.indexOf('Tono original {keyName(original, notation)}');
+  const chosen = screen.indexOf('Tono elegido {keyName(key, notation)}');
+  assert.ok(original > 0 && chosen > original);
+  assert.match(screen, /<DetailChip tone='original'>/);
+  // Sin acordes no se sabe cuál es.
+  assert.match(screen, /chart\.sections\.length > 0 && <DetailChip tone='original'>/);
+});

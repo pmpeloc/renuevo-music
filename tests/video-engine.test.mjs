@@ -35,6 +35,15 @@ function setup(wave, { frames = 500, loaded = true } = {}) {
       }
       return sound;
     },
+    /** Los dos lados. */
+    both(blocks, from = 0) {
+      const sound = [new Float32Array(blocks * BLOCK), new Float32Array(blocks * BLOCK)];
+      for (let i = 0; i < blocks; i++) {
+        engine.render((from + i) * BLOCK, out, BLOCK);
+        sound.forEach((side, n) => side.set(out.music[n], i * BLOCK));
+      }
+      return sound;
+    },
   };
 }
 const peak = (data) => data.reduce((max, value) => Math.max(max, Math.abs(value)), 0);
@@ -177,4 +186,84 @@ test('si el celular se traba y se saltean cuadros, sigue por donde va la canció
     const [second, third] = [800, 1200].map((hz) => tone(late, hz, 2 * BLOCK));
     assert.ok(third > 0.15 && second < 0.02, `velocidad ${speed}: ${second} ${third}`);
   }
+});
+
+const sides = (voz, others) => Object.fromEntries(STEM_NAMES.map((name) => [name, name === 'voz' ? voz : others]));
+
+test('cada instrumento sale por el lado elegido, también con otro tono y otra velocidad', () => {
+  for (const [steps, speed] of [[0, 1], [4, 1], [0, 0.9]]) {
+    const { engine, both } = setup((stem, t) => (stem === 0 ? sine(440)(t) : stem === 1 ? sine(1500)(t) : stem === 4 ? sine(523)(t) : 0), { frames: 900 });
+    engine.levels({ ...ALL, sides: sides('left', 'right') });
+    engine.place({ frame: 0, at: 2, steps, speed });
+    const [left, right] = both(140).map((side) => side.subarray(40 * BLOCK));
+    const up = 2 ** (steps / 12);
+    assert.ok(tone(left, 440 * up) > 0.15 && tone(right, 440 * up) < 0.002, `la voz, ${steps} ${speed}`);
+    for (const hz of [523 * up, 1500]) assert.ok(tone(right, hz) > 0.15 && tone(left, hz) < 0.002, `${hz}, ${steps} ${speed}`);
+  }
+});
+
+test('por un solo lado no se pierde lo que la grabación tenía del otro', () => {
+  const other = setup(() => 0.2);
+  other.engine.levels({ ...only('voz'), sides: { voz: 'right' } });
+  other.engine.place({ frame: 0, at: 1, steps: 0, speed: 1 });
+  const [left, right] = other.both(4);
+  assert.equal(peak(left), 0);
+  assert.ok(Math.abs(right.at(-1) - 0.2) < 1e-6);
+});
+
+test('cambiar de lado mientras suena no deja un salto', () => {
+  const { engine, both } = setup((stem) => (stem === 0 ? 0.3 : 0));
+  engine.levels({ ...ALL, sides: { voz: 'left' } });
+  engine.place({ frame: 0, at: 1, steps: 0, speed: 1 });
+  both(4);
+  engine.levels({ ...ALL, sides: { voz: 'right' } });
+  const sound = both(4, 4);
+  for (const side of sound) for (let i = 1; i < side.length; i++) assert.ok(Math.abs(side[i] - side[i - 1]) < 0.002);
+  assert.equal(sound[0].at(-1), 0);
+  assert.ok(Math.abs(sound[1].at(-1) - 0.3) < 1e-6);
+});
+
+const beats = [{ time: 1, accent: 'strong', counting: true }, { time: 1.5, accent: 'weak', counting: true }, { time: 2, accent: 'strong', counting: false }, { time: 2.5, accent: 'weak', counting: false }];
+/** En qué segundo empieza cada golpe. */
+const strikes = (side) => {
+  const found = [];
+  for (let i = 0; i < side.length; i++) if (Math.abs(side[i]) > 1e-4 && (!found.length || i / RATE - found.at(-1) > 0.2)) found.push(i / RATE);
+  return found;
+};
+
+test('el metrónomo cae en los pulsos de la grabación, por su lado, y sigue a la velocidad', () => {
+  for (const speed of [1, 0.5]) {
+    const { engine, both } = setup(() => 0);
+    engine.levels({ ...ALL, sides: { click: 'left' }, click: { start: 0.4, always: 0.4 } });
+    engine.beats(beats);
+    engine.place({ frame: 1000, at: 1, steps: 3, speed });
+    const [left, right] = both(Math.ceil((2 / speed) * (RATE / BLOCK)));
+    assert.equal(peak(right), 0);
+    const at = strikes(left);
+    assert.equal(at.length, 4);
+    at.forEach((each, i) => assert.ok(Math.abs(each - (1000 / RATE + (i * 0.5) / speed)) < 0.002, `golpe ${i}: ${each}`));
+  }
+});
+
+test('la cuenta y el resto de la canción se prenden por separado', () => {
+  for (const [click, first, count] of [[{ start: 0.4, always: 0 }, 0, 2], [{ start: 0, always: 0.4 }, 1, 2], [{ start: 0, always: 0 }, 0, 0]]) {
+    const { engine, both } = setup(() => 0);
+    engine.levels({ ...ALL, click });
+    engine.beats(beats);
+    engine.place({ frame: 0, at: 1, steps: 0, speed: 1 });
+    const at = strikes(both(94)[0]);
+    assert.equal(at.length, count);
+    if (count) assert.ok(Math.abs(at[0] - first) < 0.002);
+  }
+});
+
+test('si falta bajar la canción, el metrónomo también calla', () => {
+  const { engine, both, file, bytes } = setup(() => 0.1, { loaded: false });
+  file.put(0, bytes.subarray(0, 2000));
+  engine.levels({ ...ALL, click: { start: 0.4, always: 0.4 } });
+  engine.beats(beats);
+  engine.place({ frame: 0, at: 1, steps: 0, speed: 1 });
+  both(2);
+  assert.equal(engine.starved, true);
+  assert.equal(peak(both(60, 2)[0]), 0);
 });

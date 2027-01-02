@@ -1,3 +1,4 @@
+import { CLICKS, CLICK_LENGTH, clickAt } from './click.ts';
 import { createCompressor, createFilter, createRoom, Filter, type FilterType } from './dsp.ts';
 import { STEMS, type Bank, type Chain, type EngineEvent, type Sample, type Stems } from './types.ts';
 
@@ -20,8 +21,6 @@ const PAD_IN = 1;
 const PAD_OUT = 1;
 const DRONE_IN = 1;
 const DRONE_OUT = 0.8;
-/** El tono y la fuerza de cada golpe del metrónomo. `half`: el cuarto pulso de un 6/8. */
-const CLICKS = { strong: [1760, 1], half: [1480, 0.85], weak: [1175, 0.72] } as const;
 /** Medida contra la convolución que había antes: por banda y por tiempo, la misma energía con medio decibel de diferencia. */
 const PIANO_ROOM = { seconds: 5.6, energy: 0.16, bright: 0.75, damping: 0.08, size: 1, echoes: [[], []] };
 
@@ -85,10 +84,6 @@ const nearest = (samples: Map<number, Sample>, midi: number) => {
   let best = -Infinity;
   for (const key of samples.keys()) if (Math.abs(key - midi) < Math.abs(best - midi)) best = key;
   return best;
-};
-const triangle = (phase: number) => {
-  const at = phase - Math.floor(phase);
-  return at < 0.25 ? 4 * at : at < 0.75 ? 2 - 4 * at : 4 * at - 4;
 };
 
 const BUSES = ['piano', 'organ', 'pad', 'low', 'dry', 'open', 'tips', 'shaker'] as const;
@@ -225,7 +220,7 @@ export function createEngine(rate: number) {
         break;
       case 'click': {
         const [pitch, force] = CLICKS[event.accent];
-        const voice = begin('click', event.counting ? 0 : 1, -1, event.time, 0.08, force);
+        const voice = begin('click', event.counting ? 0 : 1, -1, event.time, CLICK_LENGTH, force);
         voice.length = pitch;
         break;
       }
@@ -299,9 +294,7 @@ export function createEngine(rate: number) {
 
   function click(voice: Voice, frame: number, from: number, to: number, out: Float32Array[], at: number) {
     for (let i = from; i < to; i++) {
-      const t = (frame + i - voice.start) / rate;
-      const shape = (strength: number) => (t < 0.001 ? (strength * t) / 0.001 : strength * (0.0005 / strength) ** Math.min(1, (t - 0.001) / 0.069));
-      const value = triangle(voice.length * t) * shape(voice.strength) + triangle(2 * voice.length * t) * shape(voice.strength * 0.35);
+      const value = clickAt((frame + i - voice.start) / rate, voice.length, voice.strength);
       out[0][at + i] += value;
       out[1][at + i] += value;
     }

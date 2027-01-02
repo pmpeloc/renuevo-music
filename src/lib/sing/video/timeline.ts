@@ -1,4 +1,5 @@
 import type { Chart } from '../../chart.ts';
+import type { Beat } from './engine.ts';
 import { beatsOf, restsOf, routeLines, signatureOf, type Arrangement, type Timing } from '../arrange.ts';
 
 /** Cada cuántos pulsos hay un punto en la grilla: un compás. */
@@ -58,8 +59,8 @@ export function cuesOf(arrangement: Arrangement, grid: number[]): Cue[] {
 
 const COUNT = [[3, 3], [2, 2], [1, 1], [0, null]] as const;
 
-/** Desde dónde suena el video para cantar desde esa línea: un compás antes, con la cuenta. */
-export function startOf({ bars }: Arrangement, grid: number[], line: number): { at: number; counts: { time: number; n: 3 | 2 | 1 | null }[] } {
+/** En qué pulso entra una línea. Si al video le falta el principio, desde el comienzo entra en el primer compás que se escucha. */
+function entryOf({ bars }: Arrangement, grid: number[], line: number): number {
   let start = 0;
   let entry = 0;
   for (const { beats, entries } of bars) {
@@ -67,6 +68,31 @@ export function startOf({ bars }: Arrangement, grid: number[], line: number): { 
     if (found) entry = start + found.beat;
     start += beats;
   }
-  const counts = COUNT.map(([back, n]) => ({ time: secondsAt(grid, entry - back), n })).filter(({ time }) => time >= 0);
-  return { at: Math.max(0, secondsAt(grid, entry - BAR)), counts };
+  if (line === 0) while (secondsAt(grid, entry) < -0.05) entry += BAR;
+  return entry;
+}
+
+/** Desde dónde suena el video para cantar desde esa línea: un compás antes, con la cuenta. La del comienzo va entera: antes del video hay silencio. */
+export function startOf(arrangement: Arrangement, grid: number[], line: number): { at: number; counts: { time: number; n: 3 | 2 | 1 | null }[] } {
+  const entry = entryOf(arrangement, grid, line);
+  const first = line === 0 ? -Infinity : 0;
+  const counts = COUNT.map(([back, n]) => ({ time: secondsAt(grid, entry - back), n })).filter(({ time }) => time >= first);
+  return { at: Math.max(first, secondsAt(grid, entry - BAR)), counts };
+}
+
+/** Los golpes del metrónomo. La cuenta es solo la del comienzo de la canción; el último acorde queda sonando solo, como en `band.ts`. */
+export function beatsIn(arrangement: Arrangement, grid: number[], line: number): Beat[] {
+  const meter = arrangement.meter ?? 4;
+  const entry = line === 0 ? Math.ceil(entryOf(arrangement, grid, line)) : -Infinity;
+  const beats: Beat[] = [];
+  if (line === 0) for (let beat = entry - BAR; beat < entry; beat++) beats.push({ time: secondsAt(grid, beat), accent: beat % BAR === 0 ? 'strong' : 'weak', counting: true });
+  let start = 0;
+  let count = 0;
+  for (const { beats: length, down, half } of arrangement.bars.slice(0, -1)) {
+    if (down) count = half ? meter / 2 : 0;
+    for (let i = 0; i < length; i++, count++)
+      if (start + i >= entry) beats.push({ time: secondsAt(grid, start + i), accent: count % meter === 0 ? 'strong' : 'weak', counting: false });
+    start += length;
+  }
+  return beats;
 }

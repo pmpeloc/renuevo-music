@@ -1,3 +1,4 @@
+import { CLICKS, CLICK_LENGTH, clickAt } from '../engine/click.ts';
 import type { Stems } from '../engine/types.ts';
 import { STEM_NAMES, type StemFile, type StemName } from './file.ts';
 import loadModule, { type StretchModule } from './signalsmith.js';
@@ -16,11 +17,15 @@ const TONALITY = 8000 / RATE;
 const FADE = 240;
 const DRUMS = STEM_NAMES.indexOf('bateria');
 
-/** Por cuánto se multiplica cada pista. */
-export type Levels = Record<StemName, number>;
+/** Por dónde sale: un lado solo, o los dos como en la grabación. */
+export type Side = 'left' | 'both' | 'right';
+/** Por cuánto se multiplica cada pista, por dónde sale, y el metrónomo: en la cuenta del inicio y en el resto. */
+export type Levels = Record<StemName, number> & { sides?: Partial<Record<StemName | 'click', Side>>; click?: { start: number; always: number } };
+/** Un golpe del metrónomo. `time`: en segundos del video. */
+export type Beat = { time: number; accent: 'strong' | 'weak'; counting: boolean };
 /** Desde el cuadro `frame` suena la canción desde el segundo `at`. */
 export type Place = { frame: number; at: number; steps: number; speed: number };
-export type VideoEvent = ({ type: 'place' } & Place) | { type: 'levels'; levels: Levels };
+export type VideoEvent = ({ type: 'place' } & Place) | { type: 'levels'; levels: Levels } | { type: 'beats'; beats: Beat[] };
 type Decode = (packet: Uint8Array) => [left: Float32Array, right: Float32Array];
 type Sides = [left: Float32Array, right: Float32Array];
 export type Stretch = Awaited<ReturnType<typeof loadStretch>>;
@@ -76,6 +81,8 @@ export function createVideoEngine({ file, decoders, stretches }: { file: StemFil
   /** Lo que está sonando, y el cuadro que sigue. */
   let current: Place | null = null;
   let due = 0;
+  let beats: Beat[] = [];
+  let click = { start: 0, always: 0, side: 'both' as Side };
 
   /** Las pistas de un grupo, sumadas, desde una muestra de la canción. Falso si falta bajar. */
   const sum = (group: typeof readers, out: Sides, at: number, count: number) => {
@@ -149,7 +156,25 @@ export function createVideoEngine({ file, decoders, stretches }: { file: StemFil
     tail[1] = last[1];
   }
 
-  function play(out: Sides, from: number, count: number) {
+  /** Los golpes que caen en este tramo. No pasan por el cambiador de tono. */
+  function tick(out: Sides, from: number, count: number, frame: number) {
+    const { at, speed, frame: base } = current!;
+    for (const { time, accent, counting } of beats) {
+      const start = Math.round(base + ((time - at) / speed) * RATE);
+      if (start >= frame + count) break;
+      const level = counting ? click.start : click.always;
+      if (!level || start < base || start + CLICK_LENGTH * RATE <= frame) continue;
+      const [pitch, strength] = CLICKS[accent];
+      for (let i = Math.max(0, start - frame); i < count && frame + i < start + CLICK_LENGTH * RATE; i++) {
+        const value = level * clickAt((frame + i - start) / RATE, pitch, strength);
+        if (click.side !== 'right') out[0][from + i] += value;
+        if (click.side !== 'left') out[1][from + i] += value;
+      }
+    }
+  }
+
+  /** `frame`: el cuadro que va en `out[from]`. */
+  function play(out: Sides, from: number, count: number, frame: number) {
     if (!count) return;
     const had = fading > 0;
     if (paths && !starved && !paths.every((path) => path.read(out, from, count))) {
@@ -158,6 +183,7 @@ export function createVideoEngine({ file, decoders, stretches }: { file: StemFil
       out[1].fill(0, from, from + count);
       leave();
     }
+    if (paths && !starved) tick(out, from, count, frame);
     if (had || fading) {
       for (let i = 0; i < count && fading > 0; i++, fading--) {
         const old = fading / FADE;
@@ -176,10 +202,15 @@ export function createVideoEngine({ file, decoders, stretches }: { file: StemFil
       places.push(next);
     },
     levels(next: Levels) {
-      readers.forEach((reader, stem) => reader.level(next[STEM_NAMES[stem]]));
+      readers.forEach((reader, stem) => reader.level(next[STEM_NAMES[stem]], next.sides?.[STEM_NAMES[stem]] ?? 'both'));
+      click = { start: 0, always: 0, ...next.click, side: next.sides?.click ?? 'both' };
+    },
+    beats(next: Beat[]) {
+      beats = next;
     },
     push(event: VideoEvent) {
       if (event.type === 'place') engine.place(event);
+      else if (event.type === 'beats') engine.beats(event.beats);
       else engine.levels(event.levels);
     },
     reset() {
@@ -204,24 +235,29 @@ export function createVideoEngine({ file, decoders, stretches }: { file: StemFil
       while (places.length && places[0].frame < frame + frames) {
         const next = places.shift()!;
         const at = Math.max(done, next.frame - frame);
-        play(out, done, at - done);
+        play(out, done, at - done, frame + done);
         if (paths && !starved) leave();
         // Si llegó tarde, entra por donde ya tendría que ir.
         start({ ...next, frame: Math.max(frame, next.frame), at: next.at + (Math.max(0, frame - next.frame) / RATE) * next.speed });
         done = at;
       }
-      play(out, done, frames - done);
+      play(out, done, frames - done, frame + done);
     },
   };
   return engine;
 }
 
+/** De izquierda y de derecha a la izquierda, y de izquierda y de derecha a la derecha. Por un lado solo, se juntan los dos. */
+const weigh = (level: number, side: Side) =>
+  side === 'both' ? [level, 0, 0, level] : side === 'left' ? [level / 2, level / 2, 0, 0] : [0, 0, level / 2, level / 2];
+
 /** Lee una pista desde cualquier muestra. Apagada, no decodifica. */
 function createReader(file: StemFile, stem: number, decode: Decode) {
   let current = -Infinity;
   let sound: Sides | null = null;
-  let level = 0;
-  let target = 0;
+  // Cuánto de cada lado de la grabación va a cada lado de la salida.
+  let level = weigh(0, 'both');
+  let target = level;
 
   /** Deja listo un cuadro. */
   function open(frame: number): boolean {
@@ -237,27 +273,29 @@ function createReader(file: StemFile, stem: number, decode: Decode) {
   }
 
   return {
-    level(next: number) {
-      target = next;
+    level(next: number, side: Side) {
+      target = weigh(next, side);
     },
     /** Al empezar en otro lugar, el volumen ya es el que tiene que ser. */
     settle() {
       level = target;
     },
     add(out: Sides, at: number, count: number): boolean {
-      if (level === 0 && target === 0) return true;
+      if (![...level, ...target].some(Boolean)) return true;
       const first = at + file.header!.preSkip;
-      const step = (target - level) / Math.max(1, count);
       for (let i = 0; i < count; ) {
         const frame = Math.floor((first + i) / FRAME);
         if (!open(frame)) return false;
         const from = first + i - frame * FRAME;
         const length = Math.min(count - i, FRAME - from);
         if (sound)
-          for (let side = 0; side < 2; side++) {
-            const data = sound[side];
-            const to = out[side];
-            for (let j = 0; j < length; j++) to[i + j] += data[from + j] * (level + step * (i + j + 1));
+          for (let way = 0; way < 4; way++) {
+            const start = level[way];
+            if (!start && !target[way]) continue;
+            const step = (target[way] - start) / count;
+            const data = sound[way & 1];
+            const to = out[way >> 1];
+            for (let j = 0; j < length; j++) to[i + j] += data[from + j] * (start + step * (i + j + 1));
           }
         i += length;
       }

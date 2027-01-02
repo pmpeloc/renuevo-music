@@ -20,7 +20,7 @@ const CHIP = 'rounded-lg border px-2 text-[13px] leading-[22px] font-bold whites
 
 type DetailChipProps = {
   children: ReactNode;
-  tone?: 'key' | 'plain' | 'warning';
+  tone?: 'key' | 'original' | 'plain' | 'warning';
   /** Con esto es un botón que abre una hoja. */
   onClick?: () => void;
 };
@@ -28,6 +28,7 @@ type DetailChipProps = {
 export function DetailChip({ children, tone = 'key', onClick }: DetailChipProps) {
   const tones = {
     key: 'border-tint-border bg-tint text-accent-soft',
+    original: 'border-original-border bg-original-tint text-original',
     plain: 'border-border bg-surface text-muted',
     warning: 'border-border bg-surface text-warning',
   };

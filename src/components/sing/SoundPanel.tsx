@@ -62,17 +62,7 @@ export default function SoundPanel({ mix, onMix, percussion, pista }: SoundPanel
       {LEVELS.map(({ field, label }) => (
         <Level key={field} label={label} value={mix[field]} onChange={(value) => onMix({ ...mix, [field]: value })} />
       ))}
-      {CLICKS.map(({ field, label }) => (
-        <label key={field} className='flex min-h-11 cursor-pointer items-center gap-3 text-[15px] font-semibold text-text'>
-          <input
-            type='checkbox'
-            checked={mix[field]}
-            onChange={(event) => onMix({ ...mix, [field]: event.target.checked })}
-            className='size-6 shrink-0 text-base accent-brand'
-          />
-          {label}
-        </label>
-      ))}
+      <ClickToggles mix={mix} onMix={onMix} />
       {percussion && <Percussion {...percussion} mix={mix} onMix={onMix} />}
       {pista && <Pista {...pista} />}
       <p className='mt-1 text-[13px] text-muted'>Piano: Salamander Grand Piano, de Alexander Holm (CC BY 3.0)</p>
@@ -81,6 +71,21 @@ export default function SoundPanel({ mix, onMix, percussion, pista }: SoundPanel
       )}
     </div>
   );
+}
+
+/** Cuándo suena el metrónomo. Vale igual para el teclado y para la banda del video. */
+export function ClickToggles({ mix, onMix }: Pick<SoundPanelProps, 'mix' | 'onMix'>) {
+  return CLICKS.map(({ field, label }) => (
+    <label key={field} className='flex min-h-11 cursor-pointer items-center gap-3 text-[15px] font-semibold text-text'>
+      <input
+        type='checkbox'
+        checked={mix[field]}
+        onChange={(event) => onMix({ ...mix, [field]: event.target.checked })}
+        className='size-6 shrink-0 text-base accent-brand'
+      />
+      {label}
+    </label>
+  ));
 }
 
 function Level({ label, value, disabled, onChange }: { label: string; value: number; disabled?: boolean; onChange: (value: number) => void }) {

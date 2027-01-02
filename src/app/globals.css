@@ -35,6 +35,10 @@
   --accent-soft: #A9C0FF;
   --tint: #16224A;
   --tint-border: #2A3E78;
+  /* El tono de la grabación, al lado del elegido. */
+  --original: #86DDBF;
+  --original-tint: #10302A;
+  --original-border: #24594B;
   --warning: #E7B65D;
   --danger: #F36F77;
   --sung: #FF5D62;
@@ -56,6 +60,9 @@
   --color-accent-soft: var(--accent-soft);
   --color-tint: var(--tint);
   --color-tint-border: var(--tint-border);
+  --color-original: var(--original);
+  --color-original-tint: var(--original-tint);
+  --color-original-border: var(--original-border);
   --color-warning: var(--warning);
   --color-danger: var(--danger);
   --font-sans: var(--font-inter);

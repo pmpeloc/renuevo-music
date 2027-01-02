@@ -201,7 +201,7 @@ export default function SingScreen({ song, chart, original, opening, asInService
       setProblem(what);
     };
     const band = createBand({ ...shared, onProblem: fail, onPercussion: setPercussion, onPercussionLoad: setPercussionLoad });
-    const video = track && createVideoBand({ ...shared, onProblem: (what) => fail(what === 'load' ? 'tracks' : 'noTracks'), onWait: () => setPhase('loading') }, track, levelsOf(loadChoice(profileId)));
+    const video = track && createVideoBand({ ...shared, onProblem: (what) => fail(what === 'load' ? 'tracks' : 'noTracks'), onWait: () => setPhase('loading') }, track, levelsOf(loadChoice(profileId), loadMix(profileId)));
     bandRef.current = band;
     videoRef.current = video;
     return () => {
@@ -301,6 +301,7 @@ export default function SingScreen({ song, chart, original, opening, asInService
     setMix(next);
     saveMix(profileId, next);
     tell({ mix: next });
+    videoRef.current?.levels(levelsOf(choice, next));
     if (!next.cajon && !next.shaker) setPercussion(null);
     // Así ya está lista al empezar.
     if ((next.cajon && !mix.cajon) || (next.shaker && !mix.shaker)) bandRef.current?.loadPercussion();
@@ -309,7 +310,7 @@ export default function SingScreen({ song, chart, original, opening, asInService
   function choose(next: Choice) {
     setChoice(next);
     saveChoice(profileId, next);
-    videoRef.current?.levels(levelsOf(next));
+    videoRef.current?.levels(levelsOf(next, mix));
   }
 
   /** Si estaba sonando, sigue con la otra banda desde la misma línea. */
@@ -380,6 +381,7 @@ export default function SingScreen({ song, chart, original, opening, asInService
 
   const picker = video && <SourcePicker value={choice.source} onPick={changeSource} />;
   const stems = { stems: choice.stems, onStems: (stems: Choice['stems']) => choose({ ...choice, stems }) };
+  const outlets = { sides: choice.sides, onSides: (sides: Choice['sides']) => choose({ ...choice, sides }), mix, onMix: changeMix };
   const drumming = !onVideo && sounding && Boolean(written) && !noPercussion && (mix.cajon || mix.shaker) && percussionLoad !== 'failed';
   // Cuando solo dice en qué tono la canta, le deja su lugar a la percusión.
   const keySettled = key === confirmed && keySave === null;
@@ -463,7 +465,9 @@ export default function SingScreen({ song, chart, original, opening, asInService
       onSettings={() => setPanel('settings')}
       details={
         <>
-          <DetailChip>Suena en {keyName(key, notation)}</DetailChip>
+          {/* Sin acordes no se sabe cuál es. */}
+          {chart.sections.length > 0 && <DetailChip tone='original'>Tono original {keyName(original, notation)}</DetailChip>}
+          <DetailChip>Tono elegido {keyName(key, notation)}</DetailChip>
           {capo > 0 && <DetailChip>Capo {capo}</DetailChip>}
         </>
       }
@@ -496,7 +500,7 @@ export default function SingScreen({ song, chart, original, opening, asInService
         video && (
           <div className='flex flex-col gap-5'>
             {picker}
-            {onVideo && <StemRows {...stems} />}
+            {onVideo && <StemRows {...stems} {...outlets} />}
           </div>
         )
       }
@@ -620,7 +624,7 @@ export default function SingScreen({ song, chart, original, opening, asInService
                 <div className='flex flex-col gap-4'>
                   {picker}
                   {onVideo ? (
-                    <StemRows {...stems} />
+                    <StemRows {...stems} {...outlets} />
                   ) : (
                     <SoundPanel
                       mix={mix}

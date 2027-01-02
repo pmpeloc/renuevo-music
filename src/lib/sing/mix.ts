@@ -3,6 +3,18 @@ import type { Mix } from './sound.ts';
 export const MIX_KEY = 'renuevo:cantar';
 export const DEFAULT_MIX: Mix = { pad: 6, click: 6, clickStart: true, clickAlways: false, cajon: false, shaker: false, percussion: 6, reverb: 'soft' };
 
+const USUAL = 6;
+const CLICK_LEVEL = 0.42;
+
+/** De un volumen de 0 a 10, por cuánto se multiplica. */
+export const level = (value: number) => (value / USUAL) ** 1.6;
+
+/** El metrónomo, en la cuenta del inicio y en el resto de la canción. */
+export function clickLevels({ click, clickStart, clickAlways }: Mix): { start: number; always: number } {
+  const loud = level(click) * CLICK_LEVEL;
+  return { start: clickStart ? loud : 0, always: clickAlways ? loud : 0 };
+}
+
 type Storage = Pick<globalThis.Storage, 'getItem' | 'setItem'>;
 
 const isLevel = (value: unknown): value is number => Number.isInteger(value) && (value as number) >= 0 && (value as number) <= 10;

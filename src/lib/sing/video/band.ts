@@ -4,9 +4,9 @@ import { audioSession } from '../../voice/player.ts';
 import type { Arrangement } from '../arrange.ts';
 import type { Band, BandOptions, BandState } from '../band.ts';
 import { openRemote as openWorker, type Remote } from '../engine/remote.ts';
-import type { Levels, VideoEvent } from './engine.ts';
+import type { Beat, Levels, VideoEvent } from './engine.ts';
 import type { Track } from './store.ts';
-import { cuesOf, startOf, type Cue } from './timeline.ts';
+import { beatsIn, cuesOf, startOf, type Cue } from './timeline.ts';
 
 export type VideoBand = Pick<Band, 'play' | 'update' | 'stop' | 'close'> & { levels(next: Levels): void };
 /** `onWait`: se quedó sin canción bajada y espera. Cuando sigue, vuelve `onStart`. */
@@ -44,7 +44,7 @@ export function stepsTo(from: MusicalKey, to: MusicalKey): number {
 type Anchor = { time: number; at: number; speed: number };
 type Output = Awaited<ReturnType<Remote['attach']>>;
 type Stage = { context: AudioContext; output: Output | null };
-type Song = { arrangement: Arrangement; original: number; cues: Cue[]; next: number; anchors: Anchor[]; playing: boolean };
+type Song = { arrangement: Arrangement; original: number; beats: Beat[]; cues: Cue[]; next: number; anchors: Anchor[]; playing: boolean };
 
 const waits = new WeakMap<Remote, Map<number, { done(): void; fail(error: Error): void }>>();
 let asks = 0;
@@ -179,6 +179,7 @@ export function createVideoBand(o: Options, track: Track, levels: Levels, given:
     const start = context.currentTime + OPENING;
     song.anchors = [];
     output!.begin(start);
+    remote!.send({ type: 'video', event: { type: 'beats', beats: song.beats } });
     place(song, start, at);
     output!.go();
     song.playing = true;
@@ -244,7 +245,7 @@ export function createVideoBand(o: Options, track: Track, levels: Levels, given:
       const voice = counts.at(-1)?.time ?? at;
       const worker = connect();
       try {
-        await deps.ready(worker, at, FIRST);
+        await deps.ready(worker, Math.max(0, at), FIRST);
       } catch {
         if (mine === turn) fail('load');
         return;
@@ -268,7 +269,7 @@ export function createVideoBand(o: Options, track: Track, levels: Levels, given:
         ...counts.map(({ time, n }): Cue => ({ kind: 'count', time, n })),
         ...cuesOf(arrangement, track.grid).filter((cue) => cue.time >= voice - 1e-6 || (cue.time >= at && (cue.kind === 'chord' ? cue.line >= line : cue.kind === 'line' && cue.line === line))),
       ].sort((a, b) => a.time - b.time);
-      song = { arrangement, original: original ?? next.bpm, cues, next: 0, anchors: [], playing: false };
+      song = { arrangement, original: original ?? next.bpm, beats: beatsIn(arrangement, track.grid, line), cues, next: 0, anchors: [], playing: false };
       o.onLine(line);
       begin(song, at);
     },

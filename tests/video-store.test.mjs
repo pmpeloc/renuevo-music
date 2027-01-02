@@ -5,6 +5,7 @@ import test from 'node:test';
 process.env.NEXT_PUBLIC_SUPABASE_URL ??= 'https://ejemplo.supabase.co';
 process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ??= 'clave-de-prueba';
 const { loadTrack } = await import('../src/lib/sing/video/store.ts');
+const { DEFAULT_MIX } = await import('../src/lib/sing/mix.ts');
 const { DEFAULT_CHOICE, levelsOf, loadChoice, saveChoice } = await import('../src/lib/sing/video/choice.ts');
 
 const plain = (text) => text.replace(/--.*$/gm, '').replace(/\s+/g, ' ').trim().toLowerCase();
@@ -43,19 +44,19 @@ const shelf = (saved = {}) => ({ saved, getItem: (key) => saved[key] ?? null, se
 
 test('lo que eligió cada persona se recuerda, y lo dañado vuelve al de fábrica', () => {
   const storage = shelf();
-  const choice = { source: 'piano', stems: { ...DEFAULT_CHOICE.stems, bajo: { on: false, level: 3 } } };
+  const choice = { source: 'piano', stems: { ...DEFAULT_CHOICE.stems, bajo: { on: false, level: 3 } }, sides: { ...DEFAULT_CHOICE.sides, bajo: 'both', click: 'right' } };
   saveChoice('ana', choice, storage);
   assert.deepEqual(loadChoice('ana', storage), choice);
   assert.deepEqual(loadChoice('beto', storage), DEFAULT_CHOICE);
-  storage.saved['renuevo:banda:ana'] = '{"source":"otra","stems":{"bajo":{"on":"si","level":99},"voz":{"on":false,"level":2}}}';
-  assert.deepEqual(loadChoice('ana', storage), { source: 'video', stems: { ...DEFAULT_CHOICE.stems, voz: { on: false, level: 2 } } });
+  storage.saved['renuevo:banda:ana'] = '{"source":"otra","stems":{"bajo":{"on":"si","level":99},"voz":{"on":false,"level":2}},"sides":{"bajo":"arriba","voz":"both"}}';
+  assert.deepEqual(loadChoice('ana', storage), { source: 'video', stems: { ...DEFAULT_CHOICE.stems, voz: { on: false, level: 2 } }, sides: { ...DEFAULT_CHOICE.sides, voz: 'both' } });
   storage.saved['renuevo:banda:ana'] = 'roto';
   assert.deepEqual(loadChoice('ana', storage), DEFAULT_CHOICE);
 });
 
 test('de fábrica suena la canción tal cual; apagado es silencio', () => {
   const levels = levelsOf(DEFAULT_CHOICE);
-  assert.equal(new Set(Object.values(levels)).size, 1, 'los seis iguales');
+  assert.equal(new Set(Object.keys(DEFAULT_CHOICE.stems).map((name) => levels[name])).size, 1, 'los seis iguales');
   assert.equal(levelsOf({ ...DEFAULT_CHOICE, stems: { ...DEFAULT_CHOICE.stems, voz: { on: false, level: 7 } } }).voz, 0);
 });
 
@@ -70,4 +71,14 @@ test('una versión nueva de la app no borra las canciones bajadas', () => {
 test('si la respuesta no llega, la canción se abre igual con el teclado', async () => {
   const stuck = { from: () => ({ select: () => ({ eq: () => ({ maybeSingle: () => new Promise(() => {}) }) }) }) };
   assert.equal(await loadTrack('s', stuck, 20), null);
+});
+
+test('de fábrica la voz y el metrónomo salen por la izquierda, y los instrumentos por la derecha', () => {
+  assert.deepEqual(levelsOf(DEFAULT_CHOICE).sides, { voz: 'left', bateria: 'right', bajo: 'right', guitarra: 'right', teclado: 'right', otros: 'right', click: 'left' });
+});
+
+test('el metrónomo es el mismo que se eligió para el teclado', () => {
+  const mix = { ...DEFAULT_MIX, click: 6 };
+  assert.deepEqual(levelsOf(DEFAULT_CHOICE, { ...mix, clickStart: true, clickAlways: false }).click, { start: 0.42, always: 0 });
+  assert.deepEqual(levelsOf(DEFAULT_CHOICE, { ...mix, clickStart: false, clickAlways: true }).click, { start: 0, always: 0.42 });
 });

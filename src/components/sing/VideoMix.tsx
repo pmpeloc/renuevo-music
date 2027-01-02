@@ -1,6 +1,9 @@
 import { AudioLines, AudioWaveform, Drum, Guitar, Mic, Piano, type LucideIcon } from 'lucide-react';
+import type { Mix } from '@/lib/sing/band';
 import type { Choice } from '@/lib/sing/video/choice';
+import type { Side } from '@/lib/sing/video/engine';
 import { STEM_NAMES, type StemName } from '@/lib/sing/video/file';
+import { ClickToggles } from './SoundPanel';
 
 const STEMS: Record<StemName, [label: string, icon: LucideIcon]> = {
   voz: ['Voz', Mic],
@@ -72,44 +75,106 @@ export function StemBar({ stems, onStems }: MixProps) {
   );
 }
 
-/** Cada instrumento con su volumen: en Ajustes y, en la PC, al costado. */
-export function StemRows({ stems, onStems }: MixProps) {
+type RowsProps = MixProps & {
+  sides: Choice['sides'];
+  onSides: (sides: Choice['sides']) => void;
+  /** El metrónomo es el mismo que con el teclado. */
+  mix: Mix;
+  onMix: (mix: Mix) => void;
+};
+
+const SIDES: [side: Side, label: string][] = [
+  ['left', 'Izq.'],
+  ['both', 'Ambos'],
+  ['right', 'Der.'],
+];
+
+const ROW = 'grid min-h-13 grid-cols-[112px_1fr_78px] items-center gap-2';
+
+/** El volumen y por qué lado sale. */
+function Output({ label, level, side, disabled, onLevel, onSide }: { label: string; level: number; side: Side; disabled: boolean; onLevel: (level: number) => void; onSide: (side: Side) => void }) {
   return (
-    <section aria-label='Instrumentos del video' className='flex flex-col'>
-      <h3 className='mb-1 text-[13px] font-semibold text-muted'>Instrumentos del video</h3>
-      {STEM_NAMES.map((name) => {
-        const [label, Icon] = STEMS[name];
-        const { on, level } = stems[name];
-        return (
-          <div key={name} className='grid min-h-13 grid-cols-[116px_1fr] items-center gap-3'>
-            <button
-              type='button'
-              aria-pressed={on}
-              onClick={() => onStems(toggle(stems, name))}
-              className={`flex h-11 items-center gap-2.5 rounded-[10px] px-2.5 font-semibold ${on ? ON : OFF}`}>
-              <Icon aria-hidden size={20} className='shrink-0' />
-              <span className='text-[15px]'>{label}</span>
-            </button>
-            <input
-              type='range'
-              aria-label={`Volumen: ${label}`}
-              min={0}
-              max={10}
-              step={1}
-              value={level}
-              disabled={!on}
-              onChange={(event) =>
-                onStems({
-                  ...stems,
-                  [name]: { on, level: Number(event.target.value) },
-                })
-              }
-              className='h-11 w-full min-w-0 text-base accent-brand disabled:opacity-40'
-            />
-          </div>
-        );
-      })}
-      <p className='mt-2 text-[13px] leading-normal text-muted'>Tocá un instrumento para sacarlo y tocarlo vos. Con la barra le subís o bajás el volumen.</p>
-    </section>
+    <>
+      <input
+        type='range'
+        aria-label={`Volumen: ${label}`}
+        min={0}
+        max={10}
+        step={1}
+        value={level}
+        disabled={disabled}
+        onChange={(event) => onLevel(Number(event.target.value))}
+        className='h-11 w-full min-w-0 text-base accent-brand disabled:opacity-40'
+      />
+      <select
+        aria-label={`Por dónde sale: ${label}`}
+        value={side}
+        disabled={disabled}
+        onChange={(event) => onSide(event.target.value as Side)}
+        className='h-11 w-full min-w-0 rounded-[10px] border border-field-border bg-surface px-1 text-base font-semibold text-text disabled:opacity-40'>
+        {SIDES.map(([value, name]) => (
+          <option key={value} value={value}>
+            {name}
+          </option>
+        ))}
+      </select>
+    </>
+  );
+}
+
+/** Cada instrumento y el metrónomo, con su volumen y su lado: en Ajustes y, en la PC, al costado. */
+export function StemRows({ stems, onStems, sides, onSides, mix, onMix }: RowsProps) {
+  return (
+    <div className='flex flex-col gap-4'>
+      <section aria-label='Instrumentos del video' className='flex flex-col'>
+        <div className='mb-1 flex justify-between text-[13px] font-semibold text-muted'>
+          <h3>Instrumentos del video</h3>
+          <span aria-hidden className='w-[78px]'>
+            Sale por
+          </span>
+        </div>
+        {STEM_NAMES.map((name) => {
+          const [label, Icon] = STEMS[name];
+          const { on, level } = stems[name];
+          return (
+            <div key={name} className={ROW}>
+              <button
+                type='button'
+                aria-pressed={on}
+                onClick={() => onStems(toggle(stems, name))}
+                className={`flex h-11 items-center gap-2 rounded-[10px] px-2.5 font-semibold ${on ? ON : OFF}`}>
+                <Icon aria-hidden size={20} className='shrink-0' />
+                <span className='text-[15px]'>{label}</span>
+              </button>
+              <Output
+                label={label}
+                level={level}
+                side={sides[name]}
+                disabled={!on}
+                onLevel={(level) => onStems({ ...stems, [name]: { on, level } })}
+                onSide={(side) => onSides({ ...sides, [name]: side })}
+              />
+            </div>
+          );
+        })}
+        <p className='mt-2 text-[13px] leading-normal text-muted'>
+          Tocá un instrumento para sacarlo y tocarlo vos. «Izq.» y «Der.» son los lados de los auriculares o de la consola.
+        </p>
+      </section>
+      <section aria-label='Metrónomo' className='flex flex-col border-t border-border pt-3'>
+        <div className={ROW}>
+          <h3 className='text-[15px] font-semibold text-text'>Metrónomo</h3>
+          <Output
+            label='Metrónomo'
+            level={mix.click}
+            side={sides.click}
+            disabled={!mix.clickStart && !mix.clickAlways}
+            onLevel={(click) => onMix({ ...mix, click })}
+            onSide={(click) => onSides({ ...sides, click })}
+          />
+        </div>
+        <ClickToggles mix={mix} onMix={onMix} />
+      </section>
+    </div>
   );
 }

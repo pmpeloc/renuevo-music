@@ -223,3 +223,12 @@ test('un navegador que no puede abrir el hilo avisa, y no queda cargando', async
   await flush();
   assert.deepEqual(seen, ['load']);
 });
+
+test('antes de empezar manda los pulsos de la canción', async (t) => {
+  const { band, log } = stage(t);
+  await band.play(arrangement, 0, state, 60);
+  const sent = log.findIndex(({ event }) => event?.type === 'beats');
+  assert.ok(sent >= 0 && sent < log.findIndex(({ event }) => event?.type === 'place'));
+  assert.deepEqual(log[sent].event.beats.slice(0, 2), [{ time: 2, accent: 'strong', counting: true }, { time: 3, accent: 'weak', counting: true }]);
+  band.stop();
+});
