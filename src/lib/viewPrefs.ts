@@ -25,6 +25,7 @@ export const NOTATIONS = [
   ['american', 'C D E'],
   ['latin', 'Do Re Mi'],
   ['degrees', 'I II III'],
+  ['numbers', '1 2 3'],
 ] as const;
 
 export const VERSIONS = [
@@ -80,7 +81,7 @@ export function loadPrefs(storage: Storage = localStorage): ViewPrefs {
     listSize: inRange(listSize, SIZE_RANGE) ? listSize : DEFAULT_PREFS.listSize,
     fullSize: inRange(fullSize, SIZE_RANGE) ? fullSize : DEFAULT_PREFS.fullSize,
     content: oneOf(content, ['both', 'chords', 'lyrics']) ? content : DEFAULT_PREFS.content,
-    notation: oneOf(notation, ['american', 'latin', 'degrees']) ? notation : DEFAULT_PREFS.notation,
+    notation: oneOf(notation, ['american', 'latin', 'degrees', 'numbers']) ? notation : DEFAULT_PREFS.notation,
     chords: oneOf(chords, ['complete', 'simple']) ? chords : DEFAULT_PREFS.chords,
     sections: oneOf(sections, ['full', 'short']) ? sections : DEFAULT_PREFS.sections,
     speed: inRange(speed, SPEED_RANGE) ? speed : DEFAULT_PREFS.speed,

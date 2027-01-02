@@ -1,7 +1,8 @@
 import type { MusicalKey } from '../types/index.ts';
 import { MUSICAL_KEYS } from '../types/index.ts';
 
-export type Notation = 'american' | 'latin' | 'degrees';
+/** `degrees`: grados en números romanos. `numbers`: los mismos grados, en números comunes. */
+export type Notation = 'american' | 'latin' | 'degrees' | 'numbers';
 
 /** Raíz y bajo son alturas: 0 = C … 11 = B. `quality` es lo que sigue a la raíz, tal como vino. */
 export type Chord = { root: number; quality: string; bass: number | null };
@@ -151,6 +152,11 @@ export function chordMode(quality: string): 'major' | 'minor' | 'diminished' | '
   return 'major';
 }
 
+const DEGREE_NUMBER: Record<string, string> = { I: '1', II: '2', III: '3', IV: '4', V: '5', VI: '6', VII: '7' };
+const inNumber = (degree: string) => degree.replace(/[IV]+/, (roman) => DEGREE_NUMBER[roman]);
+/** Arriba y chico: un quinto grado con séptima es 5⁷, y no 57. */
+const raised = (text: string) => text.replace(/\d/g, (digit) => '⁰¹²³⁴⁵⁶⁷⁸⁹'[Number(digit)]);
+
 /** La calidad sin séptimas ni agregados. Los «sus» se quedan: sin la tercera no se sabe si es mayor o menor. */
 function plain(quality: string): string {
   const mode = chordMode(quality);
@@ -176,11 +182,13 @@ export function renderChord(
   const mode = chordMode(chord.quality);
   const minorChord = mode === 'minor' || mode === 'diminished';
 
-  if (o.notation === 'degrees') {
+  if (o.notation === 'degrees' || o.notation === 'numbers') {
     const degrees = isMinor(o.original) ? MINOR_DEGREES : MAJOR_DEGREES;
     const degree = degrees[fromTonic];
+    const low = chord.bass === null ? null : degrees[mod12(chord.bass - originalTonic)];
+    if (o.notation === 'numbers') return inNumber(degree) + raised(chord.quality.replace(MINOR_MARK, 'm')) + (low ? `/${inNumber(low)}` : '');
     const root = minorChord ? degree.toLowerCase() : degree;
-    const bass = chord.bass === null ? '' : `/${degrees[mod12(chord.bass - originalTonic)]}`;
+    const bass = low ? `/${low}` : '';
     return root + chord.quality.replace(MINOR_MARK, '') + bass;
   }
 

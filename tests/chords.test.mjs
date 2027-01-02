@@ -63,6 +63,14 @@ test('escribe en grados, sin contar el capo', () => {
   assert.deepEqual(minor, ['I', 'bII', 'II', 'III', '#III', 'IV', '#IV', 'V', 'VI', '#VI', 'VII', '#VII']);
 });
 
+test('escribe en números: el menor con «m» y lo agregado arriba, para que 5⁷ no se lea 57', () => {
+  const cases = { G: '1', Am: '2m', D7: '5⁷', Em7: '6m⁷', 'E-7': '6m⁷', Emin: '6m', Cmaj7: '4maj⁷', Dsus4: '5sus⁴', D11: '5¹¹', 'D/F#': '5/7', F: 'b7', 'F#dim': '7dim', 'F#m7(b5)': '7m⁷(b⁵)' };
+  for (const [chord, number] of Object.entries(cases)) assert.equal(r(chord, 'G', 'A', 3, 'numbers'), number, chord);
+  assert.equal(r('Am', 'Am', 'Bm', 0, 'numbers'), '1m');
+  assert.equal(r('G', 'Am', 'Bm', 0, 'numbers'), '7');
+  assert.equal(r('(riff)', 'G', 'G', 0, 'numbers'), '(riff)');
+});
+
 test('lo que no es un acorde queda como vino', () => {
   for (const text of ['(riff)', 'H7', 'N.C.', 'G D', '', 'Bo', 'G*']) assert.equal(r(text, 'G', 'A'), text);
 });
