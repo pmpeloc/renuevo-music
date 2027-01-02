@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { CHUNK, createLoader } from '../src/lib/sing/video/loader.ts';
+import { CHUNK, createLoader, tidy } from '../src/lib/sing/video/loader.ts';
 import { createStemFile, STEM_NAMES } from '../src/lib/sing/video/file.ts';
 import { makeStems } from './helpers/stems.mjs';
 
@@ -132,4 +132,38 @@ test('si el servidor manda otra cosa, no se usa ni se guarda', async () => {
   createLoader({ url: 'x', name: 'n', size: big.length, fetch: async () => new Response('no está', { status: 404 }), cache, wait: waits, onChunk: assert.fail, onFail: () => fails++ }).focus(0);
   await settle(80);
   assert.deepEqual([fails, cache.saved.size], [1, 0]);
+});
+
+test('un pedazo guardado que no sirve se baja de nuevo', async () => {
+  const cache = shelf();
+  const run = async () => {
+    const { asked, fetch } = server(big);
+    const got = new Uint8Array(big.length);
+    createLoader({ url: 'x', name: 'n', size: big.length, fetch, cache, wait: waits, onChunk: (at, data) => got.set(data, at), onFail: assert.fail }).focus(0);
+    await settle(80);
+    assert.deepEqual(got, big);
+    return asked;
+  };
+  await run();
+  cache.saved.set([...cache.saved.keys()][2], new Response(new Uint8Array(7)));
+  assert.equal((await run()).length, 1);
+  assert.equal((await run()).length, 0);
+});
+
+test('si la canción se vuelve a hacer, no se mezcla con la guardada', async () => {
+  const cache = shelf();
+  for (const bytes of [big, big.slice(0, CHUNK * 3 + 9)]) {
+    const { asked, fetch } = server(bytes);
+    createLoader({ url: 'x', name: 'n', size: bytes.length, fetch, cache, wait: waits, onChunk() {}, onFail: assert.fail }).focus(0);
+    await settle(80);
+    assert.equal(asked.length, Math.ceil(bytes.length / CHUNK));
+  }
+});
+
+test('en el celular quedan las últimas canciones: las más viejas dejan el lugar', async () => {
+  let keys = ['a', 'b', 'c', 'd'].flatMap((song) => [0, 1].map((i) => ({ url: `https://x/pistas/${song}/1.pistas?pedazo=${i}` })));
+  const cache = { keys: async () => keys, delete: async (key) => { keys = keys.filter((each) => each !== key); } };
+  await tidy(cache, 'a/1.pistas', 3);
+  assert.deepEqual([...new Set(keys.map(({ url }) => url.match(/pistas\/(\w)/)[1]))], ['a', 'c', 'd']);
+  await tidy({ keys: async () => { throw new Error('no'); } }, 'a', 3);
 });

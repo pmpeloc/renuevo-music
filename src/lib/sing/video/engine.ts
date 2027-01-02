@@ -73,6 +73,9 @@ export function createVideoEngine({ file, decoders, stretches }: { file: StemFil
   let places: Place[] = [];
   let paths: { read(out: Sides, from: number, count: number): boolean }[] | null = null;
   let starved = false;
+  /** Lo que está sonando, y el cuadro que sigue. */
+  let current: Place | null = null;
+  let due = 0;
 
   /** Las pistas de un grupo, sumadas, desde una muestra de la canción. Falso si falta bajar. */
   const sum = (group: typeof readers, out: Sides, at: number, count: number) => {
@@ -124,7 +127,9 @@ export function createVideoEngine({ file, decoders, stretches }: { file: StemFil
     for (let side = 0; side < 2; side++) for (let i = 0; i < count; i++) out[side][from + i] += output[side][i];
   }
 
-  function start({ at, steps, speed }: Place) {
+  function start(place: Place) {
+    const { at, steps, speed } = place;
+    current = place;
     const first = Math.round(at * RATE);
     const drums = [readers[DRUMS]];
     const rest = readers.filter((_, stem) => stem !== DRUMS);
@@ -179,6 +184,7 @@ export function createVideoEngine({ file, decoders, stretches }: { file: StemFil
     },
     reset() {
       places = [];
+      current = null;
       paths = null;
       starved = false;
       fading = 0;
@@ -188,6 +194,12 @@ export function createVideoEngine({ file, decoders, stretches }: { file: StemFil
       const out = stems.music;
       out[0].fill(0, 0, frames);
       out[1].fill(0, 0, frames);
+      // El celular no llegó y se saltearon cuadros: sigue por donde va la canción, o la letra quedaría adelantada.
+      if (current && !starved && frame !== due && !(places[0]?.frame <= frame)) {
+        leave();
+        start({ ...current, frame, at: current.at + ((frame - current.frame) / RATE) * current.speed });
+      }
+      due = frame + frames;
       let done = 0;
       while (places.length && places[0].frame < frame + frames) {
         const next = places.shift()!;
@@ -195,7 +207,7 @@ export function createVideoEngine({ file, decoders, stretches }: { file: StemFil
         play(out, done, at - done);
         if (paths && !starved) leave();
         // Si llegó tarde, entra por donde ya tendría que ir.
-        start({ ...next, at: next.at + (Math.max(0, frame - next.frame) / RATE) * next.speed });
+        start({ ...next, frame: Math.max(frame, next.frame), at: next.at + (Math.max(0, frame - next.frame) / RATE) * next.speed });
         done = at;
       }
       play(out, done, frames - done);

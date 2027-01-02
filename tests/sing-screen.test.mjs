@@ -339,9 +339,9 @@ test('la letra se queda con el lugar: los controles van en un renglón y la cuen
   assert.match(screen, /<RouteBar[\s\S]*onGo=\{\(i\) => play\(parts\[i\]\.line\)\}/);
 });
 
-test('el botón no se puede tocar hasta que suena', () => {
+test('con el teclado, el botón no se puede tocar hasta que suena', () => {
   assert.match(screen, /onStart\(\) \{\s*setPhase\('playing'\);/);
-  assert.match(screen, /locked=\{phase === 'loading'\}/);
+  assert.match(screen, /locked=\{phase === 'loading' && !onVideo\}/);
   assert.match(read(`${SING}/SingDock.tsx`), /disabled=\{locked\}/);
 });
 

@@ -17,7 +17,7 @@ export type VideoOrder =
   /** Avisar cuando ya esté bajado ese rato. */
   | { type: 'need'; id: number; at: number; span: number }
   | { type: 'video'; event: VideoEvent };
-export type VideoNotice = { notice: 'has'; id: number } | { notice: 'failed' } | { notice: 'starved' };
+export type VideoNotice = { notice: 'has'; id: number } | { notice: 'failed' } /** Este hilo no sirve: hay que abrir otro. */ | { notice: 'broken' } | { notice: 'starved' };
 
 /** El decodificador trabaja siempre a esta velocidad: así no hay que convertir nada. */
 const RATE = 48000;
@@ -55,7 +55,10 @@ const DEPS = {
   ready(remote: Remote, at: number, span: number): Promise<void> {
     const id = ++asks;
     return new Promise((done, fail) => {
-      if (!waits.has(remote)) waits.set(remote, new Map());
+      if (!remote.alive) return fail(new Error('No se pudo abrir el sonido'));
+      // Vale solo el último pedido.
+      for (const { fail } of waits.get(remote)?.values() ?? []) fail(new Error('Se pidió otra cosa'));
+      waits.set(remote, new Map());
       waits.get(remote)!.set(id, { done, fail });
       remote.send({ type: 'need', id, at, span });
     });
@@ -63,7 +66,8 @@ const DEPS = {
 };
 
 /** La banda del video, con cada instrumento por separado. Se usa igual que la de `band.ts`. */
-export function createVideoBand(o: Options, track: Track, levels: Levels, deps: typeof DEPS = DEPS): VideoBand {
+export function createVideoBand(o: Options, track: Track, levels: Levels, given: Partial<typeof DEPS> = {}): VideoBand {
+  const deps = { ...DEPS, ...given };
   let closed = false;
   let turn = 0;
   let remote: Remote | null = null;
@@ -88,7 +92,11 @@ export function createVideoBand(o: Options, track: Track, levels: Levels, deps: 
       if (notice.notice === 'has') {
         waiting?.get(notice.id)?.done();
         waiting?.delete(notice.id);
-      } else if (notice.notice === 'failed') {
+      } else if (notice.notice === 'failed' || notice.notice === 'broken') {
+        if (notice.notice === 'broken') {
+          opened.close();
+          if (remote === opened) remote = null;
+        }
         for (const { fail } of waiting?.values() ?? []) fail(new Error('No se pudo bajar'));
         waiting?.clear();
       } else void pause();
@@ -206,13 +214,14 @@ export function createVideoBand(o: Options, track: Track, levels: Levels, deps: 
     clearInterval(timer);
     output!.fade(QUICK);
     o.onWait?.();
-    try {
-      await deps.ready(remote, at, AGAIN);
-    } catch {
-      if (mine === turn) fail('load');
-      return;
+    const worker = remote;
+    // Sin internet espera lo que haga falta: la bajada vuelve a probar sola, y siempre se puede parar.
+    for (let ready = false; !ready; ) {
+      ready = await deps.ready(worker, at, AGAIN).then(() => true, () => false);
+      if (mine !== turn) return;
+      if (!ready && !worker.alive) return fail('load');
     }
-    if (mine === turn && song) begin(song, at);
+    if (song) begin(song, at);
   }
 
   return {

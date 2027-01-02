@@ -66,3 +66,8 @@ test('una versión nueva de la app no borra las canciones bajadas', () => {
   assert.match(sw, new RegExp(`STEMS_CACHE = '${name}'`));
   assert.match(kept, /k !== STEMS_CACHE/);
 });
+
+test('si la respuesta no llega, la canción se abre igual con el teclado', async () => {
+  const stuck = { from: () => ({ select: () => ({ eq: () => ({ maybeSingle: () => new Promise(() => {}) }) }) }) };
+  assert.equal(await loadTrack('s', stuck, 20), null);
+});

@@ -163,3 +163,63 @@ test('el navegador que no deja sonar avisa', async (t) => {
   await band.play(arrangement, 0, state, 60);
   assert.deepEqual(seen.at(-1), ['problem', 'blocked']);
 });
+
+test('en la pausa sigue esperando aunque la bajada falle, y se puede parar', async (t) => {
+  const answers = [];
+  const { band, seen, places, remote, pass, log } = stage(t, { has: () => (answers.length || places_(log) ? new Promise((done, fail) => answers.push({ done, fail })) : Promise.resolve()) });
+  await band.play(arrangement, 0, state, 60);
+  await pass(3);
+  remote.onNotice({ notice: 'starved' });
+  await flush();
+  answers.at(-1).fail(new Error('sin red'));
+  await flush();
+  assert.equal(seen.some(([what]) => what === 'problem'), false);
+  assert.equal(answers.length, 2, 'vuelve a pedir');
+  answers.at(-1).done();
+  await flush();
+  assert.equal(seen.filter(([what]) => what === 'start').length, 2);
+  remote.onNotice({ notice: 'starved' });
+  await flush();
+  const before = places().length;
+  band.stop();
+  answers.at(-1).done();
+  await flush();
+  assert.equal(places().length, before);
+});
+const places_ = (log) => log.some(({ event }) => event?.type === 'place');
+
+test('si el hilo no se pudo preparar, lo dice y el próximo toque abre otro', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });
+  const opened = [];
+  const seen = [];
+  const band = createVideoBand({ onProblem: (p) => seen.push(p), onEnd() {}, onLine() {}, onStart() {} }, track, levels, {
+    openRemote() {
+      const remote = { alive: true, onNotice() {}, onBroken() {}, sent: [], send: (m) => remote.sent.push(m), close() { remote.alive = false; } };
+      opened.push(remote);
+      return remote;
+    },
+    makeContext: () => ({ state: 'running', currentTime: 0, resume: async () => {}, close: async () => {} }),
+  });
+  void band.play(arrangement, 0, state, 60);
+  await flush();
+  opened[0].onNotice({ notice: 'broken' });
+  await flush();
+  assert.deepEqual(seen, ['load']);
+  void band.play(arrangement, 0, state, 60);
+  await flush();
+  assert.equal(opened.length, 2);
+  assert.ok(opened[1].sent.some(({ type }) => type === 'need'));
+  band.stop();
+});
+
+test('un navegador que no puede abrir el hilo avisa, y no queda cargando', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });
+  const seen = [];
+  const band = createVideoBand({ onProblem: (p) => seen.push(p), onEnd() {} }, track, levels, {
+    openRemote: () => ({ alive: false, onNotice() {}, onBroken() {}, send() {}, close() {} }),
+    makeContext: () => ({ state: 'running', currentTime: 0, resume: async () => {}, close: async () => {} }),
+  });
+  void band.play(arrangement, 0, state, 60);
+  await flush();
+  assert.deepEqual(seen, ['load']);
+});

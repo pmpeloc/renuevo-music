@@ -31,6 +31,7 @@ import { rhythmOf } from '@/lib/sing/percussion';
 import { createVideoBand, type VideoBand } from '@/lib/sing/video/band';
 import { levelsOf, loadChoice, saveChoice, type Choice } from '@/lib/sing/video/choice';
 import type { Track } from '@/lib/sing/video/store';
+import { printOf } from '@/lib/sing/video/timeline';
 import type { NextTime } from '@/lib/singStore';
 import { loadTempo, saveReady, saveRhythm } from '@/lib/tempoStore';
 import { firstName, formatDate } from '@/lib/utils';
@@ -152,8 +153,9 @@ export default function SingScreen({ song, chart, original, opening, asInService
   const route = useMemo(() => resolveRoute(chart, null), [chart]);
   const signature = useMemo(() => signatureOf(chart), [chart]);
   const written = useMemo(() => arrange(chart, original, route, known?.timing ?? null), [chart, original, route, known]);
-  // La letra va por los tiempos medidos en el video: si cambiaron los acordes, ya no coinciden.
-  const video = track && written && known?.timing?.signature === signature && track.signature === signature ? track : null;
+  const print = useMemo(() => printOf(chart, route, known?.timing ?? null), [chart, route, known]);
+  // La letra va por los tiempos medidos en el video: si cambiaron los acordes, su duración o el orden, ya no coinciden.
+  const video = track && written && track.signature === print ? track : null;
   const onVideo = video !== null && choice.source === 'video';
   const minor = isMinor(key);
   const arrangement = useMemo(() => written ?? practice(minor), [written, minor]);
@@ -314,6 +316,7 @@ export default function SingScreen({ song, chart, original, opening, asInService
   function changeSource(source: Choice['source']) {
     if (source === choice.source) return;
     choose({ ...choice, source });
+    setMuted(false);
     if (sounding) play(line ?? 0, arrangement, bpm, known?.bpm ?? null, source);
   }
 
@@ -514,7 +517,8 @@ export default function SingScreen({ song, chart, original, opening, asInService
           <SingDock
             started={started}
             sounding={sounding}
-            locked={phase === 'loading'}
+            busy={phase === 'loading'}
+            locked={phase === 'loading' && !onVideo}
             onToggle={() => (sounding ? stop() : play(0))}
             keyStep={{
               name: 'Tono',

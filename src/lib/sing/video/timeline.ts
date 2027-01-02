@@ -1,4 +1,5 @@
-import { restsOf, type Arrangement } from '../arrange.ts';
+import type { Chart } from '../../chart.ts';
+import { beatsOf, restsOf, routeLines, signatureOf, type Arrangement, type Timing } from '../arrange.ts';
 
 /** Cada cuántos pulsos hay un punto en la grilla: un compás. */
 const BAR = 4;
@@ -13,6 +14,19 @@ export type Cue = { time: number } & (
   | { kind: 'rest'; bars: number }
   | { kind: 'count'; n: 3 | 2 | 1 | null }
 );
+
+/**
+ * La huella de todo lo que decide en qué compás cae cada cosa: los acordes, el orden de las partes y cuánto dura cada uno. Si cambia, los
+ * segundos medidos en el video ya no valen.
+ */
+export function printOf(chart: Chart, route: string[], timing: Timing | null): string {
+  const signature = signatureOf(chart);
+  const measured = timing?.signature === signature ? timing : null;
+  const beats = routeLines(chart, route).flatMap(({ segments }) => segments.flatMap(({ index }) => (index < 0 ? [] : [beatsOf(timing, signature, index)])));
+  const text = JSON.stringify([signature, route, beats, timing?.meter ?? 4, measured?.half ?? []]);
+  // FNV-1a, dos veces: corta y suficiente para notar un cambio.
+  return [0x811c9dc5, 0x1000193].map((seed) => [...text].reduce((hash, letter) => Math.imul(hash ^ letter.codePointAt(0)!, 0x01000193) >>> 0, seed).toString(16).padStart(8, '0')).join('');
+}
 
 /** En qué segundo del video cae un pulso del arreglo. `grid`: los segundos del pulso 0, el 4, el 8… */
 export function secondsAt(grid: number[], beat: number): number {

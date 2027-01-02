@@ -4,10 +4,14 @@ import { createServer, type Order } from '../engine/feeder.ts';
 import type { VideoNotice, VideoOrder } from './band.ts';
 import { createVideoEngine, loadStretch } from './engine.ts';
 import { createStemFile, STEM_NAMES } from './file.ts';
-import { createLoader } from './loader.ts';
+import { createLoader, tidy } from './loader.ts';
 
 /** El mismo nombre está en `public/sw.js`: si no, una versión nueva de la app borraría las canciones guardadas. */
 const SHELF = 'renuevo-pistas';
+/** Cuántas canciones quedan guardadas: unas 30 MB cada una. */
+const KEEP = 12;
+/** Un pedazo que no termina de llegar se vuelve a pedir. */
+const STUCK = 45_000;
 
 type Message = Order | VideoOrder | { type: 'health' };
 const scope = self as unknown as { onmessage: (event: MessageEvent<Message>) => void; postMessage(message: unknown): void };
@@ -29,26 +33,27 @@ function answer() {
 }
 
 async function open({ url, name, size }: Extract<VideoOrder, { type: 'open' }>) {
-  const mine = createStemFile(size);
-  file = mine;
-  const cache = await caches.open(SHELF).catch(() => null);
-  loader = createLoader({
-    url, name, size, cache,
-    fetch: (url, init) => fetch(url, init),
-    wait: (run, ms) => void setTimeout(run, ms),
-    onChunk(at, data) {
-      mine.put(at, data);
-      // Con el encabezado ya se sabe dónde está lo que hay que escuchar primero.
-      if (at === 0 && needs.length) loader!.focus(mine.offsetAt(needs[0].at));
-      answer();
-    },
-    onFail() {
-      tell({ notice: 'failed' });
-      needs = [];
-    },
-  });
-  loader.focus(0);
   try {
+    const mine = createStemFile(size);
+    file = mine;
+    const cache = await openShelf();
+    if (cache) void tidy(cache, name, KEEP);
+    loader = createLoader({
+      url, name, size, cache,
+      fetch: (url, init) => fetch(url, { ...init, signal: AbortSignal.timeout?.(STUCK) }),
+      wait: (run, ms) => void setTimeout(run, ms),
+      onChunk(at, data) {
+        mine.put(at, data);
+        // Con el encabezado ya se sabe dónde está lo que hay que escuchar primero.
+        if (at === 0 && needs.length) loader!.focus(mine.offsetAt(needs[0].at));
+        answer();
+      },
+      onFail() {
+        tell({ notice: 'failed' });
+        needs = [];
+      },
+    });
+    loader.focus(0);
     const decoders = STEM_NAMES.map(() => new OpusDecoder({ channels: 2 }));
     const [notes, drums] = await Promise.all([loadStretch('notes'), loadStretch('drums'), ...decoders.map(({ ready }) => ready)]);
     engine = createVideoEngine({
@@ -59,7 +64,17 @@ async function open({ url, name, size }: Extract<VideoOrder, { type: 'open' }>) 
     for (const event of early.splice(0)) engine.push(event);
     answer();
   } catch {
-    tell({ notice: 'failed' });
+    loader?.close();
+    tell({ notice: 'broken' });
+  }
+}
+
+/** `null` si el navegador no deja guardar: se escucha igual. */
+async function openShelf() {
+  try {
+    return await caches.open(SHELF);
+  } catch {
+    return null;
   }
 }
 const early: Extract<VideoOrder, { type: 'video' }>['event'][] = [];
@@ -101,7 +116,8 @@ scope.onmessage = ({ data }) => {
     case 'open':
       return void open(data);
     case 'need':
-      needs.push(data);
+      // Vale el último: lo que se pidió antes ya no va a sonar.
+      needs = [data];
       if (file?.header) loader?.focus(file.offsetAt(data.at));
       return answer();
     case 'video':

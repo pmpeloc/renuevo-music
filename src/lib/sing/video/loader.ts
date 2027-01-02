@@ -5,6 +5,19 @@ const TRIES = 4;
 const LATER = 5000;
 
 type Shelf = Pick<Cache, 'match' | 'put'>;
+
+/** Deja lugar en el celular: quedan las últimas `keep` canciones bajadas, y siempre la que se va a usar. */
+export async function tidy(cache: Pick<Cache, 'keys' | 'delete'>, name: string, keep: number) {
+  try {
+    const songOf = ({ url }: Request) => new URL(url).pathname;
+    const saved = await cache.keys();
+    const others = [...new Set(saved.map(songOf))].filter((song) => song !== `/pistas/${name}`);
+    const old = new Set(others.slice(0, Math.max(0, others.length - keep + 1)));
+    await Promise.all(saved.filter((key) => old.has(songOf(key))).map((key) => cache.delete(key)));
+  } catch {
+    // Queda como estaba.
+  }
+}
 type Options = {
   url: string;
   /** Con qué nombre se guarda: la dirección cambia cada vez. */
@@ -45,13 +58,18 @@ export function createLoader({ url, name, size, fetch, cache, wait, onChunk, onF
   async function get(i: number, attempt: number) {
     const from = i * CHUNK;
     const to = Math.min(size, from + CHUNK);
-    const key = `/pistas/${name}?pedazo=${i}`;
+    const key = `/pistas/${name}?pedazo=${i}&de=${size}`;
     try {
-      const saved = await cache?.match(key).catch(() => undefined);
-      const response = saved ?? (await fetch(url, { headers: { Range: `bytes=${from}-${to - 1}` } }));
-      if (!saved && response.status !== 206) throw new Error(`Respondió ${response.status}`);
-      const data = new Uint8Array(await response.arrayBuffer());
-      if (data.length !== to - from) throw new Error('Llegó incompleto');
+      const kept = await cache?.match(key).then((response) => response?.arrayBuffer()).catch(() => undefined);
+      // Una copia dañada no sirve: se baja de nuevo y se pisa.
+      const saved = kept?.byteLength === to - from;
+      let data = new Uint8Array(kept ?? new ArrayBuffer(0));
+      if (!saved) {
+        const response = await fetch(url, { headers: { Range: `bytes=${from}-${to - 1}` } });
+        if (response.status !== 206) throw new Error(`Respondió ${response.status}`);
+        data = new Uint8Array(await response.arrayBuffer());
+        if (data.length !== to - from) throw new Error('Llegó incompleto');
+      }
       if (closed) return;
       // Sin lugar en el celular se escucha igual; la próxima vez se baja de nuevo.
       if (!saved) void cache?.put(key, new Response(data.slice())).catch(() => {});

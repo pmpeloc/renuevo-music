@@ -164,3 +164,17 @@ test('cambiar de lugar mientras suena no deja un salto', () => {
   const sound = run(6, 4);
   for (let i = 1; i < sound.length; i++) assert.ok(Math.abs(sound[i] - sound[i - 1]) < 0.03, `salto en ${i}`);
 });
+
+test('si el celular se traba y se saltean cuadros, sigue por donde va la canción', () => {
+  for (const [steps, speed] of [[0, 1], [0, 0.5]]) {
+    // Cada segundo de la canción es otra nota: así se sabe por dónde va.
+    const { engine, run } = setup((stem, t) => (stem === 0 ? sine(400 * Math.floor(t))(t) : 0));
+    engine.levels(only('voz'));
+    engine.place({ frame: 0, at: 1.2, steps, speed: 1 });
+    if (speed !== 1) engine.place({ frame: BLOCK, at: 1.2, steps, speed });
+    run(5);
+    const late = run(8, Math.round((2 / speed) * (RATE / BLOCK)));
+    const [second, third] = [800, 1200].map((hz) => tone(late, hz, 2 * BLOCK));
+    assert.ok(third > 0.15 && second < 0.02, `velocidad ${speed}: ${second} ${third}`);
+  }
+});

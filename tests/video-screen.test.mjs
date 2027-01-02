@@ -8,7 +8,7 @@ const mix = read('VideoMix.tsx');
 const frame = read('SingFrame.tsx');
 
 test('sin pistas, o si cambiaron los acordes con que se midieron, no aparece nada nuevo', () => {
-  assert.match(screen, /const video = track && written && known\?\.timing\?\.signature === signature && track\.signature === signature \? track : null;/);
+  assert.match(screen, /const video = track && written && track\.signature === print \? track : null;/);
   // Lo nuevo cuelga siempre de `video`.
   assert.match(screen, /const onVideo = video !== null && /);
   assert.match(screen, /const picker = video && <SourcePicker /);
@@ -43,4 +43,22 @@ test('se sabe qué está apagado sin ver los colores', () => {
 test('en el celular los botones van abajo, y en la PC al costado', () => {
   assert.match(mix, /lg:hidden/);
   assert.match(frame, /<aside [^>]*hidden[^>]*lg:block/);
+});
+
+test('mientras baja la banda del video se puede parar; con el teclado el botón espera, como siempre', () => {
+  assert.match(screen, /busy=\{phase === 'loading'\}/);
+  assert.match(screen, /locked=\{phase === 'loading' && !onVideo\}/);
+  assert.match(read('SingDock.tsx'), /disabled=\{locked\}/);
+});
+
+test('al cambiar de banda, «Callar» vuelve a empezar', () => {
+  assert.match(screen.match(/function changeSource[\s\S]*?\n {2}\}/)[0], /setMuted\(false\)/);
+});
+
+test('el hilo avisa si no se pudo preparar, y nada queda afuera del intento', () => {
+  const worker = readFileSync('src/lib/sing/video/video.worker.ts', 'utf8');
+  const open = worker.match(/async function open\([\s\S]*?\n\}/)[0];
+  assert.ok(open.indexOf('try {') < open.indexOf('createStemFile('));
+  assert.match(open, /notice: 'broken'/);
+  assert.match(worker, /needs = \[data\]/);
 });

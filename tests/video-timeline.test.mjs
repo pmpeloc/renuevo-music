@@ -41,3 +41,15 @@ test('nunca arranca antes del comienzo del video', () => {
   assert.equal(at, 0);
   assert.deepEqual(counts.map(({ n }) => n), [1, null]);
 });
+
+test('la huella cambia con lo que corre los tiempos, y no con lo que solo cambia cómo suena', async () => {
+  const { printOf } = await import('../src/lib/sing/video/timeline.ts');
+  const line = (...chords) => chords.map((chord) => ({ chord, text: 'la' }));
+  const chart = { sections: [{ id: 'a', title: 'A', lines: [line('C', 'G')] }, { id: 'b', title: 'B', lines: [line('Am', 'F')] }], route: [] };
+  const signature = 'C\nG\nAm\nF';
+  const print = (route, timing) => printOf(chart, route, timing && { signature, beats: {}, ...timing });
+  const base = print(['a', 'b'], {});
+  assert.match(base, /^\w{6,}$/);
+  assert.equal(print(['a', 'b'], { beats: { 1: 4 }, rhythm: 'medio', quick: true, feel: 'drive' }), base);
+  for (const other of [print(['b', 'a'], {}), print(['a', 'b', 'b'], {}), print(['a', 'b'], { beats: { 0: 8, 1: 4 } }), print(['a', 'b'], { beats: { 0: 6, 1: 2 } }), print(['a', 'b'], { meter: 6 }), print(['a', 'b'], { half: [2] })]) assert.notEqual(other, base);
+});

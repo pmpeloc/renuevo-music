@@ -7,7 +7,9 @@ type StepperProps = { name: string; value: string; less: Step; more: Step; reset
 type SingDockProps = {
   started: boolean;
   sounding: boolean;
-  /** Todavía no suena: un toque ahora lo cortaría sin querer. */
+  /** Todavía no suena. */
+  busy: boolean;
+  /** Un toque ahora lo cortaría sin querer. Si la espera puede ser larga, no: tiene que poder pararse. */
   locked: boolean;
   onToggle: () => void;
   keyStep: StepperProps;
@@ -51,7 +53,7 @@ function Stepper({ name, value, less, more, reset }: StepperProps) {
 }
 
 /** Todo lo que se toca mientras se canta, en un solo renglón. Está desde antes de empezar: el tono y el tempo se eligen primero. */
-export default function SingDock({ started, sounding, locked, onToggle, keyStep, tempoStep }: SingDockProps) {
+export default function SingDock({ started, sounding, busy, locked, onToggle, keyStep, tempoStep }: SingDockProps) {
   const label = sounding ? 'Parar' : started ? 'Empezar de nuevo' : 'Empezar';
   const Icon = locked ? Loader2 : sounding ? Square : Play;
   return (
@@ -64,11 +66,12 @@ export default function SingDock({ started, sounding, locked, onToggle, keyStep,
             aria-label={label}
             title={label}
             disabled={locked}
-            aria-busy={locked || undefined}
+            aria-busy={busy || undefined}
             onClick={onToggle}
-            className='inline-flex h-13 w-16 items-center justify-center rounded-2xl bg-button text-white transition-[filter] hover:brightness-110 disabled:opacity-60 disabled:hover:brightness-100'>
+            className='relative inline-flex h-13 w-16 items-center justify-center rounded-2xl bg-button text-white transition-[filter] hover:brightness-110 disabled:opacity-60 disabled:hover:brightness-100'>
+            {busy && !locked && <Loader2 size={40} strokeWidth={1.5} aria-hidden='true' className='absolute animate-spin motion-reduce:animate-none' />}
             <Icon
-              size={24}
+              size={busy && !locked ? 14 : 24}
               fill={locked ? 'none' : 'currentColor'}
               aria-hidden='true'
               className={locked ? 'animate-spin motion-reduce:animate-none' : undefined}
