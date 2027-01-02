@@ -1,4 +1,4 @@
-import { CLICKS, CLICK_LENGTH, clickAt } from './click.ts';
+import { CLICK, CLICK_LENGTH, clickAt } from './click.ts';
 import { createCompressor, createFilter, createRoom, Filter, type FilterType } from './dsp.ts';
 import { STEMS, type Bank, type Chain, type EngineEvent, type Sample, type Stems } from './types.ts';
 
@@ -219,7 +219,7 @@ export function createEngine(rate: number) {
         endDrone(event.time, DRONE_OUT / 2, DRONE_OUT * 4);
         break;
       case 'click': {
-        const [pitch, force] = CLICKS[event.accent];
+        const [pitch, force] = CLICK;
         const voice = begin('click', event.counting ? 0 : 1, -1, event.time, CLICK_LENGTH, force);
         voice.length = pitch;
         break;

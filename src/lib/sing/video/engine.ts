@@ -1,4 +1,4 @@
-import { CLICKS, CLICK_LENGTH, clickAt } from '../engine/click.ts';
+import { CLICK, CLICK_LENGTH, clickAt } from '../engine/click.ts';
 import type { Stems } from '../engine/types.ts';
 import { STEM_NAMES, type StemFile, type StemName } from './file.ts';
 import loadModule, { type StretchModule } from './signalsmith.js';
@@ -159,12 +159,12 @@ export function createVideoEngine({ file, decoders, stretches }: { file: StemFil
   /** Los golpes que caen en este tramo. No pasan por el cambiador de tono. */
   function tick(out: Sides, from: number, count: number, frame: number) {
     const { at, speed, frame: base } = current!;
-    for (const { time, accent, counting } of beats) {
+    for (const { time, counting } of beats) {
       const start = Math.round(base + ((time - at) / speed) * RATE);
       if (start >= frame + count) break;
       const level = counting ? click.start : click.always;
       if (!level || start < base || start + CLICK_LENGTH * RATE <= frame) continue;
-      const [pitch, strength] = CLICKS[accent];
+      const [pitch, strength] = CLICK;
       for (let i = Math.max(0, start - frame); i < count && frame + i < start + CLICK_LENGTH * RATE; i++) {
         const value = level * clickAt((frame + i - start) / RATE, pitch, strength);
         if (click.side !== 'right') out[0][from + i] += value;

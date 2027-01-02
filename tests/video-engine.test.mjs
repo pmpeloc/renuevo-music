@@ -245,6 +245,17 @@ test('el metrónomo cae en los pulsos de la grabación, por su lado, y sigue a l
   }
 });
 
+test('todos los golpes suenan iguales: el primero del compás no se marca', () => {
+  const { engine, both } = setup(() => 0);
+  engine.levels({ ...ALL, click: { start: 0.4, always: 0.4 } });
+  engine.beats(beats);
+  engine.place({ frame: 0, at: 1, steps: 0, speed: 1 });
+  const [left] = both(94);
+  const hit = (second) => left.slice(second * RATE, second * RATE + 3000);
+  assert.ok(peak(hit(0)) > 0.1);
+  for (const second of [0.5, 1, 1.5]) assert.deepEqual(hit(second), hit(0));
+});
+
 test('la cuenta y el resto de la canción se prenden por separado', () => {
   for (const [click, first, count] of [[{ start: 0.4, always: 0 }, 0, 2], [{ start: 0, always: 0.4 }, 1, 2], [{ start: 0, always: 0 }, 0, 0]]) {
     const { engine, both } = setup(() => 0);

@@ -45,6 +45,16 @@ test('cada sonido empieza en su cuadro exacto, aunque caiga en medio de un bloqu
   assert.ok(first >= 4777 && first <= 4779, `${first}`);
 });
 
+test('los golpes del metrónomo suenan todos iguales: el primero del compás no se marca', () => {
+  const [strong, half, weak] = ['strong', 'half', 'weak'].map((accent) => {
+    const engine = setup();
+    engine.push({ type: 'click', time: 0.1, accent, counting: true });
+    return render(engine, 0.3).clickStart[0];
+  });
+  assert.ok(peak(weak) > 0.1);
+  assert.ok(strong.every((value, i) => value === weak[i] && value === half[i]));
+});
+
 test('da lo mismo de a 128 que de a 1024', () => {
   const events = [
     note(), { type: 'pad', notes: [[57, 0.9], [61, 0.8]], time: 0.05, length: 0.6 }, { type: 'hold', tonic: 0, time: 0.05 },
