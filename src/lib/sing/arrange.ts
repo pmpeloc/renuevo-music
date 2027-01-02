@@ -32,8 +32,8 @@ export type Arrangement = { bars: Bar[]; lines: SingLine[]; signature: string; m
 export type Feel = 'drive' | 'steady';
 /** Con qué frases toca la percusión, si alguien eligió otras que las que salen del tempo. */
 export type Rhythm = 'slow' | 'medium' | 'fast';
-/** Cuánto toca el piano: 1, dos acordes suaves por compás; 2, lo de siempre; 3, el acorde lleno en cada pulso. */
-export type Force = 1 | 2 | 3;
+/** Cuánto toca la banda: 0, sin percusión y un acorde muy suave por compás; 1, dos acordes suaves por compás; 2, lo de siempre; 3, el acorde lleno en cada pulso. */
+export type Force = 0 | 1 | 2 | 3;
 /** `force`: desde qué pulso de la canción cambia la fuerza, medido en la grabación. Es de ese orden: con otro no se usa. */
 /** `riffs`: melodías de la grabación, y en qué acordes empieza cada una. Siguen por los acordes que haga falta, hasta su última nota o los pulsos que digan: ahí entran los silencios. Con `over` suenan encima del acompañamiento: son golpes de la banda, y no una melodía sola. */
 export type Timing = {
@@ -241,7 +241,7 @@ export function arrange(chart: Chart, original: MusicalKey, route: string[], tim
         if (left > 0) slots.at(-1)!.riff = riff.filter(([beat]) => beat < beats);
         if (left > 0 && over) slots.at(-1)!.over = true;
         const force = forces.findLast(([from]) => from <= gone)?.[1];
-        if (force && force !== 2) slots.at(-1)!.force = force;
+        if (force !== undefined && force !== 2) slots.at(-1)!.force = force;
         const rise = timing?.signature === signature ? timing.rise?.find(([a, z]) => index >= a && index <= z) : undefined;
         if (rise) {
           const sum = (from: number, to: number) => Array.from({ length: to - from }, (_, i) => beatsOf(timing, signature, from + i)).reduce((a, b) => a + b, 0);
@@ -285,7 +285,7 @@ export function arrange(chart: Chart, original: MusicalKey, route: string[], tim
     sum += slot.beats;
     const entries = slotEntries(slot, pace);
     if (slot.chord || i === 0) {
-      bars.push({ chord: slot.chord ?? opening, beats: slot.beats, entries, ...(slot.riff && { riff: slot.riff }), ...(slot.over && { over: true }), ...(slot.force && { force: slot.force }), ...(slot.down && { down: true, part: slot.part }), ...(slot.half && { half: true }), ...(slot.rise && { rise: slot.rise }) });
+      bars.push({ chord: slot.chord ?? opening, beats: slot.beats, entries, ...(slot.riff && { riff: slot.riff }), ...(slot.over && { over: true }), ...(slot.force !== undefined && { force: slot.force }), ...(slot.down && { down: true, part: slot.part }), ...(slot.half && { half: true }), ...(slot.rise && { rise: slot.rise }) });
     } else {
       // No se entiende: sigue sonando el anterior.
       const bar = bars.at(-1)!;
@@ -380,7 +380,7 @@ export function entrance(arrangement: Arrangement, line: number): { arrangement:
     entries: entries.filter((entry) => entry.line >= line).map((entry) => ({ ...entry, beat: entry.beat - cut })),
     ...(riff && { riff: later(riff, cut) }),
     ...(over && { over }),
-    ...(force && { force }),
+    ...(force !== undefined && { force }),
     ...(rise && { rise }),
   };
   const head: Bar[] =

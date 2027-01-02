@@ -52,7 +52,7 @@ for (const { nombre, bpm, feel, bars, da } of expected.canciones) {
 
 // Las rápidas: los bombos, las cajas y los shakers de cada parte, a 139,5 como «Mi Gozo».
 const QUICK = (() => {
-  const part = (name, force) => Array.from({ length: 8 }, (_, i) => ({ chord: {}, beats: 4, entries: [], ...(force && { force }), ...(i === 0 && { down: true, part: name }) }));
+  const part = (name, force) => Array.from({ length: 8 }, (_, i) => ({ chord: {}, beats: 4, entries: [], ...(force !== undefined && { force }), ...(i === 0 && { down: true, part: name }) }));
   return [...part('Intro'), ...part('Verso 1'), ...part('Pre-coro'), ...part('Coro'), ...part('Puente'), ...part('Coro 2'), { chord: {}, beats: 4, entries: [] }];
 })();
 const quickHits = (rhythm = 'medium', bpm = 139.5) =>
@@ -65,6 +65,15 @@ test('una canción rápida va a tempo: un compás de percusión por cada compás
   const all = quickHits();
   assert.deepEqual(all.map(({ measure }) => measure.from), Array.from({ length: 49 }, (_, i) => i * 4));
   assert.ok(all.every(({ measure }) => measure.beats === 4));
+});
+
+test('donde la grabación no tiene batería ni palmas, la percusión calla y vuelve con la banda', () => {
+  const part = (name, force) => Array.from({ length: 4 }, (_, i) => ({ chord: {}, beats: 4, entries: [], ...(force !== undefined && { force }), ...(i === 0 && { down: true, part: name }) }));
+  for (const pace of ['usual', 'quick']) {
+    const bars = [...part('Verso 1', 0), ...part('Coro'), ...part('Puente', 0), { chord: {}, beats: 4, entries: [], force: 0 }];
+    const played = measuresOf({ bars }, 'slow', pace).map((measure) => hitsIn(measure, 74, { cajon: true, shaker: true }).length > 0);
+    assert.deepEqual(played, [false, false, false, false, true, true, true, true, false, false, false, false, false], pace);
+  }
 });
 
 test('en las rápidas la caja cae en el 2 y el 4, y el bombo en el 1 y el 3', () => {

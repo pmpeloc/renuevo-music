@@ -410,7 +410,8 @@ export function createBand(o: BandOptions): Band {
 
     const organ = song.arrangement.sound === 'organ';
     const play = organ ? sound.organ : sound.note;
-    const drive = song.arrangement.feel === 'drive' && meter === 4;
+    const bare = bar.force === 0;
+    const drive = song.arrangement.feel === 'drive' && meter === 4 && !bare;
     const riff = !last && !bar.quiet && bar.riff;
     // Una banda no tiene pad: acompaña la cuenta y los acordes largos. En una melodía, un corte o acordes que corren, los embarraba.
     if (!drive || bar.quiet) sound.hold(tonic, start);
@@ -454,16 +455,16 @@ export function createBand(o: BandOptions): Band {
     // Con la banda pareja, el acorde se vuelve a marcar donde empieza cada compás; sin eso suena una vez, dure lo que dure.
     // Con más o menos fuerza cambia también el dibujo: suave, dos acordes por compás; fuerte, el acorde lleno en cada pulso.
     const half = meter / 2;
-    const force = song.arrangement.feel === 'drive' ? 2 : bar.force ?? 2;
+    const force = bare ? 0 : song.arrangement.feel === 'drive' ? 2 : bar.force ?? 2;
     const calm: Figure[] = [[half, half, 0.3, upper]];
     const full: Figure[] = [
       [half, half, 0.56, [bass]],
       ...Array.from({ length: meter - 1 }, (_, i): Figure => [i + 1, 1, i + 1 === half ? 0.5 : 0.3, upper]),
     ];
-    const played = force === 1 ? calm : force === 3 ? full : figures;
-    const push = force === 1 ? 0.7 : force === 3 ? 1.2 : 1;
+    const played = force === 0 ? [] : force === 1 ? calm : force === 3 ? full : figures;
+    const push = force === 0 ? 0.55 : force === 1 ? 0.7 : force === 3 ? 1.2 : 1;
     const strikes = [0];
-    if (song.arrangement.feel === 'steady' && !last) for (let beat = meter - (song.beat % meter); beat < beats; beat += meter) strikes.push(beat);
+    if ((song.arrangement.feel === 'steady' || bare) && !last) for (let beat = meter - (song.beat % meter); beat < beats; beat += meter) strikes.push(beat);
     if (!organ && !bar.quiet && (!riff || bar.over) && (!drive || last)) strikes.forEach((from, n) => {
       const time = start + from * pulse;
       const room = (strikes[n + 1] ?? beats) - from;
@@ -531,7 +532,7 @@ export function createBand(o: BandOptions): Band {
     song.tuning = tuning;
     const holds = (at: Bar | undefined) => at && !at.quiet && (!at.riff || at.over);
     if (!holds(bar)) return;
-    const strength = [0.38, 0.5, 0.66][(bar.force ?? 2) - 1];
+    const strength = [0.3, 0.38, 0.5, 0.66][bar.force ?? 2];
     const keys = (low: number, voices: number[]) => new Set([low, low + 12, ...voices]);
     for (const midi of keys(bass, song.voices!)) {
       if ((song.held.get(midi)?.until ?? 0) > start + 0.01) continue;

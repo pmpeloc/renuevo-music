@@ -75,6 +75,8 @@ export type Hit = { instrument: Instrument; kind: HitKind; step: number; shift: 
 
 /** Las semicorcheas de un compás de percusión. */
 export const STEPS = 16;
+/** Donde la grabación no tiene batería ni palmas: así se nota cuando entran. */
+const SILENT: [from: number, to: number][] = [[0, STEPS]];
 export const measureBeats = (pace: Pace) => (pace === 'half' ? 2 * USUAL_BEATS : USUAL_BEATS);
 /**
  * Más rápido que esto, dieciséis golpes por compás suenan como una metralleta. Contar a la mitad se despega del piano, y en las
@@ -169,7 +171,7 @@ export function measuresOf({ bars }: Pick<Arrangement, 'bars'>, rhythm: Rhythm, 
       const i = part.pickup ? s - 1 : s;
       // Lo medido en la grabación manda sobre el nombre: suave se toca como estrofa y fuerte, como coro.
       const force = barAt(from).force;
-      const kind = force === 1 && part.kind !== 'intro' ? 'verse' : force === 3 && part.kind !== 'last' ? 'chorus' : part.kind;
+      const kind = (force === 0 || force === 1) && part.kind !== 'intro' ? 'verse' : force === 3 && part.kind !== 'last' ? 'chorus' : part.kind;
       const { strength: [soft, loud], list, shaking } = PARTS[kind];
       const lines = phrases[list];
       let notes = lines[(i + lines.length) % lines.length];
@@ -186,7 +188,7 @@ export function measuresOf({ bars }: Pick<Arrangement, 'bars'>, rhythm: Rhythm, 
           if (kind === 'intro') {
             const ending = phrases.remate[0].filter(([t, piece]) => t >= 11.5 && 'KSXT1T2T3'.includes(piece));
             notes = [...notes.filter(([t]) => t < 11.5), ...ending.map(([t, piece, v]): Note => [t, piece, v * 0.75])];
-          } else if ((part.kind === 'bridge' || part.kind === 'build') && of >= 4 && (next.kind === 'chorus' || next.kind === 'last') && force !== 1) {
+          } else if ((part.kind === 'bridge' || part.kind === 'build') && of >= 4 && (next.kind === 'chorus' || next.kind === 'last') && force !== 0 && force !== 1) {
             notes = quick ? RISE.filter(([at]) => Math.round(at) % 2 === 0) : RISE;
             rise = true;
           } else {
@@ -218,14 +220,14 @@ export function measuresOf({ bars }: Pick<Arrangement, 'bars'>, rhythm: Rhythm, 
         ...(fill && { fill }),
         ...(rise && { rise }),
         skip,
-        hush: stops.filter(([a, b]) => a < from + beats && b > from).map(([a, b]) => [Math.max(0, stepOf(a)), Math.min(STEPS, stepOf(b))]),
+        hush: force === 0 ? SILENT : stops.filter(([a, b]) => a < from + beats && b > from).map(([a, b]) => [Math.max(0, stepOf(a)), Math.min(STEPS, stepOf(b))]),
       });
     });
   });
   // Con el último acorde, un golpe, y se deja sonar. No se frena: el tiempo lo lleva el piano.
   if (parts.length) {
     const { beats, force } = bars[lastBar];
-    measures.push({ kind: 'end', part: parts.at(-1)!.title, index: 0, of: 1, n: measures.length + 1, from: end, beats, pace, notes: [[0, 'K', 1]], strength: force === 1 ? 0.6 : 1, shaking: 'one', last: true, skip: 0, hush: [] });
+    measures.push({ kind: 'end', part: parts.at(-1)!.title, index: 0, of: 1, n: measures.length + 1, from: end, beats, pace, notes: [[0, 'K', 1]], strength: force === 1 ? 0.6 : 1, shaking: 'one', last: true, skip: 0, hush: force === 0 ? SILENT : [] });
   }
   return measures;
 }

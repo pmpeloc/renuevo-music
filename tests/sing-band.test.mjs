@@ -797,6 +797,23 @@ test('la fuerza de la banda cambia dónde dice la grabación, y con otro orden n
   assert.ok(beats(12).every((notes) => notes >= 3));
 });
 
+test('donde la banda casi no toca, el piano da un acorde por compás y más suave, también en las que empujan', async (t) => {
+  const { chart } = parseChart('{Verso}\n[C]Luz [F]mía [C]hoy [G]fin [C]ya');
+  for (const feel of ['steady', 'drive']) await t.test(feel, async (t) => {
+    const timing = { signature: signatureOf(chart), beats: {}, feel, force: { route: chart.route.join(' '), from: [[0, 0], [8, 3]] } };
+    const arrangement = arrange(chart, 'C', chart.route, timing);
+    assert.deepEqual(arrangement.bars.slice(-5).map(({ force }) => force), [0, 0, 3, 3, 3]);
+    const { band, web } = setup(t);
+    await band.play(arrangement, 0, STATE);
+    const pulse = 60 / STATE.bpm;
+    const start = web.context.currentTime + 0.25 + 3 * pulse; // la cuenta del comienzo son tres
+    web.run(40);
+    const at = (beat) => notesAt(web.context, start, beat * pulse);
+    assert.deepEqual([0, 1, 2, 3, 4, 5, 6, 7].map((beat) => at(beat) > 0), [true, false, false, false, true, false, false, false]);
+    assert.ok([8, 10].every((beat) => at(beat) > 0), 'después toca como siempre');
+  });
+});
+
 test('una parte que arranca en la mitad del compás no corre el acento', async (t) => {
   const { chart } = parseChart('{Verso}\n[C]Luz [F]mía\n{Coro}\n[C]Hoy [G]fin [C]ya');
   const timing = { signature: signatureOf(chart), beats: { 1: 3, 2: 3 }, meter: 6 };
