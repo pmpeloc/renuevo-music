@@ -31,6 +31,8 @@ const FIRST = 3;
 const AGAIN = 6;
 /** Hasta que sale lo primero: el motor junta reserva. */
 const OPENING = 0.25;
+/** La salida tarda un poco en abrir el volumen: sin esto, el primer golpe de la cuenta casi no se oye. */
+const RISE = 0.08;
 /** Lo que ya está calculado no cambia (`CUSHION`, y un poco más). */
 const SETTLED = 0.65;
 const ENOUGH = 10;
@@ -180,7 +182,7 @@ export function createVideoBand(o: Options, track: Track, levels: Levels, given:
     song.anchors = [];
     output!.begin(start);
     remote!.send({ type: 'video', event: { type: 'beats', beats: song.beats } });
-    place(song, start, at);
+    place(song, start + RISE, at);
     output!.go();
     song.playing = true;
     timer = setInterval(tick, TICK);

@@ -232,3 +232,10 @@ test('antes de empezar manda los pulsos de la canción', async (t) => {
   assert.deepEqual(log[sent].event.beats.slice(0, 2), [{ time: 2, accent: 'strong', counting: true }, { time: 3, accent: 'weak', counting: true }]);
   band.stop();
 });
+
+test('el primer golpe de la cuenta cae con el volumen ya abierto', async (t) => {
+  const { band, places, begins } = stage(t);
+  await band.play(arrangement, 0, state, 60);
+  assert.ok(places()[0].frame / 48000 - begins[0] >= 0.08 - 1e-4);
+  band.stop();
+});
