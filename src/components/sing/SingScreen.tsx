@@ -11,6 +11,7 @@ import Button from '@/components/ui/Button';
 import Sheet from '@/components/ui/Sheet';
 import { useCapos } from '@/hooks/useCapos';
 import { useKeyFacts } from '@/hooks/useKeyFacts';
+import { useSings } from '@/hooks/useSings';
 import { useSettingsArrived } from '@/hooks/useSettingsArrived';
 import { useLeaveGuard } from '@/hooks/useLeaveGuard';
 import { useWakeLock } from '@/hooks/useWakeLock';
@@ -118,6 +119,7 @@ const NO_PERCUSSION = {
 
 export default function SingScreen({ song, chart, original, opening, asInService, place, last, keyFailed, next, tempo, track = null, profile, finding = false, backHref = '/cantar', multitrack }: SingScreenProps) {
   const profileId = profile.id;
+  const sings = useSings(profile);
   // La dirige esta persona: su capo es el mismo acá y en el servicio, y el tono lo confirma acá.
   const mine = next?.mine ? next : null;
   const guestItem = next && !next.mine ? next.id : null;
@@ -518,8 +520,8 @@ export default function SingScreen({ song, chart, original, opening, asInService
         <>
           {/* Sin acordes no se sabe cuál es. */}
           {chart.sections.length > 0 && <DetailChip tone='original'>Tono original {keyName(original, notation)}</DetailChip>}
-          {/* Al tocarlo, el consejo de tono y «No sé mi tono». */}
-          <DetailChip onClick={multitrack ? undefined : () => setPanel('key')}>Tono elegido {keyName(key, notation)}</DetailChip>
+          {/* Al tocarlo, el consejo de tono y «No sé mi tono»: solo para quien canta. */}
+          <DetailChip onClick={multitrack || !sings ? undefined : () => setPanel('key')}>Tono elegido {keyName(key, notation)}</DetailChip>
           {capo > 0 && <DetailChip>Capo {capo}</DetailChip>}
         </>
       }

@@ -19,6 +19,7 @@ import StepList from '@/components/registration/StepList';
 import MyVoice from '@/components/sing/MyVoice';
 import { supabase } from '@/lib/supabase';
 import { PROFILE_UPDATED_EVENT, useActiveProfile } from '@/hooks/useActiveProfile';
+import { useSings } from '@/hooks/useSings';
 import { usePWAInstall } from '@/hooks/usePWAInstall';
 import { usePushSubscription } from '@/hooks/usePushSubscription';
 import {
@@ -103,6 +104,7 @@ export default function PerfilPage() {
 
 function PerfilScreen({ initial, onLeave }: { initial: Profile; onLeave: () => void }) {
   const [me, setMe] = useState<Profile>(initial);
+  const sings = useSings(me);
   const { installState, triggerInstall } = usePWAInstall();
   const push = usePushSubscription(me.id);
 
@@ -449,9 +451,11 @@ function PerfilScreen({ initial, onLeave }: { initial: Profile; onLeave: () => v
                 )}
               </Card>
 
-              <Card title='Mi voz'>
-                <MyVoice profile={initial} />
-              </Card>
+              {sings && (
+                <Card title='Mi voz'>
+                  <MyVoice profile={initial} />
+                </Card>
+              )}
             </div>
 
             <div className='flex flex-col gap-5'>

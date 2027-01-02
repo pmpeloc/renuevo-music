@@ -22,12 +22,20 @@ function isSingable({ body, original_key }: SongChart): boolean {
   return Boolean(arrange(chart, original_key, resolveRoute(chart, null), null));
 }
 
+const sinceRoles = (today: string) => toLocalDateKey(addDays(new Date(`${today}T12:00:00`), -ROLE_DAYS));
+
+const rolesQuery = (profileId: string, today: string, client: Client) =>
+  client.from('service_members').select('role, service:services!inner(date)').eq('profile_id', profileId).gte('service.date', sinceRoles(today));
+
+/** Los roles que tuvo en los últimos `ROLE_DAYS` días o va a tener. Falla si no se pudo leer. */
+export const loadRoles = async (profileId: string, today: string, client: Client = supabase): Promise<MemberRole[]> =>
+  rows<{ role: MemberRole }>(await rolesQuery(profileId, today, client)).map(({ role }) => role);
+
 /** Todo lo que hace falta para saber qué le falta completar. Falla si algo no se pudo leer: no es lo mismo que «le falta». */
 export async function loadFacts(profile: Profile, today: string, client: Client = supabase): Promise<Facts> {
-  const since = toLocalDateKey(addDays(new Date(`${today}T12:00:00`), -ROLE_DAYS));
   const [devices, members, listed, attempts] = await Promise.all([
     client.from('push_subscriptions').select('id').eq('profile_id', profile.id).limit(1),
-    client.from('service_members').select('role, service:services!inner(date)').eq('profile_id', profile.id).gte('service.date', since),
+    rolesQuery(profile.id, today, client),
     client.from('service_songs').select('song_id, song:songs(title)').eq('profile_id', profile.id),
     client.from('key_attempts').select('song_id, clear').eq('profile_id', profile.id).in('status', ['listened', 'sung']),
   ]);

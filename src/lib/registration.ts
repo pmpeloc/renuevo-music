@@ -42,15 +42,17 @@ export type Step = {
 export const SONGS_NEEDED = 3;
 export const ROLE_DAYS = 90;
 
+/** Dirige o está en el coro. También cuenta el servicio: nadie se saca una tarea destildando una opción. */
+export const singsIn = (duties: string[] | null | undefined, roles: MemberRole[]): boolean =>
+  Boolean(duties?.includes('dirijo') || duties?.includes('coro')) || roles.some((role) => isDirectorRole(role) || role === 'coro');
+
 /** Qué le toca completar a esa persona y qué le falta, en orden. */
 export function stepsOf({ profile, subscribed, roles, songs }: Facts): Step[] {
   const duties = profile.duties ?? [];
-  // También cuenta el servicio: nadie se saca una tarea destildando una opción.
   const directs = duties.includes('dirijo') || roles.some(isDirectorRole);
-  const sings = directs || duties.includes('coro') || roles.includes('coro');
 
   const steps: Step[] = [pushStep(profile, subscribed), profileStep(profile, duties)];
-  if (sings) steps.push({ id: 'voz', done: Boolean(profile.voice_low && profile.voice_high) });
+  if (singsIn(duties, roles)) steps.push({ id: 'voz', done: Boolean(profile.voice_low && profile.voice_high) });
   const step = directs && songsStep(songs);
   if (step) steps.push(step);
   return steps;

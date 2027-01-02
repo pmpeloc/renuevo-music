@@ -385,7 +385,7 @@ test('antes de tocar se ve la letra: el consejo de tono y el video están a un t
   for (const name of ['<KeyAdvice', 'No sé mi tono', '<SongSource', '{picker}', 'Escuchá el tono, esperá']) assert.ok(!(screen.slice(body, screen.lastIndexOf('<Sheet', keys)) + screen.slice(screen.indexOf('</Sheet>', keys), lyric)).includes(name), name);
   const sheet = screen.slice(keys, screen.indexOf('</Sheet>', keys));
   for (const name of ['<KeyAdvice', 'No sé mi tono']) assert.ok(sheet.includes(name), name);
-  assert.match(screen, /<DetailChip onClick=\{multitrack \? undefined : \(\) => setPanel\('key'\)\}>/);
+  assert.match(screen, /<DetailChip onClick=\{multitrack \|\| !sings \? undefined : \(\) => setPanel\('key'\)\}>/);
 });
 
 test('una versión nueva no recarga la app en plena canción', () => {

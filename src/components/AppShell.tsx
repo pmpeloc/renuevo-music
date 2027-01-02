@@ -3,6 +3,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useActiveProfile } from '@/hooks/useActiveProfile';
+import { useSings } from '@/hooks/useSings';
 import Avatar from './ui/Avatar';
 import Sheet from './ui/Sheet';
 import BrandLockup from './brand/BrandLockup';
@@ -42,8 +43,13 @@ export default function AppShell({ children }: AppShellProps) {
   const { profile } = useActiveProfile();
   const [more, setMore] = useState(false);
 
-  // «Equipo» es para los encargados.
-  const forMe = ({ href }: { href: string }) => href !== '/equipo' || profile?.lead;
+  const sings = useSings(profile);
+
+  // «Equipo» es para los encargados, y «Registro vocal», para quien dirige o está en el coro.
+  function forMe({ href }: { href: string }) {
+    if (href === '/registro-vocal') return sings;
+    return href !== '/equipo' || profile?.lead;
+  }
 
   function isActive(prefixes: readonly string[]) {
     return prefixes.some((p) => pathname.startsWith(p));
@@ -101,7 +107,7 @@ export default function AppShell({ children }: AppShellProps) {
           aria-label='Secciones'
           className='flex shrink-0 border-t border-border bg-surface-2 px-1 pt-1 lg:hidden'
           style={{ paddingBottom: 'calc(4px + env(safe-area-inset-bottom))' }}>
-          {BAR_ITEMS.map(({ label, icon: Icon, href, matchPrefixes }) => {
+          {BAR_ITEMS.filter(forMe).map(({ label, icon: Icon, href, matchPrefixes }) => {
             const active = isActive(matchPrefixes);
             return (
               <Link

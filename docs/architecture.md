@@ -31,7 +31,7 @@ Renuevo Music es una aplicación Next.js con App Router. Las superficies interac
 | Inicio | `/home` | Barra | Lateral | `/service` |
 | Canciones | `/canciones` | Barra | Lateral | `/acordes`, `/completar`, `/recibir` |
 | Modo ensayo | `/cantar` | Barra | Lateral | |
-| Registro vocal | `/registro-vocal` | Barra | Lateral | |
+| Registro vocal (solo quien dirige o está en el coro, `useSings`) | `/registro-vocal` | Barra | Lateral | |
 | Modo Escucha | `/escuchar` | «Ver más» | Lateral | |
 | Métricas | `/metricas` | «Ver más» | Lateral | |
 | Equipo (solo encargados, `profiles.lead`) | `/equipo` | «Ver más» | Lateral | |
