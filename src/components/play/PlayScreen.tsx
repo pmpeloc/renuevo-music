@@ -2,10 +2,11 @@
 
 import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
-import { RotateCw } from 'lucide-react';
+import { RotateCw, TriangleAlert } from 'lucide-react';
 import type { ChartView } from '@/components/chart/ChartLine';
 import Button from '@/components/ui/Button';
 import EmptyState from '@/components/ui/EmptyState';
+import Sheet from '@/components/ui/Sheet';
 import Skeleton from '@/components/ui/Skeleton';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useCapos } from '@/hooks/useCapos';
@@ -183,26 +184,42 @@ type PlayItemViewProps = {
   onKey: (key: MusicalKey) => Promise<boolean>;
 };
 
-/** Aviso de que nadie miró estos acordes. Vive acá arriba, y no en una hoja, para que se vea al tocar. */
+/** Aviso de que nadie miró estos acordes: una marca junto al tono, para que se vea al tocar sin sacarle lugar a la letra. */
 function Unreviewed({ onApprove }: { onApprove: () => Promise<'saved' | 'conflict' | 'error'> }) {
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [open, setOpen] = useState(false);
 
   async function approve() {
     setSaving(true);
-    setFailed((await onApprove()) === 'error');
+    const result = await onApprove();
+    setFailed(result === 'error');
     setSaving(false);
+    if (result !== 'error') setOpen(false);
   }
 
   return (
-    <div className='flex shrink-0 items-center justify-between gap-3 border-b border-border pr-2 pl-4'>
-      <p role='status' className='text-[13px] text-warning'>
-        {failed ? 'No se pudo marcar. Probá de nuevo.' : 'Sin revisar'}
-      </p>
-      <Button variant='ghost' loading={saving} onClick={approve}>
-        Está bien
-      </Button>
-    </div>
+    <>
+      <DetailChip tone='warning' onClick={() => setOpen(true)}>
+        <TriangleAlert size={16} role='img' aria-label='Sin revisar' />
+      </DetailChip>
+      <Sheet
+        open={open}
+        onClose={() => setOpen(false)}
+        title='Acordes sin revisar'
+        footer={
+          <Button variant='primary' size='lg' loading={saving} onClick={approve}>
+            Está bien
+          </Button>
+        }>
+        <p className='text-[15px] text-muted'>Nadie los miró todavía. Si coinciden con lo que tocan, marcalos.</p>
+        {failed && (
+          <p role='alert' className='mt-2 text-[15px] text-danger'>
+            No se pudo marcar. Probá de nuevo.
+          </p>
+        )}
+      </Sheet>
+    </>
   );
 }
 
@@ -306,6 +323,7 @@ function PlayItemView({
                 </DetailChip>
               )
             )}
+            {chart && !chart.reviewed && <Unreviewed key={`${item.id}-${chart.version}`} onApprove={() => onApprove(chart)} />}
             {capo > 0 && shared && <DetailChip>Capo {capo}</DetailChip>}
             {item.startsIn && startKey && (
               <DetailChip tone='plain'>
@@ -338,8 +356,6 @@ function PlayItemView({
           La lista dice {keyName(itemKey, notation)} y los acordes están en {keyName(original, notation)}. Revisalo.
         </p>
       )}
-
-      {chart && !chart.reviewed && <Unreviewed key={`${item.id}-${chart.version}`} onApprove={() => onApprove(chart)} />}
 
       <main className='min-h-0 flex-1'>
         {!shared ? (

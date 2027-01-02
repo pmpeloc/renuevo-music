@@ -102,7 +102,7 @@ export default function LyricLines({ lines, current, chords, size, rest, onSing,
           {/* El tamaño va acá: `globals.css` hace que los botones hereden la letra, y en el botón no se aplica. */}
           {music ? (
             <span className='block text-lg leading-[1.45] tabular-nums'>
-              {i === current && rest !== null ? `${free(part) ? 'Libre' : 'Solo música'}: ${rest === 1 ? 'falta 1 compás' : `faltan ${rest} compases`}` : free(part) ? 'Libre, sin letra fija' : 'Solo música, no se canta'}
+              {i === current && rest !== null ? `${free(part) ? 'Libre' : 'Solo música'}: ${rest === 1 ? 'falta 1 compás' : `faltan ${rest} compases`}` : free(part) ? 'Libre' : 'Solo música'}
             </span>
           ) : (
             // Sin acordes entra más grande.

@@ -7,19 +7,17 @@ import { useActiveProfile } from '@/hooks/useActiveProfile';
 import { usePushSubscription } from '@/hooks/usePushSubscription';
 import type { MemberRole, Service, ServiceMember } from '@/types';
 import { addDays, getWeekDays, toLocalDateKey } from '@/lib/utils';
-import { weekRange, weekTitle } from '@/lib/week';
+import { weekTitle } from '@/lib/week';
 import { isDirectorRole, pickNextService } from '@/lib/serviceStatus';
 import AppShell from '@/components/AppShell';
 import BrandLockup from '@/components/brand/BrandLockup';
 import Avatar from '@/components/ui/Avatar';
 import Button from '@/components/ui/Button';
 import IconButton from '@/components/ui/IconButton';
-import PageHeader from '@/components/ui/PageHeader';
 import Skeleton from '@/components/ui/Skeleton';
 import EmptyState from '@/components/ui/EmptyState';
 import NextServiceCard from '@/components/home/NextServiceCard';
 import PendingCard from '@/components/registration/PendingCard';
-import SingCard from '@/components/home/SingCard';
 import WeekServices from '@/components/home/WeekServices';
 import { type ServiceCardData } from '@/components/home/ServiceCard';
 
@@ -135,7 +133,6 @@ export default function HomePage() {
           aria-label='Cargando inicio'
           className='mx-auto flex max-w-[1200px] flex-col gap-6 px-4 pt-4 pb-8 lg:px-8 lg:pt-8'>
           <Skeleton className='h-11 w-40' />
-          <Skeleton className='h-8 w-48' />
           <Skeleton className='h-28 rounded-[20px]' />
           <Skeleton className='h-20 rounded-[20px]' />
         </div>
@@ -146,12 +143,13 @@ export default function HomePage() {
   const weekLoading = week?.from !== from;
   const weekServices = (!weekLoading && week?.services) || [];
   const weekError = !weekLoading && week?.services === null;
+  const thisWeek = from === toLocalDateKey(getWeekDays(today)[0]);
   const next = nextState?.profileId === profileId ? nextState : null;
 
   return (
     <AppShell>
       <div className='h-full overflow-y-auto'>
-        <div className='mx-auto flex max-w-[1200px] flex-col gap-6 px-4 pt-3 pb-8 lg:px-8 lg:pt-8'>
+        <div className='mx-auto flex max-w-[1200px] flex-col gap-4 px-4 pt-3 pb-8 lg:px-8 lg:pt-8'>
           <div className='flex items-center justify-between lg:hidden'>
             <BrandLockup size={32} />
             <Link
@@ -162,7 +160,7 @@ export default function HomePage() {
             </Link>
           </div>
 
-          <PageHeader title={`Hola, ${profile.name.split(' ')[0]}`} />
+          <h1 className='sr-only'>Inicio</h1>
 
           {next === null ? (
             <Skeleton className='h-28 rounded-[20px]' />
@@ -179,20 +177,17 @@ export default function HomePage() {
 
           <PendingCard profile={profile} />
 
-          <SingCard />
-
           <section aria-labelledby='semana-titulo' className='flex flex-col gap-3'>
             <div className='flex items-center justify-between gap-2'>
-              <div className='min-w-0'>
-                <h2 id='semana-titulo' className='font-display text-lg leading-tight font-semibold text-text'>
-                  {weekTitle(selected, today)}
-                </h2>
-                <p className='text-sm text-muted'>{weekRange(selected)}</p>
-              </div>
+              <h2 id='semana-titulo' className='min-w-0 font-display text-lg leading-tight font-semibold text-text'>
+                {weekTitle(selected, today)}
+              </h2>
               <div className='flex shrink-0 items-center gap-1'>
-                <Button variant='secondary' onClick={() => setSelected(today)}>
-                  Hoy
-                </Button>
+                {!thisWeek && (
+                  <Button variant='secondary' onClick={() => setSelected(today)}>
+                    Hoy
+                  </Button>
+                )}
                 <IconButton
                   label='Semana anterior'
                   icon={ChevronLeft}

@@ -48,7 +48,7 @@ test('cada instructivo tiene de 3 a 5 pasos y nombra botones que existen', () =>
 
 test('la tarjeta de Inicio nombra lo primero que falta', () => {
   const step = (id, done, more = {}) => ({ id, done, ...more });
-  assert.equal(nextText([step('avisos', true), step('voz', false), step('canciones', false)]), 'Sigue: Tu registro vocal');
+  assert.equal(nextText([step('avisos', true), step('voz', false), step('canciones', false)]), 'Te falta: tu registro vocal');
   assert.equal(nextText([step('avisos', false, { lapsed: true })]), 'Dejaron de llegarte los avisos');
   assert.equal(nextText([step('avisos', true)]), null);
 });

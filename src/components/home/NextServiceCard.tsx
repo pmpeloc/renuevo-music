@@ -18,16 +18,7 @@ function whenLabel(days: number): string {
 }
 
 export default function NextServiceCard({ next, mySongCount, today }: NextServiceCardProps) {
-  if (!next) {
-    return (
-      <section className='rounded-[20px] border border-border bg-surface p-4 lg:p-5'>
-        <h2 className='text-sm font-semibold text-accent-text'>Tu próximo servicio</h2>
-        <p className='mt-1 text-[15px] text-muted'>
-          Todavía no tenés servicios asignados. Elegí uno de la semana y sumate al equipo.
-        </p>
-      </section>
-    );
-  }
+  if (!next) return null;
 
   const { service, role } = next;
   const date = formatDate(new Date(`${service.date}T12:00:00`));
@@ -47,13 +38,7 @@ export default function NextServiceCard({ next, mySongCount, today }: NextServic
         <p className='text-[15px] text-accent-soft first-letter:uppercase'>
           {date} · {directs ? `Dirigís ${ROLE_LABELS[role]}` : 'Estás en el coro'}
         </p>
-        {directs && mySongCount !== null && (
-          <p className='text-sm text-muted'>
-            {mySongCount === 0
-              ? 'Todavía no cargaste tus canciones'
-              : `Cargaste ${mySongCount} ${mySongCount === 1 ? 'canción' : 'canciones'}`}
-          </p>
-        )}
+        {directs && mySongCount !== null && mySongCount === 0 && <p className='text-sm text-warning'>Todavía no cargaste tus canciones</p>}
       </div>
       <ChevronRight size={22} aria-hidden='true' className='shrink-0 text-accent-soft' />
     </Link>

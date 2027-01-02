@@ -1,4 +1,4 @@
-import { DAY_NAMES_LONG, MONTH_NAMES, addDays, daysUntil, getMondayOfWeek, toLocalDateKey } from './utils.ts';
+import { DAY_NAMES_LONG, MONTH_NAMES, daysUntil, getMondayOfWeek, toLocalDateKey } from './utils.ts';
 
 const dateOf = (key: string) => new Date(`${key}T12:00:00`);
 
@@ -28,12 +28,4 @@ export function weekTitle(anchor: Date, today: Date): string {
   if (weeks === 1) return 'La semana que viene';
   if (weeks === -1) return 'La semana pasada';
   return `Semana del ${dayAndMonth(monday)}`;
-}
-
-/** Ej.: «4 – 10 ene». Corto, para que entre en un renglón del celular. */
-export function weekRange(anchor: Date): string {
-  const monday = getMondayOfWeek(anchor);
-  const sunday = addDays(monday, 6);
-  const short = (date: Date) => `${date.getDate()} ${MONTH_NAMES[date.getMonth()].slice(0, 3)}`;
-  return `${monday.getMonth() === sunday.getMonth() ? monday.getDate() : short(monday)} – ${short(sunday)}`;
 }

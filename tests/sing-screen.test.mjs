@@ -378,13 +378,14 @@ test('sin parámetros se elige una canción; con una canción, se canta', () => 
   assert.match(list, /<SongSearch/);
 });
 
-test('Inicio invita a cantar, en prueba, debajo del próximo servicio', () => {
-  const home = read('src/app/home/page.tsx');
-  const card = read('src/components/home/SingCard.tsx');
-  assert.ok(home.indexOf('<NextServiceCard') < home.indexOf('<SingCard'));
-  assert.ok(home.indexOf('<SingCard') < home.indexOf("'semana-titulo'"));
-  assert.match(card, /href='\/cantar'/);
-  for (const text of ['Modo ensayo', 'Cantá con el piano y encontrá tu tono', 'En prueba']) assert.ok(card.includes(text), text);
+test('antes de tocar se ve la letra: el consejo de tono y el video están a un toque', () => {
+  const keys = screen.indexOf("title='Tono'");
+  const body = screen.indexOf('<Problem problem={problem} />', screen.indexOf('{status}'));
+  const lyric = screen.indexOf('<LyricLines', body);
+  for (const name of ['<KeyAdvice', 'No sé mi tono', '<SongSource', '{picker}', 'Escuchá el tono, esperá']) assert.ok(!(screen.slice(body, screen.lastIndexOf('<Sheet', keys)) + screen.slice(screen.indexOf('</Sheet>', keys), lyric)).includes(name), name);
+  const sheet = screen.slice(keys, screen.indexOf('</Sheet>', keys));
+  for (const name of ['<KeyAdvice', 'No sé mi tono']) assert.ok(sheet.includes(name), name);
+  assert.match(screen, /<DetailChip onClick=\{multitrack \? undefined : \(\) => setPanel\('key'\)\}>/);
 });
 
 test('una versión nueva no recarga la app en plena canción', () => {
@@ -405,7 +406,8 @@ test('«Pista lista» se marca acá, se ve en la lista y es aparte de los acorde
 });
 
 test('una ministración no dice «Solo música»: es libre', () => {
-  assert.match(lines, /free\(part\) \? 'Libre, sin letra fija' : 'Solo música, no se canta'/);
+  assert.match(lines, /free\(part\) \? 'Libre' : 'Solo música'/);
+  assert.doesNotMatch(lines, /no se canta'|sin letra fija'/);
 });
 
 test('corregir los tiempos no le saca el 6/8 a la canción', () => {
@@ -436,7 +438,7 @@ test('la percusión se elige en «Sonido», con su crédito, y dice por qué no 
   for (const text of ['Para sumar percusión, marcá el tempo en «Corregir tiempos».', 'Por ahora la percusión toca solo en 4/4.', 'No se pudo leer el tempo. Volvé a abrir la canción.'])
     assert.ok(screen.includes(text), text);
   // Con la vuelta de acordes no hay partes que seguir: el grupo no aparece.
-  assert.match(screen, /title='Sonido'>\s*<SoundPanel mix=\{mix\} onMix=\{changeMix\} \/>/);
+  assert.match(screen, /title='Sonido'>\s*<div [^>]*>\s*<SoundPanel mix=\{mix\} onMix=\{changeMix\} \/>/);
 });
 
 test('se calla y vuelve con un toque, y al parar se olvida', () => {

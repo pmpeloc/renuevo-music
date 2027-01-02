@@ -40,7 +40,8 @@ export function DetailChip({ children, tone = 'key', onClick }: DetailChipProps)
       aria-haspopup='dialog'
       onClick={onClick}
       className={`relative inline-flex items-center gap-1 after:absolute after:-top-4 after:-bottom-1 after:inset-x-0 after:content-[''] hover:brightness-110 ${CHIP} ${tones[tone]}`}>
-      {children}
+      {/* `globals.css` hace que los botones hereden la letra: el tamaño va adentro. */}
+      <span className='inline-flex min-h-[22px] items-center text-[13px] leading-[22px] font-bold'>{children}</span>
       <ChevronDown size={14} aria-hidden='true' />
     </button>
   );

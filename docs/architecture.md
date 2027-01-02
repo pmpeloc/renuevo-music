@@ -99,6 +99,8 @@ Cada edición de `song_charts` sube `version` y guarda la anterior (`trg_keep_so
 
 ### Modo ensayo
 
+Antes de tocar se ve la letra y nada más: el consejo de tono y «No sé mi tono» se abren desde «Tono elegido», y con qué banda suena y de qué video salió, desde Ajustes, «Sonido».
+
 `/cantar` arma un acompañamiento con los acordes de la canción y va marcando la línea que toca. Está en prueba: escribe `song_tempo`, desde «Corregir tiempos», y `key_attempts`, al sacar el tono cantando. En `service_songs` solo el tono, y recién con «Voy a cantar en…». El micrófono se usa únicamente para sacar el tono (ver «Registro vocal»).
 
 - **`src/lib/sing/arrange.ts`** pasa los acordes y la letra a compases, en el recorrido habitual de la canción. Cada acorde dura 4 pulsos si nadie dijo otra cosa. Las palabras que en el renglón van antes de su primer acorde se cantan al final del acorde anterior; por eso la marca espera ahí y no salta cuando empieza el acorde. Las partes sin letra (introducción, interludio, instrumental, final) tienen su propia línea, con `music`: `routeLines` numera todas las líneas, para cantar y para corregir los tiempos.
@@ -133,7 +135,7 @@ Sale el tono de escuchar cantar, y de qué nota a qué nota le queda cómodo. Es
 
 ### Tono recomendado
 
-Al elegir el tono de una canción, la app recomienda uno para que cante toda la congregación. **Nunca lo cambia sola:** solo «Usar…», que hace lo mismo que elegirlo a mano. Se ve debajo de «Tono» al agregar o editar una canción de un servicio (`AddSongModal`, con la voz de quien la dirige) y en Modo ensayo con el piano parado (`SingScreen`, con la voz de quien mira).
+Al elegir el tono de una canción, la app recomienda uno para que cante toda la congregación. **Nunca lo cambia sola:** solo «Usar…», que hace lo mismo que elegirlo a mano. Se ve debajo de «Tono» al agregar o editar una canción de un servicio (`AddSongModal`, con la voz de quien la dirige) y en Modo ensayo al tocar «Tono elegido» (`SingScreen`, con la voz de quien mira).
 
 - **`src/lib/sing/congregation.ts`** es toda la regla, sin pantalla ni base. La melodía va de La (A3) a Re agudo (D5) en la octava de las mujeres; los varones cantan lo mismo una octava abajo. Pasarse arriba pesa 3 por semitono; abajo, 2; quedarse mucho sobre Do agudo o que la nota más alta no llegue ahí, de a 1. Si empatan, el tono que más usa la banda.
 - **Quien dirige:** si el tono de la gente no le entra a su voz medida, se corre hasta dos semitonos, siempre que la gente siga llegando igual. Si no alcanza, lo dice y no lo fuerza.

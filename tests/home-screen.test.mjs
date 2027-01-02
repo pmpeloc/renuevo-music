@@ -17,8 +17,15 @@ test('Inicio arma la pantalla con próximo servicio y los servicios de la semana
   assert.match(page, /href='\/perfil'/);
 });
 
-test('navegación de semana: Hoy y flechas con aria-label', () => {
-  assert.match(page, />\s*Hoy\s*</);
+test('primero la semana: nada que ya esté en el menú, ni un cartel para decir que no hay nada', () => {
+  assert.doesNotMatch(page, /SingCard|Hola, /);
+  assert.match(nextCard, /if \(!next\) return null;/);
+  // Lo que ya pasó va después de lo que viene; en la compu, en su columna.
+  assert.match(weekServices, /folded \? 'order-last lg:order-none' : ''/);
+});
+
+test('navegación de semana: flechas, y «Hoy» solo para volver desde otra semana', () => {
+  assert.match(page, /\{!thisWeek && \(\s*<Button [^>]*onClick=\{\(\) => setSelected\(today\)\}>\s*Hoy\s*</);
   assert.match(page, /label='Semana anterior'/);
   assert.match(page, /label='Semana siguiente'/);
 });

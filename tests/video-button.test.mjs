@@ -24,7 +24,8 @@ test('el catálogo y el servicio abren el mismo reproductor, sin salir de la app
 
 test('la práctica dice de quién es la versión y de qué video salió', () => {
   const screen = read('src/components/sing/SingScreen.tsx');
-  assert.match(screen, /\{!sounding && !multitrack && <SongSource song=\{song\} \/>\}/);
+  // En Ajustes, con acordes o sin ellos.
+  assert.equal(screen.match(/<SongSource song=\{song\} \/>/g).length, 2);
   assert.match(read('src/components/sing/SingSong.tsx'), /select\('title, artist, youtube_url'\)/);
   const source = read('src/components/sing/SongSource.tsx');
   assert.match(source, /<VideoButton /);

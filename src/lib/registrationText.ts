@@ -1,3 +1,4 @@
+import { MY_NEEDS } from './teamStatus.ts';
 import type { Step } from './registration.ts';
 
 type StepId = Step['id'];
@@ -50,7 +51,7 @@ export const GUIDES: Record<StepId, string[]> = {
 export function nextText(steps: Step[]): string | null {
   const next = steps.find(({ done }) => !done);
   if (!next) return null;
-  return next.lapsed ? 'Dejaron de llegarte los avisos' : `Sigue: ${TITLES[next.id]}`;
+  return next.lapsed ? 'Dejaron de llegarte los avisos' : `Te falta: ${MY_NEEDS[next.id]}`;
 }
 
 /** Los iPhone reciben avisos desde iOS 16.4. */

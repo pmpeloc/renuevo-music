@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { dayName, serviceDays, weekRange, weekTitle } from '../src/lib/week.ts';
+import { dayName, serviceDays, weekTitle } from '../src/lib/week.ts';
 
 const today = new Date(2027, 0, 2);
 const on = (date, type = 'jueves') => ({ service: { date, type } });
@@ -26,6 +26,4 @@ test('hoy y mañana se dicen así', () => {
 test('el título dice qué semana es, también cuando cruza de mes o de año', () => {
   const week = (days) => new Date(2027, 0, 2 + days);
   assert.deepEqual([0, 1, 2, 7, -7, 14].map((days) => weekTitle(week(days), today)), ['Esta semana', 'Esta semana', 'La semana que viene', 'La semana que viene', 'La semana pasada', 'Semana del 11 de enero']);
-  assert.equal(weekRange(today), '28 dic – 3 ene');
-  assert.equal(weekRange(week(7)), '4 – 10 ene');
 });

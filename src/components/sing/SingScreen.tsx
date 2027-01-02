@@ -105,8 +105,8 @@ const shortDay = (date: string) =>
 const PROBLEMS = {
   load: 'No se pudo cargar el piano. Revisá la conexión y empezá de nuevo.',
   blocked: 'El navegador no dejó sonar el piano. Empezá de nuevo.',
-  tracks: 'No se pudo bajar la banda del video. Revisá la conexión y empezá de nuevo, o elegí «Teclado y cajón».',
-  noTracks: 'El navegador no dejó sonar la banda del video. Empezá de nuevo, o elegí «Teclado y cajón».',
+  tracks: 'No se pudo bajar la banda del video. Revisá la conexión y empezá de nuevo, o elegí «Teclado y cajón» en Ajustes.',
+  noTracks: 'El navegador no dejó sonar la banda del video. Empezá de nuevo, o elegí «Teclado y cajón» en Ajustes.',
 };
 
 /** Por qué no puede haber percusión. */
@@ -150,7 +150,7 @@ export default function SingScreen({ song, chart, original, opening, asInService
   const [muted, setMuted] = useState(false);
   const [percussionLoad, setPercussionLoad] = useState<'loading' | 'ready' | 'failed' | null>(null);
   const [rhythmSave, setRhythmSave] = useState<'saving' | 'failed' | null>(null);
-  const [panel, setPanel] = useState<'settings' | 'fix' | 'find' | null>(finding ? 'find' : null);
+  const [panel, setPanel] = useState<'settings' | 'key' | 'fix' | 'find' | null>(finding ? 'find' : null);
   // Lo que salió de cantar, y en cuál de las opciones se supone que cantó.
   const [found, setFound] = useState<Found | null>(null);
   const [sungIn, setSungIn] = useState<MusicalKey | null>(null);
@@ -518,7 +518,8 @@ export default function SingScreen({ song, chart, original, opening, asInService
         <>
           {/* Sin acordes no se sabe cuál es. */}
           {chart.sections.length > 0 && <DetailChip tone='original'>Tono original {keyName(original, notation)}</DetailChip>}
-          <DetailChip>Tono elegido {keyName(key, notation)}</DetailChip>
+          {/* Al tocarlo, el consejo de tono y «No sé mi tono». */}
+          <DetailChip onClick={multitrack ? undefined : () => setPanel('key')}>Tono elegido {keyName(key, notation)}</DetailChip>
           {capo > 0 && <DetailChip>Capo {capo}</DetailChip>}
         </>
       }
@@ -598,9 +599,6 @@ export default function SingScreen({ song, chart, original, opening, asInService
         {status}
       </p>
       <Problem problem={problem} />
-      {picker && !sounding && <div className='shrink-0 lg:hidden'>{picker}</div>}
-      {/* Con el piano parado: mientras suena, el lugar es de la letra. */}
-      {!sounding && !multitrack && <SongSource song={song} />}
       {found && sungIn && (
         <FoundKey
           hidden={sounding}
@@ -619,27 +617,26 @@ export default function SingScreen({ song, chart, original, opening, asInService
           onReal={async (real) => (await note?.({ real_key: real })) ?? false}
         />
       )}
-      {!sounding && !multitrack && facts && (
-        <KeyAdvice songId={song.id} facts={facts} value={key} own last={confirmed ?? last} profileId={profileId} name={(key) => keyName(key, notation)} onUse={changeKey} onMelody={reloadFacts} />
+      {!started && written && !multitrack && keyFailed && !found && (
+        <p className='shrink-0 px-1 text-[15px] leading-normal text-warning'>No pudimos ver en qué tono la cantás. Fijate que sea el tuyo.</p>
       )}
-      {!sounding && !multitrack && (
-        <Button variant='secondary' icon={Mic} onClick={find} className='shrink-0 self-start'>
-          {found ? 'Cantar de nuevo' : 'No sé mi tono'}
-        </Button>
-      )}
-      {!started && written && !multitrack && (
-        <div className='shrink-0 px-1 text-[15px] leading-normal'>
-          <p className='text-muted'>Escuchá el tono, esperá la cuenta y cantá. Para ir a una parte, tocala arriba o en la letra.</p>
+      <Sheet open={panel === 'key'} onClose={() => setPanel(null)} title='Tono'>
+        <div className='flex flex-col gap-4 pb-2'>
+          {facts && (
+            <KeyAdvice songId={song.id} facts={facts} value={key} own last={confirmed ?? last} profileId={profileId} name={(key) => keyName(key, notation)} onUse={changeKey} onMelody={reloadFacts} />
+          )}
+          <Button variant='secondary' size='lg' icon={Mic} onClick={find}>
+            {found ? 'Cantar de nuevo' : 'No sé mi tono'}
+          </Button>
           {next && (
-            <p className='mt-1 text-text'>
+            <p className='text-[15px] leading-normal text-muted'>
               {next.mine
-                ? `La dirigís el ${dayOf(next.date)}. Probá los tonos que quieras: el equipo ve el tono recién cuando lo confirmás abajo.`
+                ? `La dirigís el ${dayOf(next.date)}. El equipo ve el tono recién cuando lo confirmás.`
                 : `Está en el servicio del ${dayOf(next.date)}: el tono que elijas acá queda solo para vos.`}
             </p>
           )}
-          {keyFailed && !found && <p className='mt-1 text-warning'>No pudimos ver en qué tono la cantás. Fijate que sea el tuyo.</p>}
         </div>
-      )}
+      </Sheet>
       {written ? (
         <>
           <LyricLines
@@ -691,6 +688,7 @@ export default function SingScreen({ song, chart, original, opening, asInService
                       pista={{ onFix: openFix, ready, onReady: changeReady }}
                     />
                   )}
+                  <SongSource song={song} />
                 </div>
               ),
             }}
@@ -705,7 +703,10 @@ export default function SingScreen({ song, chart, original, opening, asInService
             </Link>
           </div>
           <Sheet open={panel === 'settings'} onClose={() => setPanel(null)} title='Sonido'>
-            <SoundPanel mix={mix} onMix={changeMix} />
+            <div className='flex flex-col gap-4'>
+              <SoundPanel mix={mix} onMix={changeMix} />
+              <SongSource song={song} />
+            </div>
           </Sheet>
         </>
       )}

@@ -91,17 +91,16 @@ export default function SongList({ profileId, hrefFor }: SongListProps) {
         </div>
       )}
 
-      {loaded.mine && (
+      {loaded.mine && loaded.mine.length > 0 && (
         <section aria-labelledby='proximas-titulo' className='flex flex-col gap-3'>
           <h2 id='proximas-titulo' className='font-display text-lg font-semibold text-text'>
             Tus próximas canciones
           </h2>
-          {loaded.mine.length ? (
-            <ul className={LIST}>
+          <ul className={LIST}>
               {loaded.mine.map(({ song, key, date }) => (
                 <SongLink
                   key={song.id}
-              href={hrefFor(song.id)}
+                  href={hrefFor(song.id)}
                   song={song}
                   detail={formatDate(new Date(`${date}T12:00:00`))}
                   musicalKey={key}
@@ -109,12 +108,7 @@ export default function SongList({ profileId, hrefFor }: SongListProps) {
                   ready={loaded.ready.has(song.id)}
                 />
               ))}
-            </ul>
-          ) : (
-            <p className='text-[15px] text-muted'>
-              Todavía no tenés canciones cargadas en los servicios que vienen. Buscá una acá abajo.
-            </p>
-          )}
+          </ul>
         </section>
       )}
 

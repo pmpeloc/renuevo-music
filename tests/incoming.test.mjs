@@ -273,6 +273,13 @@ test('«Sin revisar» y «Está bien» están en /acordes y en /tocar', () => {
   }
 });
 
+test('al tocar, «Sin revisar» es una marca junto al tono: no le saca un renglón a la letra', () => {
+  const play = read('src/components/play/PlayScreen.tsx');
+  const details = play.slice(play.indexOf('details={'), play.indexOf('<RouteBar'));
+  assert.match(details, /!chart\.reviewed && <Unreviewed /);
+  assert.match(play, /<DetailChip tone='warning' onClick=\{\(\) => setOpen\(true\)\}>\s*<TriangleAlert [^>]*aria-label='Sin revisar'/);
+});
+
 test('se entra desde Canciones, y el menú la marca', () => {
   assert.match(read('src/app/canciones/page.tsx'), /href='\/completar'/);
   assert.match(read('src/components/AppShell.tsx'), /'\/completar', '\/recibir'/);

@@ -43,7 +43,7 @@ function Day({ date, services, folded, today }: DayProps) {
     </>
   );
   return (
-    <section className='flex min-w-0 flex-col gap-2.5'>
+    <section className={`flex min-w-0 flex-col gap-2.5 ${folded ? 'order-last lg:order-none' : ''}`}>
       <h3 aria-current={near === 'Hoy' ? 'date' : undefined} className='text-base font-semibold text-text'>
         {folded && (
           <button
