@@ -106,6 +106,15 @@ async function openStatic(request) {
   }
 }
 
+/**
+ * El programa de un hilo. Va en una respuesta nueva, sin dirección: la copia guardada trae la del primer hilo que la pidió, y lo que va
+ * después del # dice qué programa abrir. Con la misma, todos los hilos abrirían el primero.
+ */
+async function openWorker(request) {
+  const { body, status, headers } = await openStatic(request);
+  return new Response(body, { status, headers });
+}
+
 /** Las notas del piano no cambian: la que ya está no se vuelve a pedir, y se puede cantar sin internet. */
 async function openPiano(request) {
   const cache = await caches.open(CACHE_NAME);
@@ -143,7 +152,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
   if (url.pathname.startsWith('/_next/static/')) {
-    event.respondWith(openStatic(event.request));
+    event.respondWith(event.request.destination === 'worker' ? openWorker(event.request) : openStatic(event.request));
     return;
   }
   if (url.pathname.startsWith('/piano/')) {

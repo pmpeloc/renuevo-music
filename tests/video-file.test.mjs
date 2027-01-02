@@ -7,7 +7,9 @@ import { makeStems } from './helpers/stems.mjs';
 const settle = async (times = 30) => {
   for (let i = 0; i < times; i++) await new Promise((done) => setImmediate(done));
 };
-const waits = (run) => void setImmediate(run);
+/** Las esperas cortas pasan enseguida. Las largas quedan anotadas. */
+let later = [];
+const waits = (run, ms) => (ms < 5000 ? setImmediate(run) : later.push(run));
 
 test('encuentra cada pista de cada cuadro', () => {
   const bytes = makeStems();
@@ -75,6 +77,19 @@ test('baja primero desde donde va a sonar y después completa el resto', async (
   assert.deepEqual(got, big);
 });
 
+test('el primer pedazo va solo: con señal floja, así empieza antes', async () => {
+  const { asked, fetch } = server(big);
+  let open;
+  const slow = new Promise((done) => (open = done));
+  const loader = createLoader({ url: 'x', name: 'n', size: big.length, fetch: async (...all) => { const answer = await fetch(...all); await slow; return answer; }, cache: null, wait: waits, onChunk() {}, onFail: assert.fail });
+  loader.focus(0);
+  await settle(20);
+  assert.deepEqual(asked, [0]);
+  open();
+  await settle(80);
+  assert.equal(asked.length, 6);
+});
+
 test('la segunda vez sale de lo guardado, sin internet', async () => {
   const cache = shelf();
   const first = server(big);
@@ -97,6 +112,18 @@ test('un corte corto se reintenta; uno largo avisa una sola vez', async () => {
   createLoader({ url: 'x', name: 'n', size: big.length, fetch: dead.fetch, cache: null, wait: waits, onChunk() {}, onFail: () => fails++ }).focus(0);
   await settle(80);
   assert.equal(fails, 1);
+});
+
+test('si vuelve internet mientras suena, sigue bajando solo', async () => {
+  later = [];
+  const back = server(big, { fail: 8 });
+  const got = new Set();
+  createLoader({ url: 'x', name: 'n', size: big.length, fetch: back.fetch, cache: null, wait: waits, onChunk: (at) => got.add(at), onFail() {} }).focus(0);
+  await settle(80);
+  assert.equal(got.size < 6, true);
+  later.forEach((run) => run());
+  await settle(80);
+  assert.equal(got.size, 6);
 });
 
 test('si el servidor manda otra cosa, no se usa ni se guarda', async () => {

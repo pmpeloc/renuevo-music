@@ -21,7 +21,8 @@ function worker(pages = { ...PAGES }) {
   const stores = new Map();
   const timers = [];
   const net = { pages, mode: 'ok', fetched: [] };
-  const full = (request) => new URL(typeof request === 'string' ? request : request.url, ORIGIN).href;
+  // Como en el navegador: lo que va después del # no cuenta para buscar.
+  const full = (request) => new URL(typeof request === 'string' ? request : request.url, ORIGIN).href.split('#')[0];
   const bare = (href) => href.split('?')[0];
 
   function store(name) {
@@ -39,7 +40,8 @@ function worker(pages = { ...PAGES }) {
       match: async (request, { ignoreSearch } = {}) => {
         const href = full(request);
         const found = [...entries].find(([key]) => key === href || (ignoreSearch && bare(key) === bare(href)));
-        return found?.[1].clone();
+        // Como en el navegador: la copia recuerda de qué dirección vino.
+        return found && Object.defineProperty(found[1].clone(), 'url', { value: found[0] });
       },
     };
   }
@@ -120,6 +122,18 @@ test('con la red colgada, o el servidor caído, abre la copia', async () => {
   sw.timers.forEach((run) => run());
   assert.equal(await opening, HTML);
   assert.equal(await sw.text('/_next/static/chunks/tres.js'), 'tres', 'los archivos no esperan a la red');
+});
+
+test('cada hilo de sonido recibe su propia dirección, aunque el archivo sea el mismo', async () => {
+  // El navegador le pone al hilo la dirección de la respuesta. Lo que va después del # dice qué programa abrir.
+  const sw = worker();
+  const open = (hash) => sw.dispatch('fetch', { request: { url: `${ORIGIN}/_next/static/chunks/tres.js#${hash}`, method: 'GET', destination: 'worker', headers: new Headers() } });
+  await open('piano');
+  await new Promise(setImmediate);
+  const second = await open('video');
+  assert.equal(second.url, '');
+  assert.equal(await second.text(), 'tres');
+  assert.match(second.headers.get('cache-control'), /immutable/);
 });
 
 test('con red, «Tocar» es la de ahora', async () => {

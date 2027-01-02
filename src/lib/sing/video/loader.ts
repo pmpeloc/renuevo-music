@@ -2,6 +2,7 @@
 export const CHUNK = 512 * 1024;
 const AT_ONCE = 2;
 const TRIES = 4;
+const LATER = 5000;
 
 type Shelf = Pick<Cache, 'match' | 'put'>;
 type Options = {
@@ -32,7 +33,8 @@ export function createLoader({ url, name, size, fetch, cache, wait, onChunk, onF
   };
 
   function fill() {
-    while (!closed && !failed && busy.size < AT_ONCE) {
+    // El primero va solo: trae el encabezado, que dice dónde está lo demás.
+    while (!closed && !failed && busy.size < (pending.has(0) ? 1 : AT_ONCE)) {
       const i = nextOne();
       if (i === undefined) return;
       busy.add(i);
@@ -64,6 +66,12 @@ export function createLoader({ url, name, size, fetch, cache, wait, onChunk, onF
       if (failed) return;
       failed = true;
       onFail();
+      // Lo bajado sigue sonando: cuando vuelve internet, sigue bajando solo.
+      wait(() => {
+        if (!failed || closed) return;
+        failed = false;
+        fill();
+      }, LATER);
     }
   }
 

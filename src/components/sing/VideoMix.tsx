@@ -60,7 +60,7 @@ export function StemBar({ stems, onStems }: MixProps) {
               type='button'
               aria-pressed={stems[name].on}
               onClick={() => onStems(toggle(stems, name))}
-              className={`flex h-14 min-w-0 flex-col items-center justify-center gap-[3px] rounded-xl text-xs font-semibold ${stems[name].on ? ON : OFF}`}>
+              className={`flex h-14 min-w-0 flex-col items-center justify-center gap-[3px] rounded-xl text-[12px] font-semibold ${stems[name].on ? ON : OFF}`}>
               <Icon aria-hidden size={22} />
               {label}
             </button>
